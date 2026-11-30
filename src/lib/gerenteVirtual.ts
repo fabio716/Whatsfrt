@@ -21,6 +21,7 @@ import { PREFIXO_PEDIDO_NOTA, primeiraRespostaHumana } from "@/lib/retornoAtendi
 import { redis } from "@/lib/redis"
 import { parecerDoRetorno, type Parecer } from "@/lib/gerenteParecer"
 import { tentarAtendenteVirtual } from "@/lib/atendenteVirtual"
+import { DESPEDIDA_MAX_CARACTERES, DESPEDIDA_PADRAO } from "@/lib/despedida"
 
 export const TOLERANCIA_ESPERA_MS = 60_000 // cliente esperando: 1 min
 export const TOLERANCIA_RETORNO_MS = 5 * 60_000 // retorno agendado: 5 min depois do horário
@@ -88,6 +89,9 @@ async function clientesSemResposta(desdeMin: Date): Promise<LinhaEspera[]> {
     LEFT JOIN humana h ON h."contactId" = c.id
     WHERE c."chatStatus" = 'WAITING_AGENT' AND c."deletedAt" IS NULL
       AND c."excludeFromReports" = false AND (h.em IS NULL OR m."createdAt" > h.em)
+      -- Despedida/agradecimento do cliente ("Obrigado, boa tarde!") DEPOIS de uma pessoa já ter
+      -- atendido não é cliente esperando. Sem atendimento anterior, "boa tarde" é um pedido.
+      AND NOT (h.em IS NOT NULL AND length(m.body) <= ${DESPEDIDA_MAX_CARACTERES} AND m.body ~* ${DESPEDIDA_PADRAO})
     GROUP BY c.id
     HAVING GREATEST(MIN(m."createdAt"), ${desdeMin}) <= ${new Date(Date.now() - TOLERANCIA_ESPERA_MS)}`)
 }

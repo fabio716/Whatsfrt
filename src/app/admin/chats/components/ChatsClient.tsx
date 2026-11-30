@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback, useMemo } from "react"
 import { useSearchParams } from "next/navigation"
 import type { SSEPayload } from "@/lib/sse-emitter"
 import type { ContactData, MessageData } from "@/app/admin/dashboard/types"
+import { ehDespedida } from "@/lib/despedida"
 import Avatar from "@/app/admin/components/Avatar"
 import { normalizarLetras, normalizarTermo, TextoRealcado } from "@/app/admin/components/buscaTexto"
 import { notifyDesktop } from "@/lib/notify"
@@ -873,6 +874,8 @@ export default function ChatsClient({
     // ("obrigado", "show", "ok"…) não são cliente esperando resposta (relato do Saymon).
     if (c.chatStatus === "AWAITING_RATING") return null
     if (MENSAGEM_DE_FECHAMENTO.test(last.body ?? "")) return null
+    // Despedida/agradecimento ("Obrigado, boa tarde!") depois de uma pessoa já ter atendido.
+    if (ehDespedida(last.body) && c.messages.some((m) => m.direction === "OUTBOUND" && Boolean(m.agentId) && !m.viaAtendente)) return null
     return new Date(last.createdAt).getTime()
   }
   const retornoPorContato = useMemo(() => {
