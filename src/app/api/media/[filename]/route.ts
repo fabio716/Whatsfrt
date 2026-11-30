@@ -100,9 +100,9 @@ export async function GET(
         }
       }
       if (!authorized) {
-        // Imagem de um aviso: quem foi escolhido para receber o aviso pode ver.
+        // Imagem ou PDF de um aviso: quem foi escolhido para receber o aviso pode ver.
         const aviso = await prisma.aviso.findFirst({
-          where: { imagemUrl: `/api/media/${filename}`, destinatarios: { some: { userId: session.id } } },
+          where: { OR: [{ imagemUrl: `/api/media/${filename}` }, { arquivoUrl: `/api/media/${filename}` }], destinatarios: { some: { userId: session.id } } },
           select: { id: true },
         })
         authorized = Boolean(aviso)

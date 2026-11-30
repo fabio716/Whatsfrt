@@ -886,6 +886,9 @@ model Aviso {
   criadoPorId  String
   // Imagem anexada (colada ou enviada): /api/media/<arquivo>. Opcional.
   imagemUrl    String?
+  // PDF anexado: /api/media/<arquivo>.pdf e o nome para mostrar. Opcional.
+  arquivoUrl   String?
+  arquivoNome  String?
   // Aviso que é uma PERGUNTA: a pessoa só dá o ciente depois de escrever a resposta.
   exigeResposta Boolean  @default(false)
   createdAt    DateTime @default(now())

@@ -14,3 +14,9 @@ export function tipoRealDaImagem(b: Buffer): TipoImagem | null {
 export function extensaoDaImagem(tipo: TipoImagem): string {
   return tipo === "image/jpeg" ? "jpg" : tipo.split("/")[1]
 }
+
+// PDF de verdade começa com "%PDF-". Limite maior que o da imagem.
+export const MAX_PDF_BYTES = 15 * 1024 * 1024
+export function ehPdf(b: Buffer): boolean {
+  return b.length > 8 && b.subarray(0, 5).toString("latin1") === "%PDF-"
+}

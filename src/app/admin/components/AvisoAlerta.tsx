@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from "react"
 // a resposta para dar o ciente; nos demais, pode comentar se quiser.
 // "Ver depois" esconde por 10 min (não trava o atendimento).
 
-interface Item { id: string; titulo: string; texto: string; imagemUrl: string | null; exigeResposta: boolean; deNome: string; criadoEm: string }
+interface Item { id: string; titulo: string; texto: string; imagemUrl: string | null; arquivoUrl: string | null; arquivoNome: string | null; exigeResposta: boolean; deNome: string; criadoEm: string }
 
 const CHECAR_A_CADA_MS = 15_000
 const ADIAR_MS = 10 * 60_000
@@ -74,6 +74,12 @@ function Cartao({ atual, restantes, aoResponder, aoAdiar }: { atual: Item; resta
           <a href={atual.imagemUrl} target="_blank" rel="noreferrer" className="mt-3 block overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50" title="Abrir a imagem em tamanho grande">
             {/* eslint-disable-next-line @next/next/no-img-element -- imagem privada do aviso, sem ganho com next/image */}
             <img src={atual.imagemUrl} alt="Imagem do aviso" className="max-h-[42vh] w-full object-contain" />
+          </a>
+        )}
+        {atual.arquivoUrl && (
+          <a href={atual.arquivoUrl} target="_blank" rel="noreferrer" className="mt-3 flex items-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 hover:bg-zinc-100" title="Abrir o PDF em outra aba">
+            <span aria-hidden className="text-[22px]">📄</span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold text-zinc-800">{atual.arquivoNome ?? "Documento.pdf"}</span><span className="block text-[11.5px] text-sky-700">Clique para abrir o PDF</span></span>
           </a>
         )}
         <label className="mt-4 block text-[13px] font-semibold text-zinc-700">

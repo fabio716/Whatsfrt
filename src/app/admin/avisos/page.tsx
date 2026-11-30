@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react"
 // quem já deu ciência. Cada pessoa vê os seus avisos e a data da ciência.
 
 interface Aviso {
-  id: string; titulo: string; texto: string; imagemUrl: string | null; exigeResposta: boolean; criadoEm: string; deNome: string; minhaCiencia: string | null; minhaResposta: string | null
+  id: string; titulo: string; texto: string; imagemUrl: string | null; arquivoUrl: string | null; arquivoNome: string | null; exigeResposta: boolean; criadoEm: string; deNome: string; minhaCiencia: string | null; minhaResposta: string | null
   destinatarios?: { id: string; nome: string; cienteAt: string | null; resposta: string | null }[]
 }
 interface Pessoa { id: string; name: string }
@@ -22,6 +22,7 @@ export default function AvisosPage() {
   const [titulo, setTitulo] = useState("")
   const [texto, setTexto] = useState("")
   const [imagem, setImagem] = useState<string | null>(null)
+  const [pdf, setPdf] = useState<{ url: string; nome: string } | null>(null)
   const [pergunta, setPergunta] = useState(false)
   const [subindo, setSubindo] = useState(false)
   const [erro, setErro] = useState("")
@@ -60,11 +61,17 @@ export default function AvisosPage() {
     try {
       const f = new FormData(); f.append("file", arquivo, arquivo.name || "imagem.png")
       const r = await fetch("/api/avisos/imagem", { method: "POST", body: f })
-      const d = (await r.json().catch(() => ({}))) as { erro?: string; mediaUrl?: string }
-      if (!r.ok || !d.mediaUrl) { setErro(d.erro ?? "Não foi possível enviar a imagem."); return }
-      setImagem(d.mediaUrl)
-    } catch { setErro("Falha de conexão ao enviar a imagem.") }
+      const d = (await r.json().catch(() => ({}))) as { erro?: string; mediaUrl?: string; tipo?: string; nome?: string }
+      if (!r.ok || !d.mediaUrl) { setErro(d.erro ?? "Não foi possível enviar o arquivo."); return }
+      if (d.tipo === "pdf") setPdf({ url: d.mediaUrl, nome: d.nome ?? "Documento.pdf" })
+      else setImagem(d.mediaUrl)
+    } catch { setErro("Falha de conexão ao enviar o arquivo.") }
     finally { setSubindo(false) }
+  }
+  // Arrastar um arquivo (imagem ou PDF) para cima do formulário também anexa.
+  function aoSoltar(e: React.DragEvent) {
+    const arq = e.dataTransfer.files?.[0]
+    if (arq) { e.preventDefault(); void subirImagem(arq) }
   }
   function aoColar(e: React.ClipboardEvent) {
     const item = [...e.clipboardData.items].find((i) => i.kind === "file" && i.type.startsWith("image/"))
@@ -78,11 +85,11 @@ export default function AvisosPage() {
     if (escolhidos.size === 0) { setErro("Escolha pelo menos uma pessoa para receber o aviso."); return }
     setEnviando(true)
     try {
-      const r = await fetch("/api/avisos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ titulo, texto, userIds: [...escolhidos], imagemUrl: imagem, exigeResposta: pergunta }) })
+      const r = await fetch("/api/avisos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ titulo, texto, userIds: [...escolhidos], imagemUrl: imagem, arquivoUrl: pdf?.url ?? null, arquivoNome: pdf?.nome ?? null, exigeResposta: pergunta }) })
       const d = (await r.json().catch(() => ({}))) as { erro?: string; destinatarios?: number }
       if (!r.ok) { setErro(d.erro ?? "Não foi possível enviar o aviso."); return }
       setOk(`Aviso enviado para ${d.destinatarios} pessoa(s). Ele aparece na tela de cada uma.`)
-      setTitulo(""); setTexto(""); setImagem(null); setPergunta(false); setEscolhidos(new Set())
+      setTitulo(""); setTexto(""); setImagem(null); setPdf(null); setPergunta(false); setEscolhidos(new Set())
       await carregar(true)
     } catch { setErro("Falha de conexão. O aviso não foi enviado.") }
     finally { setEnviando(false) }
@@ -112,22 +119,30 @@ export default function AvisosPage() {
       {ok && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-[13px] text-emerald-700">{ok}</p>}
 
       {ehAdmin && (
-        <form onSubmit={enviar} onPaste={aoColar} className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
+        <form onSubmit={enviar} onPaste={aoColar} onDragOver={(e) => e.preventDefault()} onDrop={aoSoltar} className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
           <h2 className="text-[14px] font-semibold text-zinc-700">Novo aviso</h2>
           <input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120} placeholder="Título do aviso" className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-[14px]" />
           <textarea value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={1500} rows={4} placeholder="Escreva o aviso" className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-[14px]" />
-          <div>
-            {imagem ? (
+          <div className="space-y-2">
+            {imagem && (
               <div className="relative inline-block">
                 {/* eslint-disable-next-line @next/next/no-img-element -- prévia da imagem anexada */}
                 <img src={imagem} alt="Imagem do aviso" className="max-h-48 rounded-xl border border-zinc-200" />
                 <button type="button" onClick={() => setImagem(null)} className="absolute right-1 top-1 rounded-full bg-black/60 px-2 py-0.5 text-[12px] font-semibold text-white">Remover</button>
               </div>
-            ) : (
+            )}
+            {pdf && (
+              <div className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5">
+                <span aria-hidden className="text-[22px]">📄</span>
+                <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-zinc-800">{pdf.nome}</span>
+                <button type="button" onClick={() => setPdf(null)} className="text-[12px] font-semibold text-zinc-500 hover:text-red-600">Remover</button>
+              </div>
+            )}
+            {(!imagem || !pdf) && (
               <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-zinc-300 px-3 py-2.5 text-[13px] text-zinc-500 hover:bg-zinc-50">
-                <span aria-hidden>🖼️</span>
-                <span>{subindo ? "Enviando imagem…" : "Anexar imagem (opcional): clique para escolher ou cole com Ctrl+V"}</span>
-                <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="hidden" disabled={subindo}
+                <span aria-hidden>📎</span>
+                <span>{subindo ? "Enviando arquivo…" : `Anexar ${!imagem && !pdf ? "imagem ou PDF" : imagem ? "um PDF" : "uma imagem"} (opcional): clique, arraste o arquivo ou cole um print com Ctrl+V`}</span>
+                <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,application/pdf" className="hidden" disabled={subindo}
                   onChange={(e) => { const a = e.target.files?.[0]; if (a) void subirImagem(a); e.target.value = "" }} />
               </label>
             )}
@@ -177,6 +192,9 @@ export default function AvisosPage() {
                 </div>
                 <p className="mt-2 whitespace-pre-wrap text-[13px] text-zinc-600">{a.texto}</p>
                 {!ehAdmin && a.minhaResposta && <p className="mt-2 rounded-lg bg-sky-50 px-2.5 py-1.5 text-[13px] text-sky-900">Sua resposta: {a.minhaResposta}</p>}
+                {a.arquivoUrl && (
+                  <a href={a.arquivoUrl} target="_blank" rel="noreferrer" className="mt-2 flex w-fit items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-[13px] font-semibold text-sky-800 hover:bg-zinc-100">📄 {a.arquivoNome ?? "Documento.pdf"}</a>
+                )}
                 {a.imagemUrl && (
                   <a href={a.imagemUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block">
                     {/* eslint-disable-next-line @next/next/no-img-element -- miniatura da imagem do aviso */}
