@@ -716,6 +716,14 @@ export async function avisarNovoAviso(userIds: string[], avisoId: string, titulo
     .catch((e: unknown) => console.error("[avisos] push falhou:", e instanceof Error ? e.message : e))
 }
 
+// Avisa a pessoa de que o administrador EDITOU a tarefa (o que mudou), por chat interno + push.
+export async function avisarTarefaEditada(paraUserId: string, tarefaId: string, titulo: string, deNome: string, mudancas: string[], prazoNovo: Date | null): Promise<void> {
+  const resumo = mudancas.join("; ")
+  await mensagemAosAdmins([paraUserId], `✏️ ${primeiroNome(deNome)} atualizou a tarefa “${titulo}”: ${resumo}.${prazoNovo ? ` Confirme o novo prazo (${quandoBr(prazoNovo)}) na janela que aparece na tela.` : " Veja em Minhas tarefas (/admin/tarefas)."}`)
+  sendPushToUsers([paraUserId], { title: "✏️ Tarefa atualizada", body: `${titulo} — ${resumo}`, tag: `tarefa-editada-${tarefaId}`, url: "/admin/tarefas" })
+    .catch((e: unknown) => console.error("[tarefas] push edição falhou:", e instanceof Error ? e.message : e))
+}
+
 // Avisa quem criou o aviso de que alguém respondeu (chat interno + push).
 export async function avisarRespostaDeAviso(avisoId: string, criadoPorId: string, quemNome: string, titulo: string, resposta: string): Promise<void> {
   const criador = await prisma.user.findFirst({ where: { id: criadoPorId, isActive: true }, select: { id: true } })

@@ -865,6 +865,8 @@ model Tarefa {
   recebidaEm     DateTime?
   recebidaPorId  String?
   notaRecebimento String?
+  // Última vez que o administrador editou a tarefa (a pessoa vê "atualizada").
+  editadaEm      DateTime?
   createdAt    DateTime  @default(now())
 
   @@index([paraUserId, concluidaAt])

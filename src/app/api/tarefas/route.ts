@@ -24,7 +24,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       cienteAt: t.cienteAt?.toISOString() ?? null, concluidaAt: t.concluidaAt?.toISOString() ?? null,
       feedback: t.feedback, prazoProposto: t.prazoProposto?.toISOString() ?? null, justificativa: t.justificativa,
       propostaStatus: t.propostaStatus, notaDecisao: t.notaDecisao,
-      recebidaEm: t.recebidaEm?.toISOString() ?? null, recebidaPorNome: t.recebidaPorId ? nomes.get(t.recebidaPorId) ?? null : null, notaRecebimento: t.notaRecebimento, criadaEm: t.createdAt.toISOString(),
+      recebidaEm: t.recebidaEm?.toISOString() ?? null, recebidaPorNome: t.recebidaPorId ? nomes.get(t.recebidaPorId) ?? null : null, notaRecebimento: t.notaRecebimento, criadaEm: t.createdAt.toISOString(), editadaEm: t.editadaEm?.toISOString() ?? null,
       paraId: t.paraUserId, paraNome: nomes.get(t.paraUserId) ?? "—", deNome: nomes.get(t.criadaPorId) ?? "—",
       atrasada: !t.concluidaAt && t.prazoEm.getTime() < Date.now(),
     })),

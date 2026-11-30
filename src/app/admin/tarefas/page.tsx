@@ -10,6 +10,7 @@ interface Tarefa {
   id: string; titulo: string; detalhes: string | null; prazoEm: string; cienteAt: string | null
   concluidaAt: string | null; feedback: string | null; criadaEm: string
   prazoProposto: string | null; justificativa: string | null; propostaStatus: string | null; notaDecisao: string | null
+  editadaEm: string | null
   recebidaEm: string | null; recebidaPorNome: string | null; notaRecebimento: string | null
   paraId: string; paraNome: string; deNome: string; atrasada: boolean
 }
@@ -28,6 +29,10 @@ export default function TarefasPage() {
   const [novo, setNovo] = useState({ titulo: "", detalhes: "", paraUserId: "", prazoEm: "" })
   const [feedbacks, setFeedbacks] = useState<Record<string, string>>({})
   const [abertaId, setAbertaId] = useState<string | null>(null)
+  // Edição (administrador): qual tarefa está sendo editada e os campos.
+  const [editId, setEditId] = useState<string | null>(null)
+  const [edit, setEdit] = useState({ titulo: "", detalhes: "", prazoEm: "" })
+  const [salvando, setSalvando] = useState(false)
 
   const carregar = useCallback(async (admin: boolean) => {
     try {
@@ -109,6 +114,32 @@ export default function TarefasPage() {
     } catch { setErro("Falha de conexão. Tente de novo.") }
   }
 
+  function paraCampo(iso: string): string {
+    const d = new Date(iso); const p = (n: number) => String(n).padStart(2, "0")
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+  }
+  function abrirEdicao(t: Tarefa) {
+    setErro(""); setOk("")
+    setEditId(t.id); setEdit({ titulo: t.titulo, detalhes: t.detalhes ?? "", prazoEm: paraCampo(t.prazoEm) })
+  }
+  async function salvarEdicao(e: React.FormEvent) {
+    e.preventDefault()
+    if (!editId || salvando) return
+    setErro(""); setOk(""); setSalvando(true)
+    try {
+      const r = await fetch(`/api/tarefas/${editId}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ titulo: edit.titulo, detalhes: edit.detalhes, prazoEm: edit.prazoEm ? new Date(edit.prazoEm).toISOString() : "" }),
+      })
+      const d = (await r.json().catch(() => ({}))) as { erro?: string; semMudancas?: boolean }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar a edição."); return }
+      setOk(d.semMudancas ? "Nada foi alterado." : "Tarefa atualizada. A pessoa foi avisada do que mudou.")
+      setEditId(null)
+      await carregar(true)
+    } catch { setErro("Falha de conexão. A edição não foi salva.") }
+    finally { setSalvando(false) }
+  }
+
   async function cancelar(id: string) {
     if (!window.confirm("Cancelar (apagar) esta tarefa?")) return
     const r = await fetch(`/api/tarefas/${id}`, { method: "DELETE" })
@@ -157,8 +188,28 @@ export default function TarefasPage() {
                     <p className="text-[15px] font-semibold text-zinc-800">{t.titulo}</p>
                     <p className="text-[12px] text-zinc-500">{ehAdmin ? `Para ${t.paraNome} · ` : `De ${t.deNome} · `}prazo {quando(t.prazoEm)}{t.atrasada && <span className="ml-1 font-semibold text-red-600">· atrasada</span>}{t.cienteAt ? " · ciente ✓" : ehAdmin ? " · ainda sem ciente" : ""}</p>
                   </div>
-                  {ehAdmin && <button onClick={() => void cancelar(t.id)} className="text-[12px] text-zinc-400 hover:text-red-600">Cancelar</button>}
+                  {ehAdmin && (
+                    <div className="flex items-center gap-3">
+                      <button onClick={() => (editId === t.id ? setEditId(null) : abrirEdicao(t))} className="text-[12px] font-medium text-sky-700 underline">{editId === t.id ? "Fechar edição" : "✏️ Editar"}</button>
+                      <button onClick={() => void cancelar(t.id)} className="text-[12px] text-zinc-400 hover:text-red-600">Cancelar</button>
+                    </div>
+                  )}
                 </div>
+                {t.editadaEm && <p className="mt-1 text-[11.5px] text-sky-700">✏️ Atualizada em {quando(t.editadaEm)}</p>}
+                {ehAdmin && editId === t.id && (
+                  <form onSubmit={salvarEdicao} className="mt-3 space-y-2 rounded-xl border border-sky-200 bg-sky-50/50 p-3">
+                    <input value={edit.titulo} onChange={(e) => setEdit({ ...edit, titulo: e.target.value })} maxLength={120} aria-label="Título" className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-[14px]" />
+                    <textarea value={edit.detalhes} onChange={(e) => setEdit({ ...edit, detalhes: e.target.value })} maxLength={1000} rows={4} aria-label="Detalhes" placeholder="Detalhes — complemente aqui o que faltou" className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-[14px]" />
+                    <div className="flex flex-wrap items-center gap-3">
+                      <input type="datetime-local" value={edit.prazoEm} onChange={(e) => setEdit({ ...edit, prazoEm: e.target.value })} aria-label="Prazo" className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-[14px]" />
+                      <span className="text-[11.5px] text-zinc-500">Se mudar o prazo, a pessoa precisa aceitar de novo.</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <button disabled={salvando} className="rounded-lg bg-sky-600 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-60">{salvando ? "Salvando…" : "Salvar e avisar a pessoa"}</button>
+                      <button type="button" onClick={() => setEditId(null)} className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-[13px] text-zinc-700">Cancelar edição</button>
+                    </div>
+                  </form>
+                )}
                 {t.detalhes && <p className="mt-2 whitespace-pre-wrap text-[13px] text-zinc-600">{t.detalhes}</p>}
                 {t.propostaStatus === "PENDENTE" && t.prazoProposto && (
                   <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-[13px] text-amber-900">
