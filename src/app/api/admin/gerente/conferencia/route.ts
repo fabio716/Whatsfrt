@@ -20,7 +20,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     prisma.contactReminder.findMany({
       where: { conferencia: "PENDENTE", doneAt: { not: null } },
       orderBy: { doneAt: "asc" }, take: 100,
-      select: { id: true, dueAt: true, doneAt: true, canal: true, relato: true, note: true, contestacao: true,
+      select: { id: true, dueAt: true, doneAt: true, canal: true, relato: true, evidenciaUrl: true, note: true, contestacao: true,
         user: { select: { name: true } }, contact: { select: { id: true, name: true } } },
     }),
     prisma.contactReminder.findMany({
@@ -45,7 +45,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         id: p.id, contactId: p.contact.id, cliente: p.contact.name, atendente: p.user.name,
         dueAt: p.dueAt.toISOString(), feitoEm: p.doneAt?.toISOString() ?? null,
         atrasoMin: p.doneAt ? Math.round((p.doneAt.getTime() - p.dueAt.getTime()) / 60_000) : 0,
-        canal: p.canal, relato: p.relato, nota: p.note, contestacao: p.contestacao, parecer: pareceres[i] ?? null,
+        canal: p.canal, relato: p.relato, evidenciaUrl: p.evidenciaUrl, nota: p.note, contestacao: p.contestacao, parecer: pareceres[i] ?? null,
         // Só dá para conferir sozinho o que passou pelo chat do sistema.
         evidencia: dono ? { achou: true, em: dono.em.toISOString(), texto: dono.texto }
           : { achou: false, motivo: noSistema ? "Não achei mensagem dela para este cliente no chat." : "Canal fora do sistema: confira com a pessoa ou com o cliente." },

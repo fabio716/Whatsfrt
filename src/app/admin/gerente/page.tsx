@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from "react"
 interface Evidencia { achou: boolean; em?: string; texto?: string; motivo?: string }
 interface Pendente {
   id: string; contactId: string; cliente: string; atendente: string; dueAt: string; feitoEm: string | null
-  atrasoMin: number; canal: string | null; relato: string | null; nota: string; evidencia: Evidencia; parecer?: Parecer | null; contestacao?: string | null
+  atrasoMin: number; canal: string | null; relato: string | null; evidenciaUrl: string | null; nota: string; evidencia: Evidencia; parecer?: Parecer | null; contestacao?: string | null
 }
 interface Parecer { veredito: "CONCLUIDO" | "AGUARDANDO_CLIENTE" | "NAO_CONCLUIDO"; motivo: string; falta?: string }
 interface Recente { id: string; decisao: string; em: string | null; motivo: string | null; canal: string | null; atendente: string; cliente: string; automatico?: boolean; contestacao?: string | null; contestada?: boolean }
@@ -130,6 +130,13 @@ export default function GerentePage() {
               </p>
               {p.nota && <p className="mt-1 text-[12px] text-zinc-500">Combinado: {p.nota}</p>}
               <blockquote className="mt-2 rounded-lg bg-zinc-50 px-3 py-2 text-[13px] text-zinc-800">“{p.relato}”</blockquote>
+              {p.evidenciaUrl && (
+                <a href={p.evidenciaUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block" title="Abrir o print em tamanho grande">
+                  <span className="mb-1 block text-[11.5px] font-semibold text-zinc-500">🖼️ Print da última tela enviado por {p.atendente}:</span>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- print privado do retorno, sem ganho com next/image */}
+                  <img src={p.evidenciaUrl} alt="Print da última tela" className="max-h-44 rounded-lg border border-zinc-200" />
+                </a>
+              )}
               {p.contestacao && <p className="mt-2 rounded-lg bg-sky-50 px-3 py-2 text-[12.5px] text-sky-900">💬 Explicação da pessoa: “{p.contestacao}”</p>}
               <p className={`mt-2 text-[12px] font-medium ${p.evidencia.achou ? "text-emerald-700" : "text-amber-700"}`}>
                 {p.evidencia.achou ? `✅ Achei a mensagem dela no chat (${p.evidencia.em ? hora(p.evidencia.em) : ""}): “${p.evidencia.texto}”` : `⚠️ ${p.evidencia.motivo}`}

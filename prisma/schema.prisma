@@ -781,6 +781,9 @@ model ContactReminder {
 
   @@index([conferencia])
   @@index([userId, doneAt, dueAt])
+  // Print da última tela, anexado ao encerrar o retorno (prova de que foi feito). /api/media/<arquivo>.
+  evidenciaUrl String?
+
   @@index([contactId])
   @@map("contact_reminders")
 }

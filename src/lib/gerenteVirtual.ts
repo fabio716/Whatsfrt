@@ -613,8 +613,8 @@ export async function limparRegistrosAntigos(): Promise<{ ocorrencias: number; r
   const [oc, ret, msg, aus] = await Promise.all([
     prisma.gerenteOcorrencia.deleteMany({ where: { abertaEm: { lt: corte } } }),
     prisma.contactReminder.updateMany({
-      where: { OR: [{ relato: { not: null } }, { conferenciaNota: { not: null } }, { contestacao: { not: null } }], createdAt: { lt: corte }, NOT: { doneAt: null, conferencia: "NAO_CONCLUIDO" } },
-      data: { relato: null, conferenciaNota: null, contestacao: null, contestadaEm: null },
+      where: { OR: [{ relato: { not: null } }, { conferenciaNota: { not: null } }, { contestacao: { not: null } }, { evidenciaUrl: { not: null } }], createdAt: { lt: corte }, NOT: { doneAt: null, conferencia: "NAO_CONCLUIDO" } },
+      data: { relato: null, conferenciaNota: null, contestacao: null, contestadaEm: null, evidenciaUrl: null },
     }),
     prisma.internalMessage.deleteMany({ where: { senderId: ID_GERENTE, createdAt: { lt: corte } } }),
     prisma.ausencia.deleteMany({ where: { inicio: { lt: corte } } }),

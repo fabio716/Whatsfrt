@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireSession, isErrorResponse } from "@/lib/auth"
+import { redis } from "@/lib/redis"
+import { isSafeFilename } from "@/lib/mediaStorage"
 
 export const dynamic = "force-dynamic"
 
@@ -21,7 +23,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Lembrete não encontrado." }, { status: 404 })
   }
 
-  let body: { done?: boolean; dueAt?: string; canal?: string; relato?: string }
+  let body: { done?: boolean; dueAt?: string; canal?: string; relato?: string; evidenciaUrl?: string }
   try {
     body = (await request.json()) as typeof body
   } catch {
@@ -30,7 +32,7 @@ export async function PATCH(
 
   const data: {
     doneAt?: Date; dueAt?: Date; notifiedAt?: null; escalonadoAt?: null
-    canal?: string; relato?: string; conferencia?: string; conferidaEm?: null; conferidaPorId?: null; conferenciaNota?: null
+    canal?: string; relato?: string; evidenciaUrl?: string; conferencia?: string; conferidaEm?: null; conferidaPorId?: null; conferenciaNota?: null
   } = {}
   if (body.done === true) {
     // Concluir exige dizer COMO foi e o que foi conversado; o administrador confere depois.
@@ -38,6 +40,14 @@ export async function PATCH(
     const relato = typeof body.relato === "string" ? body.relato.trim() : ""
     if (!CANAIS.includes(canal)) return NextResponse.json({ error: "Informe por onde você falou com o cliente." }, { status: 400 })
     if (relato.length < 10) return NextResponse.json({ error: "Conte o que foi conversado (pelo menos 10 letras)." }, { status: 400 })
+    // Print da última tela (onde a pessoa encerrou o atendimento): obrigatório, e precisa ser um
+    // arquivo que ELA mesma enviou há pouco (não vale apontar para a imagem de outra pessoa).
+    const nome = typeof body.evidenciaUrl === "string" && body.evidenciaUrl.startsWith("/api/media/") ? body.evidenciaUrl.slice("/api/media/".length) : ""
+    if (!nome) return NextResponse.json({ error: "Anexe o print da última tela, onde você encerrou o atendimento." }, { status: 400 })
+    if (!isSafeFilename(nome) || !/\.(png|jpe?g|gif|webp)$/i.test(nome) || (await redis.get(`retorno:evidencia:${nome}`)) !== auth.id) {
+      return NextResponse.json({ error: "O print não é válido ou venceu. Anexe de novo." }, { status: 400 })
+    }
+    data.evidenciaUrl = body.evidenciaUrl
     data.doneAt = new Date()
     data.canal = canal
     data.relato = relato.slice(0, 500)
