@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireAdmin, isErrorResponse } from "@/lib/auth"
 import { getAtendenteConfig } from "@/lib/atendenteVirtual"
+import { cuponsCitados, cuponsDaLoja, limparCacheOrbita, orbitaLigada } from "@/lib/orbita"
 import { avisoFixoDeFerias, datasDasFerias, diaDeBrasilia, feriasCadastradas, limparCacheFerias, paraCampoData } from "@/lib/ferias"
 
 export const dynamic = "force-dynamic"
@@ -9,9 +10,16 @@ export const dynamic = "force-dynamic"
 // Férias coletivas: datas, cupons que o assistente pode oferecer e resumo diário. Só admin.
 async function estado() {
   limparCacheFerias()
+  limparCacheOrbita() // o painel sempre confere a loja na hora
   const [cfg, f] = await Promise.all([getAtendenteConfig(), feriasCadastradas()])
   const agora = new Date()
+  // Conferência dos cupons da escada na loja (só leitura). null = loja não ligada ou inacessível.
+  const daLoja = orbitaLigada() ? await cuponsDaLoja(agora) : null
+  const citados = daLoja ? cuponsCitados(cfg.feriasCupons, daLoja) : []
   return {
+    loja: !orbitaLigada() ? "SEM_CHAVE" : daLoja ? "OK" : "FALHOU",
+    cuponsNaEscada: citados.map((c) => ({ codigo: c.codigo, beneficio: c.beneficio, vale: c.vale, motivo: c.motivo })),
+    cuponsForaDaEscada: (daLoja ?? []).filter((c) => c.vale && !citados.includes(c)).map((c) => ({ codigo: c.codigo, beneficio: c.beneficio })),
     inicio: cfg.feriasInicio ? paraCampoData(cfg.feriasInicio) : "",
     volta: cfg.feriasVolta ? paraCampoData(cfg.feriasVolta) : "",
     cupons: cfg.feriasCupons,

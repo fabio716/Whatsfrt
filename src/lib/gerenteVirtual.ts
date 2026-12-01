@@ -22,6 +22,7 @@ import { redis } from "@/lib/redis"
 import { parecerDoRetorno, type Parecer } from "@/lib/gerenteParecer"
 import { tentarAtendenteVirtual } from "@/lib/atendenteVirtual"
 import { DESPEDIDA_MAX_CARACTERES, DESPEDIDA_PADRAO } from "@/lib/despedida"
+import { vendasDeHoje } from "@/lib/orbita"
 import { datasDasFerias, feriasAtuais, type Ferias } from "@/lib/ferias"
 
 export const TOLERANCIA_ESPERA_MS = 60_000 // cliente esperando: 1 min
@@ -760,12 +761,14 @@ export async function resumoDiarioDeFerias(ferias: Ferias, agora: Date = new Dat
   const clientes = new Set(daIa.map((m) => m.contactId)).size
   const urgentes = retornosHoje.filter((r) => /—\s*URGENTE/i.test(r.note))
   const d = datasDasFerias(ferias)
+  const loja = await vendasDeHoje() // null = sem chave da loja ou loja inacessível
   const texto = [
     `🏖️ Resumo das férias — ${dia.slice(8, 10)}/${dia.slice(5, 7)}`,
     `• Clientes atendidos pelo assistente hoje: ${clientes} (${daIa.length} mensagens enviadas${falhas ? `, ${falhas} com falha de envio` : ""})`,
     `• Retornos agendados hoje para a volta: ${retornosHoje.length}`,
     `• Urgentes hoje: ${urgentes.length}${urgentes.length ? ` (${urgentes.slice(0, 5).map((u) => u.contact.name).join(", ")})` : ""}`,
     `• Total na fila para a volta (${d.volta}): ${naFila}`,
+    ...(loja ? [`• Pedidos no site hoje, até agora: ${loja.pedidos} (${loja.receita.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })})${loja.aguardandoPagamento ? `, ${loja.aguardandoPagamento} aguardando pagamento` : ""}`] : []),
     `Ver conversas: /admin/chats`,
   ].join("\n")
   const admins = (await prisma.user.findMany({ where: { role: "ADMIN", isActive: true }, select: { id: true } })).map((a) => a.id)

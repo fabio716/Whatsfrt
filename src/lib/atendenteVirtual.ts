@@ -28,6 +28,7 @@ import { aiConfigured } from "@/lib/ai"
 import { getUraConfigCached } from "@/lib/ura"
 import { assignAgent, markWaitingForAgent } from "@/lib/serviceTracking"
 import { idsAusentes } from "@/lib/ausencia"
+import { situacaoDosCupons } from "@/lib/orbita"
 import { avisoFixoDeFerias, datasDasFerias, feriasParaContato, type Ferias } from "@/lib/ferias"
 import { ASSISTENCIA_BASE, ID_ASSISTENCIA } from "@/lib/assistenciaBase"
 
@@ -291,7 +292,7 @@ async function perguntarIa(dados: {
   janelaTxt: string
   vendedoras: string[]
   assistencia: string
-  ferias?: { de: string; ate: string; volta: string; cupons: string }
+  ferias?: { de: string; ate: string; volta: string; cupons: string; situacaoCupons: string }
 }): Promise<SaidaIa | null> {
   const client = new Anthropic()
   const response = await client.beta.messages.create({
@@ -312,7 +313,7 @@ async function perguntarIa(dados: {
         role: "user",
         content:
           `AGORA: ${dados.agoraTxt} (horário de Brasília). Motivo de você estar atendendo: ${dados.periodo === "ALMOCO" ? "equipe em horário de almoço" : dados.periodo === "AUSENCIA" ? "AUSENCIA (a equipe está no expediente, mas quem atenderia este cliente está ausente por alguns minutos)" : dados.periodo === "FERIAS" ? "FERIAS (férias coletivas da empresa; não há plantão)" : "fora do horário de atendimento"}.\n` +
-          (dados.ferias ? `FÉRIAS COLETIVAS: de ${dados.ferias.de} a ${dados.ferias.ate}. A equipe volta em ${dados.ferias.volta}. Expedição parada: pedidos do site são enviados a partir de ${dados.ferias.volta}.\nCUPONS DE FÉRIAS:\n${dados.ferias.cupons || "(nenhum cupom cadastrado — não ofereça desconto)"}\n` : "") +
+          (dados.ferias ? `FÉRIAS COLETIVAS: de ${dados.ferias.de} a ${dados.ferias.ate}. A equipe volta em ${dados.ferias.volta}. Expedição parada: pedidos do site são enviados a partir de ${dados.ferias.volta}.\nCUPONS DE FÉRIAS:\n${dados.ferias.cupons || "(nenhum cupom cadastrado — não ofereça desconto)"}\n${dados.ferias.situacaoCupons ? `SITUAÇÃO DOS CUPONS NA LOJA (conferida agora no site; cupom marcado NÃO VALE é pulado como degrau que não se aplica):\n${dados.ferias.situacaoCupons}\n` : ""}` : "") +
           `JANELA DE ATENDIMENTO (quando a equipe volta e pode ligar): ${dados.janelaTxt}\n\n\n` +
           `VENDEDORAS DE VENDAS (nomes exatos): ${dados.periodo === "FERIAS" ? "(equipe de férias: não pergunte e não cite nomes)" : dados.vendedoras.join(", ") || "(nenhuma cadastrada)"}\n\n` +
           `<ficha>\n${dados.ficha}\n</ficha>\n\n` +
@@ -631,7 +632,7 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
     periodo,
     agoraTxt: formatar(agora),
     janelaTxt: periodo === "AUSENCIA" ? "ainda hoje, dentro do horário de atendimento (por exemplo, daqui a cerca de 1 hora)" : datasFerias ? `só a partir de ${datasFerias.volta}, em horário comercial (nunca antes dessa data)` : janela?.texto ?? "a equipe retorna no próximo dia útil",
-    ...(ferias && datasFerias ? { ferias: { ...datasFerias, cupons: ferias.cupons } } : {}),
+    ...(ferias && datasFerias ? { ferias: { ...datasFerias, cupons: ferias.cupons, situacaoCupons: await situacaoDosCupons(ferias.cupons) } } : {}),
     // Nas férias a IA não deve perguntar nem citar nomes: a lista nem vai no pedido.
     vendedoras: periodo === "FERIAS" ? [] : vendedoras.map((v) => v.name),
   })

@@ -9,6 +9,9 @@ import { useEffect, useState } from "react"
 interface Estado {
   inicio: string; volta: string; cupons: string; resumo: boolean
   assistenteLigado: boolean; modoTeste: boolean
+  loja?: "SEM_CHAVE" | "OK" | "FALHOU"
+  cuponsNaEscada?: { codigo: string; beneficio: string; vale: boolean; motivo: string }[]
+  cuponsForaDaEscada?: { codigo: string; beneficio: string }[]
   situacao: "DESLIGADO" | "PROGRAMADO" | "ATIVO" | "ENCERRADO"
   datas: { de: string; ate: string; volta: string } | null
   avisoFixo: string | null
@@ -84,6 +87,18 @@ export default function FeriasPainel() {
           Como o assistente negocia: primeiro vende pelo preço do site, <b>sem oferecer nada</b>. Só oferece um benefício se o cliente pedir desconto, achar caro ou hesitar, e sempre <b>um degrau por vez, na ordem acima</b>, pedindo o fechamento em troca. Nunca oferece dois juntos, nunca conta que existem outros e nunca inventa. Em branco = não oferece nada. Os cupons (inclusive o de frete grátis) precisam existir no site.
         </span>
       </label>
+
+      {st.loja === "FALHOU" && <p role="alert" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900">⚠️ Não consegui consultar os cupons na loja agora. A escada continua valendo como está escrita, sem conferência.</p>}
+      {st.loja === "OK" && (
+        <div className="mt-3 rounded-lg bg-zinc-50 px-3 py-2 text-[12.5px] leading-relaxed text-zinc-700">
+          <p className="font-semibold">Conferência com a loja (salve para atualizar)</p>
+          {(st.cuponsNaEscada ?? []).length === 0 && <p className="mt-1 text-zinc-500">Nenhum cupom público da loja aparece na escada. Confira se os códigos estão escritos igual ao site.</p>}
+          {(st.cuponsNaEscada ?? []).map((c) => (
+            <p key={c.codigo} className="mt-1">{c.vale ? "✅" : "❌"} <b>{c.codigo}</b>: {c.vale ? `vale na loja (${c.beneficio})` : `não vale (${c.motivo}); o assistente não vai oferecer`}</p>
+          ))}
+          {(st.cuponsForaDaEscada ?? []).length > 0 && <p className="mt-2 text-zinc-500">Cupons públicos da loja que não estão na escada (o assistente não oferece): {(st.cuponsForaDaEscada ?? []).map((c) => `${c.codigo} (${c.beneficio})`).join("; ")}</p>}
+        </div>
+      )}
 
       <label className="mt-3 flex cursor-pointer items-start gap-2 text-[13px] text-zinc-700">
         <input type="checkbox" checked={f.resumo} onChange={(e) => setF({ ...f, resumo: e.target.checked })} className="mt-0.5 h-4 w-4 accent-emerald-600" />
