@@ -43,6 +43,7 @@ const PAUSA_NOVO_CONTATO_H = 1 // cliente some por 1 h ou mais e volta: é um no
 const MARCA_NOVO_CONTATO = "──── NOVO CONTATO"
 const ESPERA_AGRUPAR_MS = 8_000 // cliente manda 3 mensagens seguidas → 1 resposta
 const MAX_POR_CLIENTE = 12 // respostas da IA por cliente a cada 12h
+const MAX_POR_CLIENTE_FERIAS = 30 // nas férias não há equipe para assumir: a conversa (venda, assistência) precisa de fôlego
 const MAX_POR_DIA = 400 // respostas da IA no dia, somando todos
 const HUMANO_RECENTE_MIN = 30 // vendedora respondeu há menos disso → IA não entra
 const MAX_CARACTERES = 1200
@@ -389,7 +390,7 @@ export async function tentarAtendenteVirtual(
 
     const doCliente = Number((await redis.get(`av:cli:${contato.id}`)) ?? 0)
     const doDia = Number((await redis.get(chaveDia())) ?? 0)
-    if (doCliente >= MAX_POR_CLIENTE || doDia >= MAX_POR_DIA) return false
+    if (doCliente >= (periodo === "FERIAS" ? MAX_POR_CLIENTE_FERIAS : MAX_POR_CLIENTE) || doDia >= MAX_POR_DIA) return false
 
     // Agrupa mensagens seguidas: só a última dispara a resposta.
     const ficha = randomUUID()
@@ -425,7 +426,15 @@ export async function avisarFerias(contato: { id: string; whatsappId: string; na
   const chave = `av:ferias:aviso:${contato.id}`
   if ((await redis.incr(chave)) !== 1) return
   await redis.expire(chave, 12 * 60 * 60)
-  const texto = avisoFixoDeFerias(ferias)
+  // O assistente já estava conversando com este cliente e não pôde continuar (limite ou falha):
+  // em vez de recomeçar com "Olá!", fecha a conversa dizendo que está tudo anotado.
+  const jaConversava = await prisma.message.findFirst({
+    where: { contactId: contato.id, direction: MessageDirection.OUTBOUND, viaAtendente: true, createdAt: { gt: new Date(Date.now() - 3 * 60 * 60 * 1000) } },
+    select: { id: true },
+  })
+  const texto = jaConversava
+    ? `Anotei a sua mensagem. 😊 Por aqui eu não consigo continuar a conversa agora, mas está tudo registrado: a nossa equipe retoma com você a partir de ${datasDasFerias(ferias).volta}.\n\nSe precisar comprar, o site continua recebendo pedidos normalmente.`
+    : avisoFixoDeFerias(ferias)
   const envio = await sendText(contato.whatsappId, texto)
   const salva = await prisma.message.create({
     data: {
