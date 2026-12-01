@@ -9,7 +9,9 @@
 // ═══════════════════════════════════════════════════════════════════════════
 import { prisma } from "@/lib/prisma"
 
-export interface Ferias { inicio: Date; volta: Date; cupons: string; resumo: boolean }
+// teste: lista de números de teste do assistente. Preenchida = MODO TESTE: as férias valem
+// só para esses números; os demais clientes e o gerente virtual seguem o fluxo normal.
+export interface Ferias { inicio: Date; volta: Date; cupons: string; resumo: boolean; teste: string }
 
 const FUSO_MS = 3 * 60 * 60 * 1000
 const DIAS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"]
@@ -34,10 +36,10 @@ export function paraCampoData(d: Date): string {
 export async function feriasCadastradas(): Promise<Ferias | null> {
   if (cache && Date.now() - cache.em < 30_000) return cache.dados
   const c = await prisma.atendenteVirtualConfig.findUnique({
-    where: { id: "main" }, select: { feriasInicio: true, feriasVolta: true, feriasCupons: true, feriasResumo: true },
+    where: { id: "main" }, select: { feriasInicio: true, feriasVolta: true, feriasCupons: true, feriasResumo: true, numerosTeste: true },
   })
   const dados = c?.feriasInicio && c.feriasVolta && c.feriasVolta > c.feriasInicio
-    ? { inicio: c.feriasInicio, volta: c.feriasVolta, cupons: c.feriasCupons.trim(), resumo: c.feriasResumo }
+    ? { inicio: c.feriasInicio, volta: c.feriasVolta, cupons: c.feriasCupons.trim(), resumo: c.feriasResumo, teste: c.numerosTeste.trim() }
     : null
   cache = { em: Date.now(), dados }
   return dados
@@ -47,6 +49,16 @@ export async function feriasCadastradas(): Promise<Ferias | null> {
 export async function feriasAtuais(agora: Date = new Date()): Promise<Ferias | null> {
   const f = await feriasCadastradas()
   return f && agora >= f.inicio && agora < f.volta ? f : null
+}
+
+// Férias que valem PARA ESTE CONTATO. Com lista de teste preenchida, só os números da lista
+// entram no modo férias: cliente real nunca recebe aviso de férias durante um teste.
+export async function feriasParaContato(whatsappId: string, agora: Date = new Date()): Promise<Ferias | null> {
+  const f = await feriasAtuais(agora)
+  if (!f || !f.teste) return f
+  const so = (t: string) => t.replace(/\D/g, "")
+  const alvo = so(whatsappId.split("@")[0]).slice(-8)
+  return f.teste.split(/[,;\n]/).map((n) => so(n).slice(-8)).filter((n) => n.length === 8).includes(alvo) ? f : null
 }
 
 // Textos das datas: "24/12", "03/01" (último dia de férias) e "segunda-feira, 04/01" (volta).

@@ -29,7 +29,7 @@ import { sendPushToUsers } from "@/lib/push"
 import { BusinessHoursValidator } from "@/lib/ura/businessHours"
 import { avisarFerias, tentarAtendenteVirtual } from "@/lib/atendenteVirtual"
 import { ausenciaDe, primeiroRecado } from "@/lib/ausencia"
-import { feriasAtuais } from "@/lib/ferias"
+import { feriasParaContato } from "@/lib/ferias"
 
 export const dynamic = "force-dynamic"
 export const fetchCache = "force-no-store"
@@ -700,7 +700,7 @@ async function handleReceived(p: ZapiTextPayload): Promise<void> {
     const expediente = await BusinessHoursValidator.check()
     // FÉRIAS COLETIVAS: a atendente do cliente não está. O assistente conversa no lugar dela e
     // agenda o retorno para a volta; se ele não puder, vai o aviso fixo de férias.
-    const emFerias = Boolean(await feriasAtuais())
+    const emFerias = Boolean(await feriasParaContato(contact.whatsappId))
     if (emFerias) {
       const iaFerias = await tentarAtendenteVirtual(contact, "FERIAS", () => avisarFerias(contact)).catch(() => false)
       if (!iaFerias) await avisarFerias(contact).catch((e: unknown) => console.error("[férias] aviso falhou:", e instanceof Error ? e.message : e))

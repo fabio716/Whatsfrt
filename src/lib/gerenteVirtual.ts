@@ -785,7 +785,8 @@ export async function verificarGerente(): Promise<void> {
     // FÉRIAS COLETIVAS: ninguém é cobrado estando de férias. Nada de cobrança, aviso ao administrador,
     // lembrete, conferência ou cobrança de tarefa — só o resumo diário do que o assistente atendeu.
     const ferias = await feriasAtuais()
-    if (ferias) { await resumoDiarioDeFerias(ferias); return }
+    // (Com lista de teste preenchida as férias são só um TESTE: a equipe está trabalhando e o gerente segue normal.)
+    if (ferias && !ferias.teste) { await resumoDiarioDeFerias(ferias); return }
     const cfg = await getUraConfigCached()
     if (cfg.isActive && isBusinessHour(cfg) !== "OPEN") return
     await abrirOcorrencias(cfg)

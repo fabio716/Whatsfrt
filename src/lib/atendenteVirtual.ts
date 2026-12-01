@@ -28,7 +28,7 @@ import { aiConfigured } from "@/lib/ai"
 import { getUraConfigCached } from "@/lib/ura"
 import { assignAgent, markWaitingForAgent } from "@/lib/serviceTracking"
 import { idsAusentes } from "@/lib/ausencia"
-import { avisoFixoDeFerias, datasDasFerias, feriasAtuais, type Ferias } from "@/lib/ferias"
+import { avisoFixoDeFerias, datasDasFerias, feriasParaContato, type Ferias } from "@/lib/ferias"
 import { ASSISTENCIA_BASE, ID_ASSISTENCIA } from "@/lib/assistenciaBase"
 
 const MODEL = "claude-opus-5"
@@ -407,7 +407,7 @@ const ROTULO_MIDIA: Record<string, string> = {
 // Uma vez a cada 12 h por cliente. Nunca em grupo.
 export async function avisarFerias(contato: { id: string; whatsappId: string; name: string; profilePhotoUrl: string | null; chatStatus: ChatStatus; assignedUserId: string | null }): Promise<void> {
   if (!contato.whatsappId.endsWith("@s.whatsapp.net")) return
-  const ferias = await feriasAtuais()
+  const ferias = await feriasParaContato(contato.whatsappId)
   if (!ferias) return
   const chave = `av:ferias:aviso:${contato.id}`
   if ((await redis.incr(chave)) !== 1) return
@@ -564,7 +564,7 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
   const agora = new Date()
   // Abriu enquanto esperávamos? A equipe assume — a IA não fala em horário comercial.
   // Nas férias a equipe não está, mesmo em "horário comercial": o assistente fala e a janela é a volta.
-  const ferias: Ferias | null = periodo === "FERIAS" ? await feriasAtuais(agora) : null
+  const ferias: Ferias | null = periodo === "FERIAS" ? await feriasParaContato(contato.whatsappId, agora) : null
   if (periodo === "FERIAS" && !ferias) return false // as férias acabaram enquanto esperávamos: segue o fluxo normal
   if (periodo !== "AUSENCIA" && periodo !== "FERIAS" && dias.length > 0 && dentroDoExpediente(agora, dias)) return true
   const janela = periodo === "AUSENCIA" ? null : ferias ? proximaJanela(ferias.volta, dias) : proximaJanela(agora, dias)

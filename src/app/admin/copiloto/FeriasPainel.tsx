@@ -65,7 +65,7 @@ export default function FeriasPainel() {
       </p>
 
       {!st.assistenteLigado && <p role="alert" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900">⚠️ O atendente virtual está <b>desligado</b>. Nas férias o cliente receberia só o aviso fixo. Ligue o atendente virtual acima para ele conversar.</p>}
-      {st.modoTeste && <p role="alert" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900">⚠️ O <b>modo teste</b> está ligado: o assistente só conversa com os números de teste. Os outros clientes recebem o aviso fixo. Limpe a lista de teste antes das férias.</p>}
+      {st.modoTeste && <p role="alert" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900">⚠️ O <b>modo teste</b> está ligado: as férias valem <b>só para os números de teste</b>. Os outros clientes seguem o atendimento normal e não recebem nada sobre férias. Para as férias de verdade, limpe a lista de teste.</p>}
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className="text-[12.5px] font-semibold text-zinc-700">Primeiro dia de férias

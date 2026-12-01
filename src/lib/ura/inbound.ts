@@ -16,7 +16,7 @@ import { isBusinessHour } from "@/lib/businessHours"
 import { markWaitingForAgent, assignAgent } from "@/lib/serviceTracking"
 import { BusinessHoursValidator } from "@/lib/ura/businessHours"
 import { tentarAtendenteVirtual, avisarFerias } from "@/lib/atendenteVirtual"
-import { feriasAtuais } from "@/lib/ferias"
+import { feriasParaContato } from "@/lib/ferias"
 import {
   markAwaitingSubMenu,
   getAwaitingSubMenu,
@@ -86,7 +86,7 @@ export async function handleInboundForUra(
   // FÉRIAS COLETIVAS: não há equipe nem fila para escolher. O assistente virtual conversa
   // (informa as férias, a volta e o envio dos pedidos, e agenda o retorno); se ele não puder,
   // o cliente recebe o aviso fixo de férias. O menu da URA não é enviado no período.
-  if (await feriasAtuais()) {
+  if (await feriasParaContato(contact.whatsappId)) {
     if (!semAtendenteVirtual) {
       const assumiu = await tentarAtendenteVirtual(contact, "FERIAS", () => avisarFerias(contact))
       if (assumiu) return
