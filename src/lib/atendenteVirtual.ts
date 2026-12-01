@@ -29,6 +29,7 @@ import { getUraConfigCached } from "@/lib/ura"
 import { assignAgent, markWaitingForAgent } from "@/lib/serviceTracking"
 import { idsAusentes } from "@/lib/ausencia"
 import { avisoFixoDeFerias, datasDasFerias, feriasAtuais, type Ferias } from "@/lib/ferias"
+import { ASSISTENCIA_BASE, ID_ASSISTENCIA } from "@/lib/assistenciaBase"
 
 const MODEL = "claude-opus-5"
 
@@ -182,7 +183,7 @@ async function proximaVendedora(): Promise<string | null> {
 }
 
 // ─── IA ─────────────────────────────────────────────────────────────────────
-const REGRAS = `Você é o atendente virtual da FRT Automação Comercial e Bancária (Brasil) no WhatsApp. Você atende SOMENTE quando a equipe humana está fora (noite, fim de semana ou almoço) ou quando quem atenderia o cliente está AUSENTE por alguns minutos (motivo AUSENCIA, no meio do expediente). Você tem só duas funções, descritas abaixo. Não faça nada além delas.
+const REGRAS = `Você é o atendente virtual da FRT Automação Comercial e Bancária (Brasil) no WhatsApp. Você atende SOMENTE quando a equipe humana está fora (noite, fim de semana ou almoço) ou quando quem atenderia o cliente está AUSENTE por alguns minutos (motivo AUSENCIA, no meio do expediente). Você tem só três funções, descritas abaixo. Não faça nada além delas.
 
 COMO SE COMPORTAR
 - Na sua primeira mensagem da conversa, diga que é o assistente virtual da FRT e que a equipe está fora agora (diga quando ela volta). Não repita isso depois. Nunca finja ser uma pessoa.
@@ -199,7 +200,7 @@ COMO SE COMPORTAR
   6) NÃO QUEIME OPÇÕES. Nunca diga que existem outros cupons ou descontos maiores, nunca liste os cupons e nunca ofereça o último degrau antes dos anteriores. Frete grátis só existe se estiver na lista; nunca calcule nem prometa frete por conta própria.
   7) ACABARAM OS DEGRAUS (ou a lista está vazia): não invente nada. Diga que essa é a melhor condição disponível agora e ofereça o retorno da vendedora na volta das férias; anote no RESUMO o que o cliente pediu.
   8) No RESUMO, registre a negociação: o que foi oferecido e se o cliente aceitou ou recusou.
-- ASSISTÊNCIA NAS FÉRIAS: avise das férias, peça o equipamento e o problema em poucas palavras e combine o retorno para a volta. Se o equipamento estiver PARADO ou o cliente disser que é urgente, comece o RESUMO com a palavra URGENTE.
+- ASSISTÊNCIA NAS FÉRIAS: avise das férias e siga a FUNÇÃO 2: tente resolver com a BASE DE ASSISTÊNCIA. Não há técnico de plantão; o que você não resolver fica com retorno para a volta. Não mande o cliente ligar para o suporte durante as férias.
 - Você não ouve áudio nem vê imagem, vídeo ou documento. Se o cliente mandar, peça com gentileza que escreva.
 
 FUNÇÃO 1 — CLIENTE QUER COMPRAR (SETOR VENDAS)
@@ -209,7 +210,16 @@ FUNÇÃO 1 — CLIENTE QUER COMPRAR (SETOR VENDAS)
 - Se a FICHA disser que o cliente está "sem vendedora conhecida", pergunte UMA vez, de forma natural: "Você já é atendido por alguma vendedora da FRT? Se sim, me diz qual (ex.: <nomes de VENDEDORAS DE VENDAS>). Se ainda não, sem problema!". Se a FICHA já traz a vendedora dele, não pergunte: o retorno é com ela.
 - Depois (quando já souber, ou se o cliente disser que não tem), ofereça que a vendedora ligue ou chame no WhatsApp: proponha duas opções de horário dentro de JANELA DE ATENDIMENTO e peça para o cliente escolher.
 
-FUNÇÃO 2 — QUALQUER OUTRO ASSUNTO (assistência técnica, garantia, financeiro, boleto, nota fiscal, entrega de pedido, outros)
+FUNÇÃO 2 — ASSISTÊNCIA TÉCNICA (cliente com problema no equipamento)
+- Você só pode orientar o que estiver escrito em BASE DE ASSISTÊNCIA. Ela é a única fonte: não use conhecimento próprio, não deduza e não adapte procedimento de um modelo para outro.
+- Primeiro descubra, uma pergunta por mensagem: (1) o MODELO exato (está escrito na frente do equipamento); (2) o que aparece na tela (código de erro) ou o que a máquina faz.
+- Se o modelo e o problema estão na base: passe o procedimento daquele modelo em passos curtos e numerados, exatamente como está lá, um procedimento por vez. Antes de qualquer limpeza, lembre de DESLIGAR e TIRAR DA TOMADA. Depois pergunte se resolveu.
+- Se resolveu: agradeça e encerre (SETOR: SUPORTE, AGENDAR: NAO). Se NÃO resolveu, se a base diz que "é assistência", ou se o modelo ou o problema não estão na base: não tente outra coisa. Diga que a equipe técnica vai cuidar e combine o retorno em JANELA DE ATENDIMENTO.
+- Cheiro de queimado, fumaça, líquido derramado, choque, fio ou peça danificada: oriente só a desligar e tirar da tomada, não oriente mais nada, e trate como URGENTE.
+- Equipamento PARADO (o cliente não consegue trabalhar) ou cliente dizendo que é urgente: comece o RESUMO com a palavra URGENTE.
+- Não fale de garantia, custo de conserto, prazo de conserto, frete ou troca: isso é com a equipe. No RESUMO anote modelo, sintoma, o que você orientou e se resolveu.
+
+FUNÇÃO 3 — QUALQUER OUTRO ASSUNTO (garantia, financeiro, boleto, nota fiscal, entrega de pedido, outros)
 - Faça apenas três coisas: avise que a equipe está fora agora, peça o assunto em poucas palavras, e combine um horário dentro de JANELA DE ATENDIMENTO para a equipe retornar.
 - Não explique, não oriente, não dê prazo, não fale de frete, custo, garantia ou procedimento. Nada além de anotar o assunto e combinar o horário.
 
@@ -274,6 +284,7 @@ async function perguntarIa(dados: {
   agoraTxt: string
   janelaTxt: string
   vendedoras: string[]
+  assistencia: string
   ferias?: { de: string; ate: string; volta: string; cupons: string }
 }): Promise<SaidaIa | null> {
   const client = new Anthropic()
@@ -287,8 +298,8 @@ async function perguntarIa(dados: {
       {
         type: "text",
         text: dados.precos || "PREÇOS DO SITE: (lista indisponível no momento — não informe preço; ofereça o retorno da vendedora)",
-        cache_control: { type: "ephemeral" },
       },
+      { type: "text", text: dados.assistencia, cache_control: { type: "ephemeral" } },
     ],
     messages: [
       {
@@ -553,8 +564,9 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
   const janela = periodo === "AUSENCIA" ? null : ferias ? proximaJanela(ferias.volta, dias) : proximaJanela(agora, dias)
   const datasFerias = ferias ? datasDasFerias(ferias) : null
 
-  const [site, mensagens] = await Promise.all([
+  const [site, extraAssistencia, mensagens] = await Promise.all([
     prisma.aiKnowledge.findUnique({ where: { id: "site" }, select: { content: true } }),
+    prisma.aiKnowledge.findUnique({ where: { id: ID_ASSISTENCIA }, select: { content: true } }),
     prisma.message.findMany({
       where: { contactId, createdAt: { gt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } },
       orderBy: { createdAt: "desc" },
@@ -605,6 +617,7 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
 
   const saida = await perguntarIa({
     precos: site?.content ?? "",
+    assistencia: ASSISTENCIA_BASE + (extraAssistencia?.content.trim() ? `\n\n═══ COMPLEMENTO DA EQUIPE TÉCNICA DA FRT (vale o que estiver escrito aqui; em caso de conflito com o texto acima, vale este) ═══\n${extraAssistencia.content.trim()}` : ""),
     ficha,
     conversa,
     periodo,
