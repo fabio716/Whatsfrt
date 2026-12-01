@@ -22,6 +22,7 @@ import { redis } from "@/lib/redis"
 import { parecerDoRetorno, type Parecer } from "@/lib/gerenteParecer"
 import { tentarAtendenteVirtual } from "@/lib/atendenteVirtual"
 import { DESPEDIDA_MAX_CARACTERES, DESPEDIDA_PADRAO } from "@/lib/despedida"
+import { datasDasFerias, feriasAtuais, type Ferias } from "@/lib/ferias"
 
 export const TOLERANCIA_ESPERA_MS = 60_000 // cliente esperando: 1 min
 export const TOLERANCIA_RETORNO_MS = 5 * 60_000 // retorno agendado: 5 min depois do horário
@@ -738,6 +739,42 @@ export async function avisarRespostaDeAviso(avisoId: string, criadoPorId: string
     .catch((e: unknown) => console.error("[avisos] push resposta falhou:", e instanceof Error ? e.message : e))
 }
 
+// ─── Férias coletivas: resumo diário para o administrador ───────────────────
+// Uma vez por dia, depois das 18h (Brasília): o que o assistente virtual atendeu hoje e o que
+// ficou para a volta. Só números e nomes de clientes — nada sobre a equipe (que está de férias).
+export async function resumoDiarioDeFerias(ferias: Ferias, agora: Date = new Date()): Promise<string | null> {
+  if (!ferias.resumo) return null
+  const local = new Date(agora.getTime() - 3 * 60 * 60 * 1000) // relógio de Brasília
+  if (local.getUTCHours() < 18) return null
+  const dia = local.toISOString().slice(0, 10)
+  const chave = `ferias:resumo:${dia}`
+  if ((await redis.incr(chave)) !== 1) return null
+  await redis.expire(chave, 3 * 86_400)
+  const inicioDoDia = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) + 3 * 60 * 60 * 1000)
+  const [daIa, falhas, retornosHoje, naFila] = await Promise.all([
+    prisma.message.findMany({ where: { direction: "OUTBOUND", viaAtendente: true, createdAt: { gte: inicioDoDia } }, select: { contactId: true }, take: 5000 }),
+    prisma.message.count({ where: { direction: "OUTBOUND", viaAtendente: true, status: "FAILED", createdAt: { gte: inicioDoDia } } }),
+    prisma.contactReminder.findMany({ where: { note: { startsWith: "🤖" }, createdAt: { gte: inicioDoDia } }, select: { note: true, contact: { select: { name: true } } }, take: 500 }),
+    prisma.contactReminder.count({ where: { note: { startsWith: "🤖" }, doneAt: null, dueAt: { gte: ferias.volta } } }),
+  ])
+  const clientes = new Set(daIa.map((m) => m.contactId)).size
+  const urgentes = retornosHoje.filter((r) => /—\s*URGENTE/i.test(r.note))
+  const d = datasDasFerias(ferias)
+  const texto = [
+    `🏖️ Resumo das férias — ${dia.slice(8, 10)}/${dia.slice(5, 7)}`,
+    `• Clientes atendidos pelo assistente hoje: ${clientes} (${daIa.length} mensagens enviadas${falhas ? `, ${falhas} com falha de envio` : ""})`,
+    `• Retornos agendados hoje para a volta: ${retornosHoje.length}`,
+    `• Urgentes hoje: ${urgentes.length}${urgentes.length ? ` (${urgentes.slice(0, 5).map((u) => u.contact.name).join(", ")})` : ""}`,
+    `• Total na fila para a volta (${d.volta}): ${naFila}`,
+    `Ver conversas: /admin/chats`,
+  ].join("\n")
+  const admins = (await prisma.user.findMany({ where: { role: "ADMIN", isActive: true }, select: { id: true } })).map((a) => a.id)
+  await mensagemAosAdmins(admins, texto)
+  sendPushToUsers(admins, { title: "🏖️ Resumo das férias", body: `${clientes} clientes atendidos · ${retornosHoje.length} retornos para a volta · ${urgentes.length} urgentes`, tag: `ferias-resumo-${dia}`, url: "/admin/chats" })
+    .catch((e: unknown) => console.error("[férias] push resumo falhou:", e instanceof Error ? e.message : e))
+  return texto
+}
+
 export async function verificarGerente(): Promise<void> {
   if (rodando) return
   rodando = true
@@ -745,6 +782,10 @@ export async function verificarGerente(): Promise<void> {
     await resolverOcorrencias() // sempre: quem atendeu fora do horário também fecha
     await fecharAusenciasVencidas()
     await limpezaDiaria()
+    // FÉRIAS COLETIVAS: ninguém é cobrado estando de férias. Nada de cobrança, aviso ao administrador,
+    // lembrete, conferência ou cobrança de tarefa — só o resumo diário do que o assistente atendeu.
+    const ferias = await feriasAtuais()
+    if (ferias) { await resumoDiarioDeFerias(ferias); return }
     const cfg = await getUraConfigCached()
     if (cfg.isActive && isBusinessHour(cfg) !== "OPEN") return
     await abrirOcorrencias(cfg)

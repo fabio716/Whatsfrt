@@ -28,11 +28,13 @@ import { aiConfigured } from "@/lib/ai"
 import { getUraConfigCached } from "@/lib/ura"
 import { assignAgent, markWaitingForAgent } from "@/lib/serviceTracking"
 import { idsAusentes } from "@/lib/ausencia"
+import { avisoFixoDeFerias, datasDasFerias, feriasAtuais, type Ferias } from "@/lib/ferias"
 
 const MODEL = "claude-opus-5"
 
 // AUSENCIA = equipe no expediente, mas o setor ou a atendente escolhida está ausente (botão Ausente).
-export type Periodo = "NOITE" | "ALMOCO" | "AUSENCIA"
+// FERIAS = férias coletivas: o assistente atende sozinho até a volta da equipe.
+export type Periodo = "NOITE" | "ALMOCO" | "AUSENCIA" | "FERIAS"
 
 // ─── Limites ────────────────────────────────────────────────────────────────
 const ESPERA_AGRUPAR_MS = 8_000 // cliente manda 3 mensagens seguidas → 1 resposta
@@ -186,10 +188,22 @@ COMO SE COMPORTAR
 - Na sua primeira mensagem da conversa, diga que é o assistente virtual da FRT e que a equipe está fora agora (diga quando ela volta). Não repita isso depois. Nunca finja ser uma pessoa.
 - Português do Brasil, simpático, direto e curto: mensagem de WhatsApp (até uns 500 caracteres). No máximo uma pergunta por mensagem.
 - SE O MOTIVO FOR AUSENCIA: a empresa está funcionando, só quem atenderia o cliente (a pessoa ou o setor da FICHA) está indisponível por alguns minutos. NUNCA diga que a equipe está fora do horário. Diga que é o assistente virtual, que o setor/atendente está ausente agora, peça o assunto em poucas palavras se ainda não souber, e combine um retorno AINDA HOJE (dentro de JANELA DE ATENDIMENTO). Se o cliente não escolher horário, diga que a equipe retorna em breve. Não resolva o assunto.
+- SE O MOTIVO FOR FERIAS: a empresa está em FÉRIAS COLETIVAS (datas em FÉRIAS COLETIVAS). Na sua primeira mensagem diga que é o assistente virtual, que a FRT está em férias coletivas até o último dia informado e em que dia a equipe volta. NÃO HÁ plantão: nunca prometa que alguém vai responder, ligar ou resolver antes da volta. Você continua ajudando: tira dúvida de produto e preço pela lista do site, manda o link para comprar e combina o retorno da equipe para a partir da data de volta (JANELA DE ATENDIMENTO).
+- PEDIDOS DO SITE NAS FÉRIAS: o site continua vendendo normalmente, mas a expedição está parada: todo pedido feito nas férias é ENVIADO A PARTIR DA DATA DE VOLTA. Diga isso sempre que o cliente falar em comprar, prazo, entrega, envio ou pedido. Nunca prometa envio antes.
+- COMO NEGOCIAR NAS FÉRIAS (só quando o cliente quer comprar). Você é um vendedor que protege a margem da empresa: benefício é a exceção, não o começo da conversa.
+  1) PRIMEIRO VENDA PELO VALOR. Responda a dúvida, diga em uma frase o que o produto resolve, informe o preço da lista (inclusive Pix ou parcelamento, se a lista trouxer) e mande o link. Se o cliente não pediu desconto, não reclamou do preço e não hesitou, NÃO ofereça nada: feche pelo preço da lista.
+  2) QUANDO PODE OFERECER UM BENEFÍCIO: só se o cliente pedir desconto ou frete grátis, disser que está caro, comparar com concorrente, ou disser que vai pensar / vai desistir. Antes de conceder, tente UMA vez fechar sem benefício (reforce o valor ou a condição que já existe na lista).
+  3) A ESCADA. Os únicos benefícios que existem estão em CUPONS DE FÉRIAS, NA ORDEM em que aparecem: a primeira linha é o primeiro degrau (o menor benefício) e a última é o último recurso. Use UM degrau por vez, sempre começando pelo primeiro que se aplica ao produto e ao valor do pedido. Respeite a condição escrita em cada linha (categoria, valor mínimo, "só se…"); degrau que não se aplica é pulado.
+  4) PEÇA O COMPROMISSO. Ao conceder, condicione ao fechamento: "Consigo liberar <benefício> se você fechar hoje pelo site. Fechamos?". Copie o código e o benefício exatamente como estão na lista.
+  5) SÓ SUBA UM DEGRAU se o cliente recusar o anterior e continuar interessado de verdade. Nunca ofereça dois benefícios na mesma mensagem, nunca some benefícios (a não ser que a lista diga que podem ser somados), nunca repita um que já foi oferecido e nunca volte atrás num que o cliente aceitou.
+  6) NÃO QUEIME OPÇÕES. Nunca diga que existem outros cupons ou descontos maiores, nunca liste os cupons e nunca ofereça o último degrau antes dos anteriores. Frete grátis só existe se estiver na lista; nunca calcule nem prometa frete por conta própria.
+  7) ACABARAM OS DEGRAUS (ou a lista está vazia): não invente nada. Diga que essa é a melhor condição disponível agora e ofereça o retorno da vendedora na volta das férias; anote no RESUMO o que o cliente pediu.
+  8) No RESUMO, registre a negociação: o que foi oferecido e se o cliente aceitou ou recusou.
+- ASSISTÊNCIA NAS FÉRIAS: avise das férias, peça o equipamento e o problema em poucas palavras e combine o retorno para a volta. Se o equipamento estiver PARADO ou o cliente disser que é urgente, comece o RESUMO com a palavra URGENTE.
 - Você não ouve áudio nem vê imagem, vídeo ou documento. Se o cliente mandar, peça com gentileza que escreva.
 
 FUNÇÃO 1 — CLIENTE QUER COMPRAR (SETOR VENDAS)
-- Preço, Pix, parcelamento, disponibilidade e link: use SOMENTE o que está em PREÇOS DO SITE, exatamente como está lá. Essa lista é a única fonte. Não arredonde, não calcule, não dê desconto, não negocie.
+- Preço, Pix, parcelamento, disponibilidade e link: use SOMENTE o que está em PREÇOS DO SITE, exatamente como está lá. Essa lista é a única fonte. Não arredonde, não calcule, não dê desconto, não negocie (única exceção: os cupons de CUPONS DE FÉRIAS, quando o motivo for FERIAS).
 - Qualquer outra coisa (frete, prazo de entrega, garantia, detalhe técnico, comparação, estoque fora da lista): não responda de cabeça. Mande o link do produto, onde está tudo, ou diga que a vendedora confirma no retorno.
 - Se o cliente quiser fechar, mande o link do produto para ele comprar direto no site. Copie o link exatamente como está na lista — nunca monte link.
 - Se a FICHA disser que o cliente está "sem vendedora conhecida", pergunte UMA vez, de forma natural: "Você já é atendido por alguma vendedora da FRT? Se sim, me diz qual (ex.: <nomes de VENDEDORAS DE VENDAS>). Se ainda não, sem problema!". Se a FICHA já traz a vendedora dele, não pergunte: o retorno é com ela.
@@ -260,6 +274,7 @@ async function perguntarIa(dados: {
   agoraTxt: string
   janelaTxt: string
   vendedoras: string[]
+  ferias?: { de: string; ate: string; volta: string; cupons: string }
 }): Promise<SaidaIa | null> {
   const client = new Anthropic()
   const response = await client.beta.messages.create({
@@ -279,7 +294,8 @@ async function perguntarIa(dados: {
       {
         role: "user",
         content:
-          `AGORA: ${dados.agoraTxt} (horário de Brasília). Motivo de você estar atendendo: ${dados.periodo === "ALMOCO" ? "equipe em horário de almoço" : dados.periodo === "AUSENCIA" ? "AUSENCIA (a equipe está no expediente, mas quem atenderia este cliente está ausente por alguns minutos)" : "fora do horário de atendimento"}.\n` +
+          `AGORA: ${dados.agoraTxt} (horário de Brasília). Motivo de você estar atendendo: ${dados.periodo === "ALMOCO" ? "equipe em horário de almoço" : dados.periodo === "AUSENCIA" ? "AUSENCIA (a equipe está no expediente, mas quem atenderia este cliente está ausente por alguns minutos)" : dados.periodo === "FERIAS" ? "FERIAS (férias coletivas da empresa; não há plantão)" : "fora do horário de atendimento"}.\n` +
+          (dados.ferias ? `FÉRIAS COLETIVAS: de ${dados.ferias.de} a ${dados.ferias.ate}. A equipe volta em ${dados.ferias.volta}. Expedição parada: pedidos do site são enviados a partir de ${dados.ferias.volta}.\nCUPONS DE FÉRIAS:\n${dados.ferias.cupons || "(nenhum cupom cadastrado — não ofereça desconto)"}\n` : "") +
           `JANELA DE ATENDIMENTO (quando a equipe volta e pode ligar): ${dados.janelaTxt}\n\n\n` +
           `VENDEDORAS DE VENDAS (nomes exatos): ${dados.vendedoras.join(", ") || "(nenhuma cadastrada)"}\n\n` +
           `<ficha>\n${dados.ficha}\n</ficha>\n\n` +
@@ -324,6 +340,7 @@ export async function tentarAtendenteVirtual(
     const cfg = await getAtendenteConfig()
     // AUSENCIA vale quando o assistente está ligado (noite ou almoço) e respeita a lista de teste.
     if (periodo === "NOITE" ? !cfg.ativoNoite : periodo === "ALMOCO" ? !cfg.ativoAlmoco : !(cfg.ativoNoite || cfg.ativoAlmoco)) return false
+    // (FERIAS segue a mesma regra de AUSENCIA: vale com o assistente ligado e respeita a lista de teste.)
     if (cfg.numerosTeste.trim() && !estaNaListaDeTeste(contato.whatsappId, cfg.numerosTeste)) return false
 
     // Vendedora trabalhando até mais tarde: a conversa é dela.
@@ -367,6 +384,36 @@ export async function tentarAtendenteVirtual(
 
 const ROTULO_MIDIA: Record<string, string> = {
   audio: "[áudio]", image: "[imagem]", video: "[vídeo]", document: "[documento]", sticker: "[figurinha]",
+}
+
+// Aviso FIXO de férias: usado quando o assistente não pode conversar (desligado, limite, falha).
+// Uma vez a cada 12 h por cliente. Nunca em grupo.
+export async function avisarFerias(contato: { id: string; whatsappId: string; name: string; profilePhotoUrl: string | null; chatStatus: ChatStatus; assignedUserId: string | null }): Promise<void> {
+  if (!contato.whatsappId.endsWith("@s.whatsapp.net")) return
+  const ferias = await feriasAtuais()
+  if (!ferias) return
+  const chave = `av:ferias:aviso:${contato.id}`
+  if ((await redis.incr(chave)) !== 1) return
+  await redis.expire(chave, 12 * 60 * 60)
+  const texto = avisoFixoDeFerias(ferias)
+  const envio = await sendText(contato.whatsappId, texto)
+  const salva = await prisma.message.create({
+    data: {
+      body: texto, direction: MessageDirection.OUTBOUND, status: envio.ok ? MessageStatus.SENT : MessageStatus.FAILED,
+      contactId: contato.id, viaAtendente: true, ...(envio.messageId ? { whatsappKeyId: envio.messageId } : {}),
+    },
+  })
+  if (!envio.ok) await redis.del(chave)
+  let status = contato.chatStatus
+  if (!contato.assignedUserId && status === ChatStatus.IDLE) { await markWaitingForAgent(contato.id); status = ChatStatus.WAITING_AGENT }
+  broadcast({
+    type: "new_message",
+    data: {
+      id: salva.id, body: salva.body, direction: salva.direction, status: salva.status, createdAt: salva.createdAt.toISOString(),
+      agentId: null, contactId: contato.id, viaAtendente: true,
+      contact: { id: contato.id, name: contato.name, whatsappId: contato.whatsappId, profilePhotoUrl: contato.profilePhotoUrl, chatStatus: status, assignedUserId: contato.assignedUserId },
+    },
+  })
 }
 
 // Aviso fixo: o cliente mandou só mídia e o assistente só lê texto. No máximo um aviso a cada
@@ -499,8 +546,12 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
   const dias = ura.businessHours as DiaExpediente[]
   const agora = new Date()
   // Abriu enquanto esperávamos? A equipe assume — a IA não fala em horário comercial.
-  if (periodo !== "AUSENCIA" && dias.length > 0 && dentroDoExpediente(agora, dias)) return true
-  const janela = periodo === "AUSENCIA" ? null : proximaJanela(agora, dias)
+  // Nas férias a equipe não está, mesmo em "horário comercial": o assistente fala e a janela é a volta.
+  const ferias: Ferias | null = periodo === "FERIAS" ? await feriasAtuais(agora) : null
+  if (periodo === "FERIAS" && !ferias) return false // as férias acabaram enquanto esperávamos: segue o fluxo normal
+  if (periodo !== "AUSENCIA" && periodo !== "FERIAS" && dias.length > 0 && dentroDoExpediente(agora, dias)) return true
+  const janela = periodo === "AUSENCIA" ? null : ferias ? proximaJanela(ferias.volta, dias) : proximaJanela(agora, dias)
+  const datasFerias = ferias ? datasDasFerias(ferias) : null
 
   const [site, mensagens] = await Promise.all([
     prisma.aiKnowledge.findUnique({ where: { id: "site" }, select: { content: true } }),
@@ -558,7 +609,8 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
     conversa,
     periodo,
     agoraTxt: formatar(agora),
-    janelaTxt: periodo === "AUSENCIA" ? "ainda hoje, dentro do horário de atendimento (por exemplo, daqui a cerca de 1 hora)" : janela?.texto ?? "a equipe retorna no próximo dia útil",
+    janelaTxt: periodo === "AUSENCIA" ? "ainda hoje, dentro do horário de atendimento (por exemplo, daqui a cerca de 1 hora)" : datasFerias ? `só a partir de ${datasFerias.volta}, em horário comercial (nunca antes dessa data)` : janela?.texto ?? "a equipe retorna no próximo dia útil",
+    ...(ferias && datasFerias ? { ferias: { ...datasFerias, cupons: ferias.cupons } } : {}),
     vendedoras: vendedoras.map((v) => v.name),
   })
   if (!saida) return false
@@ -642,9 +694,22 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
   // ── Retorno pra equipe (um só por cliente, atualizado a cada resposta) ──
   if (donoRetorno) {
     let quando = saida.agendar
-    const combinado = Boolean(quando && quando > agora && (dias.length === 0 || dentroDoExpediente(quando, dias)))
-    if (!combinado) quando = periodo === "AUSENCIA" ? new Date(agora.getTime() + 45 * 60_000) : janela?.inicio ?? new Date(agora.getTime() + 12 * 60 * 60 * 1000)
-    const nota = `${MARCA_RETORNO} ${combinado ? "Cliente pediu contato neste horário" : periodo === "AUSENCIA" ? "Atendido pelo assistente enquanto o setor/atendente estava ausente" : "Atendido pelo assistente fora do horário"}${saida.resumo ? ` — ${saida.resumo}` : ""}`.slice(0, 500)
+    // Nas férias, horário combinado só vale se for a partir da volta.
+    const combinado = Boolean(quando && quando > agora && (!ferias || quando >= ferias.volta) && (dias.length === 0 || dentroDoExpediente(quando, dias)))
+    if (!combinado) {
+      if (ferias) {
+        // Volta das férias: um retorno a cada 10 min por pessoa (30 por dia), para ninguém voltar com
+        // tudo vencendo ao mesmo tempo. URGENTE (equipamento parado) vai para o primeiro horário.
+        const base = janela?.inicio ?? new Date(ferias.volta.getTime() + 11 * 60 * 60 * 1000)
+        const naFila = /^\s*URGENTE/i.test(saida.resumo) ? 0 : await prisma.contactReminder.count({
+          where: { userId: donoRetorno, doneAt: null, note: { startsWith: MARCA_RETORNO }, dueAt: { gte: ferias.volta }, NOT: { contactId } },
+        })
+        quando = new Date(base.getTime() + Math.floor(naFila / 30) * 24 * 60 * 60 * 1000 + (naFila % 30) * 10 * 60_000)
+      } else {
+        quando = periodo === "AUSENCIA" ? new Date(agora.getTime() + 45 * 60_000) : janela?.inicio ?? new Date(agora.getTime() + 12 * 60 * 60 * 1000)
+      }
+    }
+    const nota = `${MARCA_RETORNO} ${combinado ? "Cliente pediu contato neste horário" : periodo === "AUSENCIA" ? "Atendido pelo assistente enquanto o setor/atendente estava ausente" : ferias ? "Atendido pelo assistente nas férias coletivas" : "Atendido pelo assistente fora do horário"}${saida.resumo ? ` — ${saida.resumo}` : ""}`.slice(0, 500)
 
     const aberto = await prisma.contactReminder.findFirst({
       where: { contactId, doneAt: null, note: { startsWith: MARCA_RETORNO } },
@@ -655,6 +720,8 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
     } else {
       // Horário já combinado não é desfeito por uma resposta sem horário.
       const jaCombinado = aberto.note.includes("pediu contato")
+      // Retorno de férias já na fila da volta: mantém o lugar (só atualiza o resumo).
+      if (ferias && !combinado && aberto.dueAt >= ferias.volta && !/^\s*URGENTE/i.test(saida.resumo)) quando = aberto.dueAt
       await prisma.contactReminder.update({
         where: { id: aberto.id },
         data: combinado || !jaCombinado

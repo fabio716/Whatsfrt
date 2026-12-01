@@ -27,8 +27,9 @@ import { sendTextOk } from "@/lib/whatsapp"
 import { findOrCreateContact } from "@/lib/contactLookup"
 import { sendPushToUsers } from "@/lib/push"
 import { BusinessHoursValidator } from "@/lib/ura/businessHours"
-import { tentarAtendenteVirtual } from "@/lib/atendenteVirtual"
+import { avisarFerias, tentarAtendenteVirtual } from "@/lib/atendenteVirtual"
 import { ausenciaDe, primeiroRecado } from "@/lib/ausencia"
+import { feriasAtuais } from "@/lib/ferias"
 
 export const dynamic = "force-dynamic"
 export const fetchCache = "force-no-store"
@@ -697,8 +698,15 @@ async function handleReceived(p: ZapiTextPayload): Promise<void> {
     // O atendente virtual conversa no lugar do aviso; desligado ou com
     // falha, vale o aviso de sempre.
     const expediente = await BusinessHoursValidator.check()
+    // FÉRIAS COLETIVAS: a atendente do cliente não está. O assistente conversa no lugar dela e
+    // agenda o retorno para a volta; se ele não puder, vai o aviso fixo de férias.
+    const emFerias = Boolean(await feriasAtuais())
+    if (emFerias) {
+      const iaFerias = await tentarAtendenteVirtual(contact, "FERIAS", () => avisarFerias(contact)).catch(() => false)
+      if (!iaFerias) await avisarFerias(contact).catch((e: unknown) => console.error("[férias] aviso falhou:", e instanceof Error ? e.message : e))
+    }
     // Atendente "ausente" (banheiro, saiu da posição…): o assistente avisa o cliente UMA vez.
-    if (expediente.isOpen && !expediente.isLunchTime) {
+    if (!emFerias && expediente.isOpen && !expediente.isLunchTime) {
       // Atendente escolhida ausente: o assistente virtual assume, conversa e agenda o retorno.
       // Se ele estiver desligado ou não puder, vale o aviso simples de sempre.
       const ausente = contact.assignedUserId ? await ausenciaDe(contact.assignedUserId) : null
@@ -707,7 +715,7 @@ async function handleReceived(p: ZapiTextPayload): Promise<void> {
         : false
       if (!iaAssumiu) await avisarAusencia(contact).catch((e: unknown) => console.error("[ausência] aviso falhou:", e instanceof Error ? e.message : e))
     }
-    if (!expediente.isOpen || expediente.isLunchTime) {
+    if (!emFerias && (!expediente.isOpen || expediente.isLunchTime)) {
       const assumiu = await tentarAtendenteVirtual(
         contact,
         expediente.isLunchTime ? "ALMOCO" : "NOITE",

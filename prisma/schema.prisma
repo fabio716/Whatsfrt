@@ -732,6 +732,14 @@ model AtendenteVirtualConfig {
   numerosTeste String @default("")
   // Última vendedora que recebeu cliente novo no rodízio.
   ultimoRodizioUserId String?
+  // Férias coletivas: de feriasInicio (inclusive) até feriasVolta (primeiro dia de trabalho).
+  // No período o assistente atende sozinho, o gerente virtual fica pausado e os retornos vão para a volta.
+  feriasInicio DateTime?
+  feriasVolta  DateTime?
+  // Cupons que o assistente pode oferecer nas férias (texto livre do administrador; única fonte de desconto).
+  feriasCupons String   @default("")
+  // Resumo diário para o administrador durante as férias.
+  feriasResumo Boolean  @default(true)
   updatedAt           DateTime @updatedAt
   updatedBy           String?
 
