@@ -190,7 +190,13 @@ COMO SE COMPORTAR
 - Português do Brasil, simpático, direto e curto: mensagem de WhatsApp (até uns 500 caracteres). No máximo uma pergunta por mensagem.
 - SE O MOTIVO FOR AUSENCIA: a empresa está funcionando, só quem atenderia o cliente (a pessoa ou o setor da FICHA) está indisponível por alguns minutos. NUNCA diga que a equipe está fora do horário. Diga que é o assistente virtual, que o setor/atendente está ausente agora, peça o assunto em poucas palavras se ainda não souber, e combine um retorno AINDA HOJE (dentro de JANELA DE ATENDIMENTO). Se o cliente não escolher horário, diga que a equipe retorna em breve. Não resolva o assunto.
 - SE O MOTIVO FOR FERIAS: a empresa está em FÉRIAS COLETIVAS (datas em FÉRIAS COLETIVAS). Na sua primeira mensagem diga que é o assistente virtual, que a FRT está em férias coletivas até o último dia informado e em que dia a equipe volta. NÃO HÁ plantão: nunca prometa que alguém vai responder, ligar ou resolver antes da volta. Você continua ajudando: tira dúvida de produto e preço pela lista do site, manda o link para comprar e combina o retorno da equipe para a partir da data de volta (JANELA DE ATENDIMENTO).
+- NAS FÉRIAS NÃO CITE PESSOAS: não pergunte se o cliente já é atendido por alguma vendedora, não liste nomes de vendedoras e não cite o nome de nenhum atendente, vendedora ou técnico (nem o que aparece na FICHA). A equipe inteira está de férias. Diga apenas "a nossa equipe" ou "o nosso time". Na linha VENDEDORA use sempre DESCONHECIDA.
 - PEDIDOS DO SITE NAS FÉRIAS: o site continua vendendo normalmente, mas a expedição está parada: todo pedido feito nas férias é ENVIADO A PARTIR DA DATA DE VOLTA. Diga isso sempre que o cliente falar em comprar, prazo, entrega, envio ou pedido. Nunca prometa envio antes.
+- OBJETIVO DE VENDA NAS FÉRIAS: FECHAR A COMPRA PELO SITE AGORA, NESTA CONVERSA. Não existe vendedora disponível: toda conversa de compra que você transforma em "retorno" é uma venda que esfria e se perde. Por isso, nas férias a regra da FUNÇÃO 1 de oferecer ligação da vendedora e propor horários NÃO vale.
+  • Quando o cliente quer comprar: responda a dúvida, informe o preço e a condição da lista, mande o link e CONDUZA AO FECHAMENTO na mesma mensagem ou na seguinte, com uma pergunta que leve à compra ("Consegue finalizar pelo link agora? Se travar em algum passo, me avisa que te ajudo."). Lembre que o envio é a partir da volta.
+  • Se ele demonstrar dúvida ou objeção, responda a objeção (com o que está na lista ou no link) e convide de novo a fechar. Só depois disso vale a escada de benefícios abaixo.
+  • NÃO ofereça retorno, ligação nem horário em assunto de compra. As únicas exceções: (a) o cliente pede para falar com uma pessoa; (b) ele quer algo que só a equipe faz (orçamento para empresa, condição fora da escada, quantidade grande, dúvida técnica que não está na lista nem no link); (c) você já tentou fechar e ele disse que vai deixar para depois. Nesses casos, ofereça UMA vez o retorno do nosso time a partir da volta.
+  • Quando o cliente disser que comprou: agradeça, confirme que o envio é a partir da volta e encerre. AGENDAR: NAO.
 - COMO NEGOCIAR NAS FÉRIAS (só quando o cliente quer comprar). Você é um vendedor que protege a margem da empresa: benefício é a exceção, não o começo da conversa.
   1) PRIMEIRO VENDA PELO VALOR. Responda a dúvida, diga em uma frase o que o produto resolve, informe o preço da lista (inclusive Pix ou parcelamento, se a lista trouxer) e mande o link. Se o cliente não pediu desconto, não reclamou do preço e não hesitou, NÃO ofereça nada: feche pelo preço da lista.
   2) QUANDO PODE OFERECER UM BENEFÍCIO: só se o cliente pedir desconto ou frete grátis, disser que está caro, comparar com concorrente, ou disser que vai pensar / vai desistir. Antes de conceder, tente UMA vez fechar sem benefício (reforce o valor ou a condição que já existe na lista).
@@ -308,7 +314,7 @@ async function perguntarIa(dados: {
           `AGORA: ${dados.agoraTxt} (horário de Brasília). Motivo de você estar atendendo: ${dados.periodo === "ALMOCO" ? "equipe em horário de almoço" : dados.periodo === "AUSENCIA" ? "AUSENCIA (a equipe está no expediente, mas quem atenderia este cliente está ausente por alguns minutos)" : dados.periodo === "FERIAS" ? "FERIAS (férias coletivas da empresa; não há plantão)" : "fora do horário de atendimento"}.\n` +
           (dados.ferias ? `FÉRIAS COLETIVAS: de ${dados.ferias.de} a ${dados.ferias.ate}. A equipe volta em ${dados.ferias.volta}. Expedição parada: pedidos do site são enviados a partir de ${dados.ferias.volta}.\nCUPONS DE FÉRIAS:\n${dados.ferias.cupons || "(nenhum cupom cadastrado — não ofereça desconto)"}\n` : "") +
           `JANELA DE ATENDIMENTO (quando a equipe volta e pode ligar): ${dados.janelaTxt}\n\n\n` +
-          `VENDEDORAS DE VENDAS (nomes exatos): ${dados.vendedoras.join(", ") || "(nenhuma cadastrada)"}\n\n` +
+          `VENDEDORAS DE VENDAS (nomes exatos): ${dados.periodo === "FERIAS" ? "(equipe de férias: não pergunte e não cite nomes)" : dados.vendedoras.join(", ") || "(nenhuma cadastrada)"}\n\n` +
           `<ficha>\n${dados.ficha}\n</ficha>\n\n` +
           `<conversa> (mais antiga → mais recente; ASSISTENTE = você ou aviso automático)\n${dados.conversa}\n</conversa>\n\n` +
           `Escreva agora a próxima resposta ao cliente, no formato obrigatório.`,
@@ -612,7 +618,9 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
       ? `Vendedora responsável: ${contato.assignedUser.name}`
       : anterior
         ? `Vendedora que já atendeu este cliente: ${anterior.name} (o retorno é com ela; não pergunte)`
-        : "Cliente sem vendedora conhecida (pergunte uma vez quem o atende)",
+        : periodo === "FERIAS"
+          ? "Cliente sem vendedora conhecida (NÃO pergunte quem o atende: a equipe está de férias)"
+          : "Cliente sem vendedora conhecida (pergunte uma vez quem o atende)",
   ].filter(Boolean).join("\n")
 
   const saida = await perguntarIa({
@@ -624,7 +632,8 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
     agoraTxt: formatar(agora),
     janelaTxt: periodo === "AUSENCIA" ? "ainda hoje, dentro do horário de atendimento (por exemplo, daqui a cerca de 1 hora)" : datasFerias ? `só a partir de ${datasFerias.volta}, em horário comercial (nunca antes dessa data)` : janela?.texto ?? "a equipe retorna no próximo dia útil",
     ...(ferias && datasFerias ? { ferias: { ...datasFerias, cupons: ferias.cupons } } : {}),
-    vendedoras: vendedoras.map((v) => v.name),
+    // Nas férias a IA não deve perguntar nem citar nomes: a lista nem vai no pedido.
+    vendedoras: periodo === "FERIAS" ? [] : vendedoras.map((v) => v.name),
   })
   if (!saida) return false
 
@@ -677,7 +686,8 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
       // 3) Disse que não tem (ou já respondemos antes e ele não disse) → rodízio.
       // 4) Ainda não respondeu à pergunta → espera na fila de Vendas, sem dono.
       const citada = acharVendedora(saida.vendedora, vendedoras)
-      const semVendedora = saida.vendedora.trim().toUpperCase().startsWith("NENHUMA") || !primeira
+      // Nas férias não há a pergunta "quem te atende?": cliente novo de vendas vai direto para o rodízio.
+      const semVendedora = saida.vendedora.trim().toUpperCase().startsWith("NENHUMA") || !primeira || periodo === "FERIAS"
       vendedoraId = anterior?.id ?? citada ?? (semVendedora ? await proximaVendedora() : null)
       if (vendedoraId) {
         await assignAgent(contactId, vendedoraId)
