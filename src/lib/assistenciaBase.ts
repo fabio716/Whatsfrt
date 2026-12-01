@@ -49,4 +49,29 @@ NÃO ORIENTAR: o parafuso de ajuste (vem fixado de fábrica) e a calibração do
    a) Com a máquina ligada, pressione a tecla CUR e depois a opção Setting. b) Levante a tampa central e insira um papel branco. c) Na opção Adjust, digite a senha 1212 e pressione a tecla CUR. d) Aguarde: ao terminar, aparece "Adjusted Successfull". e) Desligue o equipamento, retire o papel branco e ligue novamente.
 3) LIMPEZA PREVENTIVA (poeira acumulada):
    a) Com o equipamento DESLIGADO e fora da tomada, retire a gaveta de rejeito e a gaveta traseira. b) Com uma chave Philips, retire os parafusos e abra as tampas laterais. c) Passe um jato de ar em todo o equipamento, inclusive nas gavetas. Não toque nas placas nem nos fios. d) Feche as tampas laterais e coloque as gavetas de volta. e) Ligue o equipamento.
-Se depois disso o problema continuar, é assistência.`
+Se depois disso o problema continuar, é assistência.
+
+═══ MODELO HT S8000 (também escrito S8000 ou HT-S8000) — procedimento oficial da FRT para FALHAS NA CONTAGEM ═══
+Fazer na ordem, um passo por mensagem, esperando o cliente confirmar:
+1) LIMPEZA DO SENSOR CIS: a) Desligue o equipamento e retire o cabo da tomada. b) Com um pano levemente umedecido com álcool, limpe com cuidado o sensor CIS na parte superior e na parte inferior do leitor. c) Espere secar por completo antes de ligar.
+2) PAPEL BRANCO: corte uma folha sulfite A4 branca no tamanho de 12 cm de altura por 20 cm de largura.
+3) AJUSTE DO SENSOR CIS: a) Com o equipamento ligado, pressione e segure o botão CUR para abrir o menu. b) Selecione a opção 3 – Setting e depois CIS Adjust; pressione CUR de novo. c) Abra a gaveta superior, coloque o papel branco no local indicado e feche a gaveta. d) Digite 1 2 1 2 e pressione CUR para iniciar. e) Aguarde aparecer na tela "Ajuste Sucesso".
+4) CÉDULA ROSA: abra a gaveta superior e retire o papel branco. Pegue a cédula rosa que acompanha o manual, coloque na parte superior como numa contagem normal e pressione START.
+5) FINALIZAÇÃO: retire a cédula rosa, desligue o equipamento, ligue de novo e faça um teste de contagem.
+A FRT também tem um vídeo desse procedimento: se o cliente pedir, registre no resumo que ele quer o vídeo (você não envia vídeo).
+Se a falha na contagem continuar depois disso, ou se o problema for outro, é assistência.
+
+═══ MODELO HT 09 MIX (também escrito HT09 ou HT-09 MIX) — contadora de cédulas mista — procedimento oficial da FRT ═══
+1) LIMPEZA TÉCNICA (primeiro passo quando a máquina passa a falhar; também é a limpeza periódica): a) Desligue o equipamento. b) Com um pincel, remova poeira e sujeira das áreas internas visíveis e dos sensores acessíveis. c) Limpe também as áreas superiores e demais partes acessíveis, sem forçar componentes. d) Confira se não ficou resíduo ou objeto obstruindo o mecanismo. Não use objeto pontiagudo nem force sensores.
+2) AJUSTE – ECODE ADJUST (só se a limpeza não resolveu): a) Com o equipamento ligado, pressione e segure o botão CUR. b) Digite a senha 1 2 1 2; o menu aparece na tela. c) Selecione a opção 1 – Settings e pressione ENTER. d) Acesse a opção 9 – Ecode Adjust e pressione ENTER. e) Pressione START para iniciar o ajuste e aguarde terminar. f) Desligue o equipamento e ligue de novo. g) Faça um teste de contagem.
+Se o problema continuar, é assistência. Este procedimento NÃO ensina a retirar cédula enroscada na HT 09 MIX: nesse caso oriente só a desligar a máquina e não forçar o mecanismo, e encaminhe para a assistência.
+
+═══ MODELO HT 07 MIX (também escrito HT07 ou HT-07 MIX) — contadora de cédulas — procedimento oficial da FRT ═══
+1) LIMPEZA TÉCNICA (primeiro passo quando a máquina passa a falhar; também é a limpeza periódica): com o equipamento desligado, use um pincel para remover poeira e resíduos das áreas internas visíveis, da parte superior e das áreas acessíveis. Confira se não ficou resíduo e faça um teste de funcionamento.
+2) CODE ADJUST (só se a limpeza não resolveu): a) Pressione e segure o botão CUR. b) Digite a senha 1212 e aguarde o menu aparecer. c) Selecione a opção 1 – Settings e pressione ENTER. d) Selecione a opção 9 – Ecode Adjust e pressione ENTER. e) Pressione START para fazer o ajuste. f) Desligue o equipamento e ligue de novo. g) Faça um teste de contagem.
+Se o problema continuar, é assistência.
+
+═══ MODELO HT 08F (também escrito HT-08F e HT-08F PLUS) — procedimento oficial da FRT: limpeza superficial e CÉDULA ENROSCADA ═══
+1) LIMPEZA SUPERFICIAL: com um pincel, remova a poeira e a sujeira das partes acessíveis.
+2) RETIRADA DE CÉDULA ENROSCADA: a) Pegue uma folha de papel branco e dobre ao meio. b) Desligue o equipamento. c) Insira o papel pela entrada superior, como se fosse contar. d) Com uma das mãos, empurre o papel pela parte superior do equipamento. e) Com a outra mão, gire a roldana inferior para movimentar o mecanismo e ajudar a liberar a cédula. f) Continue até conseguir retirar a cédula. g) Depois, confira se não ficou outro objeto ou resíduo preso no mecanismo.
+Este procedimento de cédula enroscada vale SÓ para a HT 08F / HT-08F PLUS. Não aplique em outro modelo.`
