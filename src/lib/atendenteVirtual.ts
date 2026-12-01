@@ -369,6 +369,49 @@ const ROTULO_MIDIA: Record<string, string> = {
   audio: "[áudio]", image: "[imagem]", video: "[vídeo]", document: "[documento]", sticker: "[figurinha]",
 }
 
+// Aviso fixo: o cliente mandou só mídia e o assistente só lê texto. No máximo um aviso a cada
+// 30 min por cliente (se ele mandar vários áudios seguidos, não repete — protege o número).
+const NOME_DA_MIDIA: Record<string, string> = { audio: "o seu áudio", image: "a sua imagem", video: "o seu vídeo" }
+export function textoSoTexto(tipos: string[]): string {
+  const unicos = [...new Set(tipos.map((t) => NOME_DA_MIDIA[t] ?? "o seu arquivo"))]
+  const oque = unicos.length === 1 ? unicos[0] : "o que você enviou"
+  return `Olá! 😊 Aqui é o assistente virtual da FRT. Recebi ${oque}, mas por aqui eu só consigo ler mensagens de TEXTO: não ouço áudio nem vejo imagem, vídeo ou arquivo. Pode escrever o que você precisa, por favor? Assim eu já te ajudo.`
+}
+
+async function avisarSoTexto(
+  contato: { id: string; whatsappId: string; name: string; profilePhotoUrl: string | null; chatStatus: ChatStatus; assignedUserId: string | null },
+  tipos: string[],
+): Promise<boolean> {
+  const chave = `av:midia:${contato.id}`
+  if ((await redis.incr(chave)) !== 1) return true // já avisado há pouco: não repete
+  await redis.expire(chave, 30 * 60)
+  const texto = textoSoTexto(tipos)
+  await sendZapiTyping(contato.whatsappId, 3_000).catch(() => {})
+  await new Promise((r) => setTimeout(r, 3_000))
+  const envio = await sendText(contato.whatsappId, texto)
+  const salva = await prisma.message.create({
+    data: {
+      body: texto, direction: MessageDirection.OUTBOUND, status: envio.ok ? MessageStatus.SENT : MessageStatus.FAILED,
+      contactId: contato.id, viaAtendente: true, ...(envio.messageId ? { whatsappKeyId: envio.messageId } : {}),
+    },
+  })
+  if (!envio.ok) { await redis.del(chave); return false }
+  if ((await redis.incr(`av:cli:${contato.id}`)) === 1) await redis.expire(`av:cli:${contato.id}`, 12 * 60 * 60)
+  if ((await redis.incr(chaveDia())) === 1) await redis.expire(chaveDia(), 26 * 60 * 60)
+  // Sem dono e ocioso: entra na fila para ninguém esquecer dele quando a equipe voltar.
+  let status = contato.chatStatus
+  if (!contato.assignedUserId && status === ChatStatus.IDLE) { await markWaitingForAgent(contato.id); status = ChatStatus.WAITING_AGENT }
+  broadcast({
+    type: "new_message",
+    data: {
+      id: salva.id, body: salva.body, direction: salva.direction, status: salva.status, createdAt: salva.createdAt.toISOString(),
+      agentId: null, contactId: contato.id, viaAtendente: true,
+      contact: { id: contato.id, name: contato.name, whatsappId: contato.whatsappId, profilePhotoUrl: contato.profilePhotoUrl, chatStatus: status, assignedUserId: contato.assignedUserId },
+    },
+  })
+  return true
+}
+
 // Manda o mascote (vídeo curto acenando) com o texto como legenda. Se o vídeo
 // não for, tenta a figura parada. null = não deu (quem chamou manda só o
 // texto). O arquivo fica na pasta de mídias; o nome fica no Redis pra não
@@ -482,6 +525,14 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
     .filter(Boolean)
     .join("\n")
   if (!conversa) return false
+
+  // ── Cliente mandou SÓ áudio, imagem, vídeo ou arquivo (sem texto) ──
+  // O assistente não ouve nem vê mídia: aviso FIXO pedindo texto, sem depender da IA.
+  const semResposta: typeof mensagens = []
+  for (let i = mensagens.length - 1; i >= 0 && mensagens[i].direction === MessageDirection.INBOUND; i--) semResposta.push(mensagens[i])
+  if (semResposta.length > 0 && semResposta.every((m) => !m.body.trim() && m.mediaType)) {
+    return avisarSoTexto(contato, semResposta.map((m) => (m.mediaType ?? "").split("/")[0].toLowerCase()))
+  }
 
   const vendedoras = await prisma.user.findMany({
     where: { role: "AGENT", isActive: true, department: "VENDAS" },
