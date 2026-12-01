@@ -552,14 +552,20 @@ const DEPARTAMENTOS_DO_SETOR: Record<string, Department[]> = {
 
 // Quem fica com o retorno de um setor: se o cliente já tem retorno aberto, a
 // mesma pessoa; senão a do setor com menos retornos abertos (empate: ordem do nome).
-async function donoDoSetor(setor: string, contactId: string): Promise<string | null> {
+// preferido: quem já cuida do contato. Só vale se for DO SETOR do assunto: retorno de assistência
+// não fica com vendedora só porque o cliente já tinha falado de compra antes.
+async function donoDoSetor(setor: string, contactId: string, preferido?: string | null): Promise<string | null> {
+  const departamentos = DEPARTAMENTOS_DO_SETOR[setor] ?? [setor as Department]
+  if (preferido) {
+    const p = await prisma.user.findFirst({ where: { id: preferido, isActive: true, department: { in: departamentos } }, select: { id: true } })
+    if (p) return p.id
+  }
   const aberto = await prisma.contactReminder.findFirst({
-    where: { contactId, doneAt: null, note: { startsWith: MARCA_RETORNO }, user: { isActive: true } },
+    where: { contactId, doneAt: null, note: { startsWith: MARCA_RETORNO }, user: { isActive: true, department: { in: departamentos } } },
     select: { userId: true },
   })
   if (aberto) return aberto.userId
 
-  const departamentos = DEPARTAMENTOS_DO_SETOR[setor] ?? [setor as Department]
   const pessoas = await prisma.user.findMany({
     where: { role: "AGENT", isActive: true, department: { in: departamentos } },
     orderBy: { name: "asc" },
@@ -740,8 +746,10 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
   // Outro setor: o cliente fica na fila do setor, mas o retorno sempre tem UMA
   // responsável (balanceado entre as pessoas do setor), combinando horário ou não.
   let donoRetorno = vendedoraId
-  if (!donoRetorno && setorFinal !== "INDEFINIDO" && setorFinal !== "VENDAS") {
-    donoRetorno = await donoDoSetor(setorFinal, contactId)
+  if (setorFinal !== "INDEFINIDO" && setorFinal !== "VENDAS") {
+    // Assunto de outro setor (assistência, financeiro): o retorno é de alguém DESSE setor,
+    // mesmo que a conversa esteja com uma vendedora por um assunto anterior.
+    donoRetorno = (await donoDoSetor(setorFinal, contactId, vendedoraId)) ?? vendedoraId
   }
 
   // ── Retorno pra equipe (um só por cliente, atualizado a cada resposta) ──
