@@ -1,6 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import TextoAviso from "@/components/ui/TextoAviso"
+import { MAX_TEXTO_AVISO } from "@/lib/textoAviso"
 
 // ─── Avisos com ciência ─────────────────────────────────────────────────────
 // Administrador escolhe uma ou várias pessoas, escreve o aviso e acompanha
@@ -122,7 +124,10 @@ export default function AvisosPage() {
         <form onSubmit={enviar} onPaste={aoColar} onDragOver={(e) => e.preventDefault()} onDrop={aoSoltar} className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
           <h2 className="text-[14px] font-semibold text-zinc-700">Novo aviso</h2>
           <input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120} placeholder="Título do aviso" className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-[14px]" />
-          <textarea value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={1500} rows={4} placeholder="Escreva o aviso" className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-[14px]" />
+          <div>
+            <textarea value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={MAX_TEXTO_AVISO} rows={12} placeholder="Escreva ou cole o comunicado aqui. Linhas em MAIÚSCULAS viram título e linhas com * ou - viram lista." className="min-h-[14rem] w-full resize-y rounded-lg border border-zinc-300 px-3 py-2 text-[14px] leading-relaxed" />
+            <p className="mt-1 text-right text-[11.5px] text-zinc-400">{texto.length.toLocaleString("pt-BR")} / {MAX_TEXTO_AVISO.toLocaleString("pt-BR")} caracteres</p>
+          </div>
           <div className="space-y-2">
             {imagem && (
               <div className="relative inline-block">
@@ -190,7 +195,7 @@ export default function AvisosPage() {
                     </div>
                   )}
                 </div>
-                <p className="mt-2 whitespace-pre-wrap text-[13px] text-zinc-600">{a.texto}</p>
+                <div className="mt-2"><TextoAviso texto={a.texto} tamanho="pequeno" /></div>
                 {!ehAdmin && a.minhaResposta && <p className="mt-2 rounded-lg bg-sky-50 px-2.5 py-1.5 text-[13px] text-sky-900">Sua resposta: {a.minhaResposta}</p>}
                 {a.arquivoUrl && (
                   <a href={a.arquivoUrl} target="_blank" rel="noreferrer" className="mt-2 flex w-fit items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-[13px] font-semibold text-sky-800 hover:bg-zinc-100">📄 {a.arquivoNome ?? "Documento.pdf"}</a>

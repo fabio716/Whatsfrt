@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { requireSession, isErrorResponse } from "@/lib/auth"
 import { avisarNovoAviso } from "@/lib/gerenteVirtual"
 import { isSafeFilename } from "@/lib/mediaStorage"
+import { MAX_TEXTO_AVISO } from "@/lib/textoAviso"
 
 export const dynamic = "force-dynamic"
 
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const titulo = typeof c?.titulo === "string" ? c.titulo.trim() : ""
   const texto = typeof c?.texto === "string" ? c.texto.trim() : ""
   if (titulo.length < 3 || titulo.length > 120) return NextResponse.json({ erro: "Escreva o título do aviso (3 a 120 caracteres)." }, { status: 400 })
-  if (texto.length < 3 || texto.length > 1500) return NextResponse.json({ erro: "Escreva o texto do aviso (até 1500 caracteres)." }, { status: 400 })
+  if (texto.length < 3 || texto.length > MAX_TEXTO_AVISO) return NextResponse.json({ erro: `Escreva o texto do aviso (até ${MAX_TEXTO_AVISO.toLocaleString("pt-BR")} caracteres).` }, { status: 400 })
   // Imagem opcional: só arquivo de imagem já enviado por /api/avisos/imagem.
   let imagemUrl: string | null = null
   if (typeof c?.imagemUrl === "string" && c.imagemUrl) {
