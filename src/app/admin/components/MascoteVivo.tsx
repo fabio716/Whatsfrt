@@ -62,14 +62,6 @@ function podeAparecer(): boolean {
   return true
 }
 
-// WebGL disponível? Sem ele, fica o mascote 2D.
-function temWebGL(): boolean {
-  try {
-    const c = document.createElement("canvas")
-    return Boolean(c.getContext("webgl2") ?? c.getContext("webgl"))
-  } catch { return false }
-}
-
 // Humor/ação da cena → animação e rosto do robô 3D.
 function animacaoPara(humor: Humor, correndo: boolean, acao: string): Animacao3D {
   if (correndo) return "correr"
@@ -126,7 +118,7 @@ function Bolinha({ origem, pos, onPegou, onFim }: Readonly<{
       type="button"
       data-mascote
       onClick={onPegou}
-      aria-label="Pegar a bolinha do mascote"
+      aria-label="Pegar a bolinha do MAX"
       className="fixed left-0 top-0 z-[76] h-9 w-9 cursor-pointer rounded-full shadow-lg"
       style={{ background: "radial-gradient(circle at 35% 30%, #d6ffe6, #00bf5b 55%, #007a3a)", boxShadow: "0 6px 12px rgba(0,45,107,.35), inset -3px -4px 6px rgba(0,60,30,.35)" }}
     />
@@ -521,7 +513,7 @@ export default function MascoteVivo() {
 
     void (async () => {
       await quadro()
-      setUsar3d(!reduzido() && temWebGL())
+      setUsar3d(false) // MAX: o personagem oficial é mostrado pelas artes do pacote (sem o robô 3D desenhado em código)
     })()
 
     const primeira = setTimeout(() => void verificarCobranca(), 4000)
@@ -553,7 +545,7 @@ export default function MascoteVivo() {
             <button
               type="button"
               onClick={() => { if (escolhaRef.current) escolhaRef.current("fechar"); else setFala(null) }}
-              aria-label="Dispensar o mascote"
+              aria-label="Dispensar o MAX"
               className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full text-[13px] text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600"
             >
               ✕
@@ -568,8 +560,8 @@ export default function MascoteVivo() {
                   autoFocus
                   value={digitado}
                   onChange={(e) => setDigitado(e.target.value.slice(0, 400))}
-                  placeholder="Escreva pro mascote…"
-                  aria-label="Responder ao mascote"
+                  placeholder="Escreva pro MAX…"
+                  aria-label="Responder ao MAX"
                   className="min-w-0 flex-1 rounded-full border border-zinc-300 px-3 py-1 text-[12.5px] text-zinc-800 outline-none focus:border-[#0b3f8a]"
                 />
                 <button type="submit" disabled={!digitado.trim()} className="rounded-full bg-[#00bf5b] px-3 py-1 text-[12px] font-bold text-white disabled:opacity-40">
@@ -625,8 +617,8 @@ export default function MascoteVivo() {
             </div>
           ) : (
             <Mascote
-              className="h-24 w-24 drop-shadow-lg sm:h-32 sm:w-32"
-              title="Mascote da FRT"
+              className="h-32 w-32 drop-shadow-lg sm:h-40 sm:w-40"
+              title="MAX, assistente virtual da FRT"
               fundo={false}
               reage={false}
               correndo={correndo}

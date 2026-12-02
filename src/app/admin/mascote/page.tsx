@@ -61,7 +61,7 @@ export default function MascoteTreinoPage() {
 
   return (
     <div className="mx-auto max-w-3xl p-4 sm:p-6">
-      <h1 className="text-xl font-bold text-zinc-900">🤖 Treinar o mascote</h1>
+      <h1 className="text-xl font-bold text-zinc-900">🤖 Treinar o MAX</h1>
       <p className="mt-1 text-sm text-zinc-600">
         Escreva o que o mascote deve saber e como deve conversar com a equipe: tom, campanhas, o que cobrar, o que evitar.
         Ele já cobra os retornos, ajuda a relaxar e motiva sozinho — aqui você ajusta o jeito dele.

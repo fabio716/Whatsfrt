@@ -106,7 +106,7 @@ const NAV_GROUPS: NavGroup[] = [
       },
       {
         href: "/admin/mascote",
-        label: "Treinar mascote",
+        label: "Treinar o MAX",
         roles: ["ADMIN"],
         icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">🤖</span>,
       },
@@ -436,7 +436,7 @@ export default function AdminNav({
           className="mb-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-zinc-500 transition-colors hover:bg-zinc-50 hover:text-zinc-800"
         >
           <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">🤖</span>
-          <span className="flex-1 text-left">Mascote</span>
+          <span className="flex-1 text-left">MAX</span>
           <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${mascoteDesligado ? "bg-zinc-200 text-zinc-600" : "bg-emerald-500 text-white"}`}>
             {mascoteDesligado ? "DESLIGADO" : "LIGADO"}
           </span>
