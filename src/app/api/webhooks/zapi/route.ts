@@ -22,7 +22,8 @@ import { broadcast, broadcastSystemEvent } from "@/lib/sse-emitter"
 import { saveMediaBuffer } from "@/lib/mediaStorage"
 import { safeFetchBuffer } from "@/lib/safeFetch"
 import { enqueueInbound } from "@/lib/reliability/queue"
-import { applyRating, parseRating } from "@/lib/serviceTracking"
+import { abandonRating, applyRating, encerrarPesquisa, parseRating, responderPesquisa, sessaoEmPesquisa, PERGUNTA_TEMPO } from "@/lib/serviceTracking"
+import { ehDespedida } from "@/lib/despedida"
 import { sendTextOk } from "@/lib/whatsapp"
 import { findOrCreateContact } from "@/lib/contactLookup"
 import { sendPushToUsers } from "@/lib/push"
@@ -661,27 +662,40 @@ async function handleReceived(p: ZapiTextPayload): Promise<void> {
     })
   })()
 
-  // 5a — Captura nota se contato está aguardando avaliação
+  // 5a — Contato na pesquisa de satisfação (3 perguntas + mensagem). A mensagem pode ser uma
+  // resposta, uma despedida ("obrigado") ou um assunto novo. Só número no COMEÇO da mensagem é
+  // nota: "preciso de 1 peça" NÃO é avaliação.
   if (contact.chatStatus === ChatStatus.AWAITING_RATING) {
-    const parsed = parseRating(messageText)
-    if (parsed) {
-      const { sessionId } = await applyRating(contact.id, parsed.rating, parsed.comment)
-      if (sessionId) {
-        const thanks = parsed.rating >= 4
-          ? "🙏 Obrigado pela avaliação! Ficamos felizes em ajudar."
-          : "🙏 Obrigado pela avaliação. Vamos trabalhar para melhorar."
-        const ok = await sendTextOk(contact.whatsappId, thanks)
-        await prisma.message.create({
-          data: {
-            body: thanks,
-            direction: MessageDirection.OUTBOUND,
-            status: ok ? MessageStatus.SENT : MessageStatus.FAILED,
-            contactId: contact.id,
-          },
-        })
-      }
+    const responder = async (texto: string) => {
+      const ok = await sendTextOk(contact.whatsappId, texto)
+      await prisma.message.create({
+        data: { body: texto, direction: MessageDirection.OUTBOUND, status: ok ? MessageStatus.SENT : MessageStatus.FAILED, contactId: contact.id },
+      })
     }
-    return
+    const pesquisa = await sessaoEmPesquisa(contact.id)
+    if (pesquisa) {
+      // Já respondeu a pergunta 1: está no tempo, no "foi resolvido?" ou na mensagem.
+      const naMensagem = pesquisa.etapa === "MENSAGEM"
+      if (!messageText.trim() || (ehDespedida(messageText) && !naMensagem)) { await encerrarPesquisa(contact.id, pesquisa.id); return }
+      if (naMensagem && ehDespedida(messageText)) { await encerrarPesquisa(contact.id, pesquisa.id); return }
+      const r = await responderPesquisa(contact.id, pesquisa, messageText)
+      if (r.entendeu) { if (r.proxima) await responder(r.proxima); return }
+      // Não era resposta da pergunta: encerra a pesquisa e atende o assunto novo normalmente.
+      await encerrarPesquisa(contact.id, pesquisa.id)
+      contact = { ...contact, chatStatus: ChatStatus.IDLE, assignedUserId: null }
+    } else {
+      const parsed = parseRating(messageText)
+      if (parsed) {
+        const { sessionId } = await applyRating(contact.id, parsed.rating, parsed.comment)
+        if (sessionId) await responder(PERGUNTA_TEMPO)
+        return
+      }
+      // Despedida ou mensagem sem texto: continua aguardando a nota, sem responder.
+      if (ehDespedida(messageText) || !messageText.trim()) return
+      // Assunto novo: desiste da pesquisa e atende o cliente normalmente (antes a mensagem era ignorada).
+      await abandonRating(contact.id)
+      contact = { ...contact, chatStatus: ChatStatus.IDLE, assignedUserId: null }
+    }
   }
 
   // 5b — Contato com agente atribuído: marca IN_SERVICE

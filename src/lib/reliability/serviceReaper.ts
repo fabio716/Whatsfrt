@@ -19,7 +19,7 @@
 
 import { prisma } from "@/lib/prisma"
 import { sendEvolutionText } from "@/lib/evolution"
-import { abandonRating } from "@/lib/serviceTracking"
+import { abandonRating, encerrarPesquisa } from "@/lib/serviceTracking"
 import { MessageDirection, MessageStatus } from "@/generated/prisma/enums"
 
 const REAP_INTERVAL_MS = 5 * 60 * 1000
@@ -102,10 +102,26 @@ async function reapStaleRatingRequests(): Promise<number> {
   return count
 }
 
+// Cliente parou no meio da pesquisa (respondeu a nota do atendente e não seguiu): libera o
+// contato sem mandar mensagem. O que ele já respondeu fica registrado.
+async function reapStaleMotivos(): Promise<number> {
+  const cutoff = new Date(Date.now() - STALE_RATING_AFTER_MS)
+  const parados = await prisma.serviceSession.findMany({
+    where: { pesquisaEtapa: { not: null }, pesquisaEm: { lt: cutoff }, contact: { chatStatus: "AWAITING_RATING" } },
+    select: { id: true, contactId: true },
+    take: 50,
+  })
+  for (const s of parados) {
+    try { await encerrarPesquisa(s.contactId, s.id) } catch (err) { console.error(`[serviceReaper] falha ao encerrar pesquisa ${s.contactId}:`, err) }
+  }
+  return parados.length
+}
+
 async function tick(): Promise<void> {
   try {
     await reapStaleServices()
     await reapStaleRatingRequests()
+    await reapStaleMotivos()
   } catch (err) {
     console.error("[serviceReaper] tick error:", err)
   }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireAdmin, isErrorResponse } from "@/lib/auth"
+import { MOTIVOS_FORA_DO_ATENDENTE } from "@/lib/serviceTracking"
 
 export const dynamic = "force-dynamic"
 export const fetchCache = "force-no-store"
@@ -74,10 +75,20 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     _count: { id: true },
     _avg: { rating: true },
   })
+  const notasRaw = await prisma.serviceSession.groupBy({
+    by: ["agentId"],
+    where: {
+      endedAt: { gte: yesterday, not: null }, rating: { not: null },
+      OR: [{ ratingMotivo: null }, { ratingMotivo: { notIn: MOTIVOS_FORA_DO_ATENDENTE } }],
+    },
+    _avg: { rating: true },
+  })
+  const notaDoAtendimento = new Map(notasRaw.map((n) => [n.agentId, n._avg.rating]))
   const statsByAgent = new Map(
     statsRaw.map((s) => [s.agentId, {
       sessions: s._count.id,
-      avgRating: s._avg.rating ?? null,
+      // Média só das notas sobre o atendimento (produto/peça, preço e prazo ficam de fora).
+      avgRating: notaDoAtendimento.get(s.agentId) ?? null,
     }])
   )
 

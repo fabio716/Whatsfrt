@@ -1,22 +1,12 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireSession, isErrorResponse } from "@/lib/auth"
-import { endActiveSession, markAwaitingRating } from "@/lib/serviceTracking"
+import { endActiveSession, markAwaitingRating, PERGUNTA_ATENDENTE } from "@/lib/serviceTracking"
 import { sendText as sendWhatsAppText } from "@/lib/whatsapp"
 import { broadcast } from "@/lib/sse-emitter"
 import { MessageDirection, MessageStatus } from "@/generated/prisma/enums"
 
-const RATING_REQUEST = `🙏 Obrigado pelo contato! Antes de finalizar, gostaríamos da sua avaliação.
-
-De 1 a 5, como foi o atendimento?
-
-1 - Muito ruim
-2 - Ruim
-3 - Regular
-4 - Bom
-5 - Excelente
-
-Responda apenas o número. Se quiser, comente depois da nota (ex: "5 atendimento rápido").`
+// A pesquisa tem 3 perguntas (atendente, tempo e resultado) e uma mensagem opcional. Aqui sai a primeira.
 
 interface EndBody {
   contactId: string
@@ -77,6 +67,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   // 3 — Pede a nota. Envia via dispatcher (Z-API ou Evolution conforme env).
   // Salva messageId pra status ticks funcionarem.
+  // A nota é do atendente DO ATENDIMENTO (pode ter sido encerrado por outra pessoa): cita o primeiro nome dele.
+  const atendente = await prisma.user.findUnique({ where: { id: ended.agentId }, select: { name: true } })
+  const RATING_REQUEST = PERGUNTA_ATENDENTE(atendente?.name.trim().split(/\s+/)[0] ?? null)
   const result = await sendWhatsAppText(contact.whatsappId, RATING_REQUEST)
   const saved = await prisma.message.create({
     data: {

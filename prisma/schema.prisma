@@ -240,6 +240,17 @@ model ServiceSession {
   rating            Int? // 1-5 (CSAT)
   comment           String?
   ratedAt           DateTime?
+  // Pesquisa em 3 perguntas. rating = nota do ATENDENTE (1-5); ratingTempo = nota do TEMPO de
+  // atendimento (1-5); resolvido = SIM, PARTE ou NAO; comment = mensagem que o cliente quis deixar.
+  ratingTempo       Int?
+  resolvido         String?
+  // Próxima pergunta a responder: TEMPO, RESOLVIDO ou MENSAGEM (null = pesquisa encerrada ou não iniciada).
+  pesquisaEtapa     String?
+  pesquisaEm        DateTime?
+  // Classificação do administrador para nota baixa: ATENDIMENTO, PRODUTO (produto ou peça em falta),
+  // PRECO, PRAZO ou OUTRO. PRODUTO, PRECO e PRAZO não são sobre quem atendeu e saem da média do atendente.
+  ratingMotivo      String?
+  motivoPor         String?
 
   // Encerramento forçado por inatividade (>30 min sem mensagem)
   autoEnded Boolean @default(false)
