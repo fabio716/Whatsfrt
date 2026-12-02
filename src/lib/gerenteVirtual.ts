@@ -20,7 +20,7 @@ import { idsOnline } from "@/lib/presence"
 import { PREFIXO_PEDIDO_NOTA, primeiraRespostaHumana } from "@/lib/retornoAtendido"
 import { redis } from "@/lib/redis"
 import { parecerDoRetorno, type Parecer } from "@/lib/gerenteParecer"
-import { tentarAtendenteVirtual } from "@/lib/atendenteVirtual"
+import { estaNaListaDeTeste, getAtendenteConfig, MARCA_RETORNO, tentarAtendenteVirtual } from "@/lib/atendenteVirtual"
 import { DESPEDIDA_MAX_CARACTERES, DESPEDIDA_PADRAO } from "@/lib/despedida"
 import { vendasDeHoje } from "@/lib/orbita"
 import { datasDasFerias, feriasAtuais, type Ferias } from "@/lib/ferias"
@@ -132,7 +132,7 @@ async function iaAssumirSetorAusente(cfg: UraConfigFull): Promise<void> {
   }
 }
 
-async function abrirOcorrencias(cfg: UraConfigFull): Promise<void> {
+export async function abrirOcorrencias(cfg: UraConfigFull): Promise<void> {
   const inicio = new Date(inicioDoExpediente(cfg))
   const agora = new Date()
   const novas: { tipo: TipoOcorrencia; refId: string; userId: string | null; contactId: string; nome: string; desde: Date }[] = []
@@ -153,13 +153,17 @@ async function abrirOcorrencias(cfg: UraConfigFull): Promise<void> {
       dueAt: { lte: new Date(agora.getTime() - TOLERANCIA_RETORNO_MS), gte: new Date(agora.getTime() - 24 * 60 * 60_000) },
     },
     take: 100, orderBy: { dueAt: "asc" },
-    select: { id: true, userId: true, dueAt: true, createdAt: true, contact: { select: { id: true, name: true } } },
+    select: { id: true, userId: true, dueAt: true, createdAt: true, note: true, contact: { select: { id: true, name: true, whatsappId: true } } },
   })
+  // Retorno criado pelo assistente para um NÚMERO DE TESTE (lista de teste do atendente virtual) é teste:
+  // ninguém da equipe é cobrado por ele.
+  const testeAv = (await getAtendenteConfig()).numerosTeste
+  const ehTeste = (r: { note: string; contact: { whatsappId: string } }) => Boolean(testeAv.trim()) && r.note.startsWith(MARCA_RETORNO) && estaNaListaDeTeste(r.contact.whatsappId, testeAv)
   if (atrasados.length) {
     const respostas = await primeiraRespostaHumana(atrasados.map((a) => a.id))
     for (const a of atrasados) {
       const resp = respostas.get(a.id)
-      if (resp?.dono || resp?.outro) continue
+      if (resp?.dono || resp?.outro || ehTeste(a)) continue
       const contagemDesde = Math.max(a.dueAt.getTime(), a.createdAt.getTime(), inicio.getTime())
       if (contagemDesde > agora.getTime() - TOLERANCIA_RETORNO_MS) continue
       novas.push({ tipo: "RETORNO_ATRASADO", refId: `${a.id}:${a.dueAt.getTime()}`, userId: a.userId, contactId: a.contact.id, nome: a.contact.name, desde: new Date(contagemDesde) })
@@ -287,15 +291,20 @@ export async function resolverOcorrencias(): Promise<void> {
     : []
   const lembretes = abertas.filter((a) => a.tipo === "RETORNO_ATRASADO").map((a) => a.refId.split(":")[0])
   const lembretesAtuais = new Map((await prisma.contactReminder.findMany({
-    where: { id: { in: lembretes } }, select: { id: true, doneAt: true, dueAt: true },
+    where: { id: { in: lembretes } }, select: { id: true, doneAt: true, dueAt: true, userId: true, note: true, contact: { select: { whatsappId: true } } },
   })).map((r) => [r.id, r]))
+  const testeAv = lembretes.length ? (await getAtendenteConfig()).numerosTeste : ""
   const feitos = new Map([...lembretesAtuais].map(([id, r]) => [id, r.doneAt]))
   // O retorno foi ADIADO (horário mudou) ou APAGADO: o atraso daquele horário não vale mais.
-  const naoVale = (o: { tipo: string; refId: string }) => {
+  const naoVale = (o: { tipo: string; refId: string; userId: string | null }) => {
     if (o.tipo !== "RETORNO_ATRASADO") return false
     const [id, dueMs] = o.refId.split(":")
     const r = lembretesAtuais.get(id)
-    return !r || (Boolean(dueMs) && r.dueAt.getTime() !== Number(dueMs))
+    if (!r) return true
+    // Retorno de teste (assistente + número da lista de teste) ou que mudou de dono: a cobrança não vale.
+    if (testeAv.trim() && r.note.startsWith(MARCA_RETORNO) && estaNaListaDeTeste(r.contact.whatsappId, testeAv)) return true
+    if (o.userId && r.userId !== o.userId) return true
+    return Boolean(dueMs) && r.dueAt.getTime() !== Number(dueMs)
   }
 
   for (const o of abertas) {

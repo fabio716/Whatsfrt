@@ -49,7 +49,7 @@ const MAX_POR_CLIENTE_FERIAS = 30 // nas férias não há equipe para assumir: a
 const MAX_POR_DIA = 400 // respostas da IA no dia, somando todos
 const HUMANO_RECENTE_MIN = 30 // vendedora respondeu há menos disso → IA não entra
 const MAX_CARACTERES = 1200
-const MARCA_RETORNO = "🤖"
+export const MARCA_RETORNO = "🤖"
 
 // ─── Horário (Brasília é UTC-3 fixo, sem horário de verão) ──────────────────
 const FUSO_MS = 3 * 60 * 60 * 1000
@@ -154,7 +154,7 @@ function soDigitos(s: string): string {
 }
 
 // Compara pelos 8 últimos dígitos (ignora 55, DDD com/sem 9).
-function estaNaListaDeTeste(whatsappId: string, lista: string): boolean {
+export function estaNaListaDeTeste(whatsappId: string, lista: string): boolean {
   const alvo = soDigitos(whatsappId.split("@")[0]).slice(-8)
   return lista.split(/[,;\n]/).map((n) => soDigitos(n).slice(-8)).filter((n) => n.length === 8).includes(alvo)
 }
@@ -798,11 +798,20 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
       const jaCombinado = aberto.note.includes("pediu contato")
       // Retorno de férias já na fila da volta: mantém o lugar (só atualiza o resumo).
       if (ferias && !combinado && aberto.dueAt >= ferias.volta && !/^\s*URGENTE/i.test(saida.resumo)) quando = aberto.dueAt
+      // Mudou de dono (ex.: o assunto virou assistência): a pessoa nova recebe um horário que ainda
+      // não passou. Manter o horário antigo faria ela já receber o retorno atrasado e ser cobrada
+      // por um atraso que não é dela.
+      const trocaDeDono = aberto.userId !== donoRetorno
+      if (trocaDeDono && !combinado && quando!.getTime() <= agora.getTime() + 15 * 60_000) {
+        quando = janela?.inicio && janela.inicio.getTime() > agora.getTime() ? janela.inicio : new Date(agora.getTime() + 45 * 60_000)
+      }
       await prisma.contactReminder.update({
         where: { id: aberto.id },
         data: combinado || !jaCombinado
           ? { userId: donoRetorno, dueAt: quando!, note: nota, notifiedAt: null, cienteAt: null }
-          : aberto.userId === donoRetorno ? {} : { userId: donoRetorno, cienteAt: null },
+          : aberto.userId === donoRetorno ? {}
+          // Horário combinado com o cliente é mantido; se já passou, a pessoa nova ganha um horário válido.
+          : { userId: donoRetorno, cienteAt: null, notifiedAt: null, ...(aberto.dueAt.getTime() <= agora.getTime() + 15 * 60_000 ? { dueAt: quando! } : {}) },
       })
     }
   }
