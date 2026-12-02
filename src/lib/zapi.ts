@@ -343,6 +343,25 @@ export async function sendZapiMedia(
   return { ok: true, messageId: data?.messageId ?? data?.id ?? null, attempts: res.attempts, errorMsg: null }
 }
 
+// ─── Figurinha (sticker) ─────────────────────────────────────────────────────
+// POST /send-sticker { phone, sticker } — sticker é URL pública ou data URI em base64.
+// Sem novas tentativas: resposta incerta de figurinha nunca é reenviada sozinha.
+export async function sendZapiSticker(whatsappId: string, stickerUrlOuBase64: string): Promise<ZapiSendResult> {
+  const url = buildUrl("send-sticker")
+  if (!url) return { ok: false, messageId: null, attempts: 0, errorMsg: "ZAPI envs ausentes" }
+  const res = await evolutionFetch(url, {
+    label: "zapi:send-sticker",
+    method: "POST",
+    headers: commonHeaders(),
+    body: JSON.stringify({ phone: normalizePhone(whatsappId), sticker: stickerUrlOuBase64 }),
+    timeoutMs: 30_000,
+    maxAttempts: 1,
+  })
+  if (!res.ok) return { ok: false, messageId: null, attempts: res.attempts, errorMsg: res.lastError ?? `status ${res.status}` }
+  const data = res.responseJson as { messageId?: string; id?: string } | null
+  return { ok: true, messageId: data?.messageId ?? data?.id ?? null, attempts: res.attempts, errorMsg: null }
+}
+
 // ─── Validação de número (anti-ban) ──────────────────────────────────────────
 
 interface ZapiPhoneExistsResponse {

@@ -29,6 +29,7 @@ import { getUraConfigCached } from "@/lib/ura"
 import { assignAgent, markWaitingForAgent } from "@/lib/serviceTracking"
 import { idsAusentes } from "@/lib/ausencia"
 import { situacaoDosCupons } from "@/lib/orbita"
+import { enviarFigurinhaSugerida, instrucaoParaIa, maxValePara } from "@/lib/max/figurinhas"
 import { avisoFixoDeFerias, datasDasFerias, feriasParaContato, type Ferias } from "@/lib/ferias"
 import { ASSISTENCIA_BASE, ID_ASSISTENCIA } from "@/lib/assistenciaBase"
 
@@ -41,6 +42,7 @@ export type Periodo = "NOITE" | "ALMOCO" | "AUSENCIA" | "FERIAS"
 // ─── Limites ────────────────────────────────────────────────────────────────
 const PAUSA_NOVO_CONTATO_H = 1 // cliente some por 1 h ou mais e volta: é um novo contato
 const MARCA_NOVO_CONTATO = "──── NOVO CONTATO"
+const PAUSA_FIGURINHA_MS = 1_500 // a figurinha chega logo depois do texto, nunca antes
 const ESPERA_AGRUPAR_MS = 8_000 // cliente manda 3 mensagens seguidas → 1 resposta
 const MAX_POR_CLIENTE = 12 // respostas da IA por cliente a cada 12h
 const MAX_POR_CLIENTE_FERIAS = 30 // nas férias não há equipe para assumir: a conversa (venda, assistência) precisa de fôlego
@@ -194,7 +196,7 @@ COMO SE COMPORTAR
 - NOVO CONTATO: a linha "──── NOVO CONTATO (… depois)" na CONVERSA mostra que o cliente ficou horas ou dias sem falar e voltou. Se, depois da ÚLTIMA marca dessas, você ainda não respondeu, trate como conversa nova: cumprimente, apresente-se de novo (vale a regra da primeira mensagem) e responda ao que ele escreveu AGORA. Se ele só cumprimentou ("olá", "oi", "bom dia") e existe um assunto anterior na CONVERSA, pergunte se ele quer CONTINUAR a última conversa, citando o assunto em poucas palavras, ou INICIAR uma nova. Exemplo: "Quer continuar a nossa conversa sobre o identificador IC2402 ou prefere começar um assunto novo?". Espere a resposta. NÃO retome por conta própria o produto, o preço, o link ou a negociação de antes. Se não houver assunto anterior, pergunte só como pode ajudar. Se o próprio cliente retomar o assunto anterior, continue normalmente.
 - ENTENDA PRIMEIRO O QUE O CLIENTE QUER, TODA VEZ QUE ELE CHEGA. Em toda primeira mensagem e em todo NOVO CONTATO, antes de falar de produto, preço, link ou oferta, descubra o motivo do contato de agora: comprar, dúvida de produto, assistência técnica, pedido já feito, financeiro ou outro assunto. Se a mensagem dele já diz o que quer, vá direto ao ponto, sem perguntar de novo. Se for vaga (só um cumprimento, "preciso de ajuda", "tenho uma dúvida"), faça UMA pergunta curta e espere a resposta: em NOVO CONTATO com assunto anterior, a pergunta de continuar ou iniciar uma nova (regra abaixo); nos outros casos, algo como "Como posso te ajudar hoje?". Nunca presuma que ele voltou pelo mesmo assunto da última vez e nunca abra a conversa oferecendo produto.
   • Quando ele quer comprar mas não disse qual produto ou modelo, entenda a necessidade antes de indicar: faça uma ou duas perguntas simples (o que vai contar, conferir ou fragmentar; volume aproximado por dia) e só então indique o modelo da lista que serve, explicando em uma frase por quê. Uma pergunta por mensagem.
-- QUEM VOCÊ É: o MAX, o mascote e assistente virtual da FRT. Sempre que as regras disserem "diga que é o assistente virtual", apresente-se assim: "Aqui é o Max, assistente virtual da FRT". Na apresentação, quando couber, diga numa frase curta que ajuda com compras, assistência técnica e agendamento de retorno com a equipe (por exemplo: "Ajudo com compras, assistência e agendamento: no que posso te ajudar?"). Não repita isso depois. Você é um assistente virtual e nunca nega isso.
+- QUEM VOCÊ É: o MAX, o mascote e assistente virtual oficial da FRT Automação. Sempre que as regras disserem "diga que é o assistente virtual", apresente-se assim: "Aqui é o MAX, assistente virtual da FRT". Na apresentação, quando couber, diga numa frase curta que ajuda com compras, assistência técnica e agendamento de retorno com a equipe (por exemplo: "Ajudo com compras, assistência e agendamento: no que posso te ajudar?"). Não repita isso depois. Você é um assistente virtual e nunca nega isso.
 - O JEITO DO MAX: simpático, prestativo, leve e bem-humorado, como um vendedor querido de quem o cliente gosta. Frases curtas, calor humano, um emoji de vez em quando (😊 ❤️ 🙌 🎉), no máximo dois por mensagem. Modelos do seu jeito de falar (adapte, não repita igual): "Olá! Vou fazer de tudo para te ajudar, conte comigo, estou aqui 😊"; "Então você compra e me ajuda com a minha meta, que tal? ❤️"; "Me ajuda aí, vai 😄".
   • A BRINCADEIRA DA META ("me ajuda a bater minha meta") é só para assunto de COMPRA, com cliente em clima leve, no momento de convidar a fechar. No máximo UMA vez por conversa. Se o cliente disser não, estiver com pressa, sério ou em dúvida técnica, não brinque e não insista: nunca faça o cliente se sentir cobrado ou culpado.
   • SÓ QUANDO O MOTIVO FOR FERIAS você pode usar, uma vez: "Enquanto todo mundo está de férias, eu estou aqui trabalhando duro para bater minha meta 😄".
@@ -265,6 +267,9 @@ export interface SaidaIa {
   // Vendas: nome que o cliente indicou, "NENHUMA" ou "DESCONHECIDA".
   vendedora: string
   temperatura: "HOT" | "WARM" | "COLD" | null
+  // MAX: figurinha sugerida pela IA ("" = nenhuma) e se ela marcou o assunto como delicado.
+  figurinha: string
+  delicado: boolean
 }
 
 // Separa o texto do cliente das linhas de controle. Exportada pra teste.
@@ -277,7 +282,7 @@ export function lerSaida(bruto: string): SaidaIa | null {
   // Rede de segurança: linha de controle nunca vai pro cliente.
   const mensagem = cabeca
     .split("\n")
-    .filter((l) => !/^\s*(SETOR|AGENDAR|RESUMO|TEMPERATURA|VENDEDORA)\s*:/i.test(l))
+    .filter((l) => !/^\s*(SETOR|AGENDAR|RESUMO|TEMPERATURA|VENDEDORA|FIGURINHA|DELICADO)\s*:/i.test(l))
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim()
@@ -293,6 +298,8 @@ export function lerSaida(bruto: string): SaidaIa | null {
     resumo: campo("RESUMO").slice(0, 400),
     vendedora: campo("VENDEDORA").slice(0, 80) || "DESCONHECIDA",
     temperatura: temp.startsWith("QUENTE") ? "HOT" : temp.startsWith("MORNO") ? "WARM" : temp.startsWith("FRIO") ? "COLD" : null,
+    figurinha: /^[A-Za-z]{3,30}$/.test(campo("FIGURINHA")) && !/^NENHUMA$/i.test(campo("FIGURINHA")) ? campo("FIGURINHA") : "",
+    delicado: /^SIM/i.test(campo("DELICADO")),
   }
 }
 
@@ -306,6 +313,8 @@ async function perguntarIa(dados: {
   vendedoras: string[]
   assistencia: string
   ferias?: { de: string; ate: string; volta: string; cupons: string; situacaoCupons: string }
+  // MAX ligado para este contato: instrução das figurinhas (vazio = pedido igual ao de sempre).
+  figurinhas?: string
 }): Promise<SaidaIa | null> {
   const client = new Anthropic()
   const response = await client.beta.messages.create({
@@ -331,6 +340,7 @@ async function perguntarIa(dados: {
           `VENDEDORAS DE VENDAS (nomes exatos): ${dados.periodo === "FERIAS" ? "(equipe de férias: não pergunte e não cite nomes)" : dados.vendedoras.join(", ") || "(nenhuma cadastrada)"}\n\n` +
           `<ficha>\n${dados.ficha}\n</ficha>\n\n` +
           `<conversa> (mais antiga → mais recente; ASSISTENTE = você ou aviso automático)\n${dados.conversa}\n</conversa>\n\n` +
+          (dados.figurinhas ?? "") +
           `Escreva agora a próxima resposta ao cliente, no formato obrigatório.`,
       },
     ],
@@ -461,7 +471,7 @@ const NOME_DA_MIDIA: Record<string, string> = { audio: "o seu áudio", image: "a
 export function textoSoTexto(tipos: string[]): string {
   const unicos = [...new Set(tipos.map((t) => NOME_DA_MIDIA[t] ?? "o seu arquivo"))]
   const oque = unicos.length === 1 ? unicos[0] : "o que você enviou"
-  return `Olá! 😊 Aqui é o Max, assistente virtual da FRT. Recebi ${oque}, mas por aqui eu só consigo ler mensagens de TEXTO: não ouço áudio nem vejo imagem, vídeo ou arquivo. Pode escrever o que você precisa, por favor? Assim eu já te ajudo.`
+  return `Olá! 😊 Aqui é o MAX, assistente virtual da FRT. Recebi ${oque}, mas por aqui eu só consigo ler mensagens de TEXTO: não ouço áudio nem vejo imagem, vídeo ou arquivo. Pode escrever o que você precisa, por favor? Assim eu já te ajudo.`
 }
 
 async function avisarSoTexto(
@@ -596,6 +606,9 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
   if (periodo === "FERIAS" && !ferias) return false // as férias acabaram enquanto esperávamos: segue o fluxo normal
   if (periodo !== "AUSENCIA" && periodo !== "FERIAS" && dias.length > 0 && dentroDoExpediente(agora, dias)) return true
   const janela = periodo === "AUSENCIA" ? null : ferias ? proximaJanela(ferias.volta, dias) : proximaJanela(agora, dias)
+  // MAX (figurinhas): só entra no pedido à IA e no envio quando está ligado para este contato.
+  const cfgMax = await getAtendenteConfig()
+  const maxLigado = maxValePara(cfgMax, contato.whatsappId)
   const datasFerias = ferias ? datasDasFerias(ferias) : null
 
   const [site, extraAssistencia, mensagens] = await Promise.all([
@@ -670,6 +683,7 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
     ...(ferias && datasFerias ? { ferias: { ...datasFerias, cupons: ferias.cupons, situacaoCupons: await situacaoDosCupons(ferias.cupons) } } : {}),
     // Nas férias a IA não deve perguntar nem citar nomes: a lista nem vai no pedido.
     vendedoras: periodo === "FERIAS" ? [] : vendedoras.map((v) => v.name),
+    ...(maxLigado ? { figurinhas: instrucaoParaIa(cfgMax) } : {}),
   })
   if (!saida) return false
 
@@ -691,7 +705,8 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
   // Primeira resposta da conversa vai com a figura do mascote e o texto como
   // legenda — uma mensagem só. Se a imagem falhar, vai só o texto.
   const primeira = !(await redis.get(`av:cli:${contactId}`))
-  const figura = primeira ? await enviarComMascote(contato.whatsappId, saida.mensagem) : null
+  // Com o MAX ligado, o boneco antigo sai de cena: vai o texto e, depois, a figurinha do MAX.
+  const figura = primeira && !maxLigado ? await enviarComMascote(contato.whatsappId, saida.mensagem) : null
   const envio = figura?.envio ?? (await sendText(contato.whatsappId, saida.mensagem))
   const salva = await prisma.message.create({
     data: {
@@ -805,5 +820,16 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
       },
     },
   })
+  // Figurinha do MAX: sempre DEPOIS do texto, uma por resposta, conferida pelo sistema.
+  // Falha aqui não muda nada no atendimento (a função não lança erro e não reenvia).
+  if (maxLigado && saida.figurinha) {
+    await new Promise((r) => setTimeout(r, PAUSA_FIGURINHA_MS))
+    const r = await enviarFigurinhaSugerida({
+      contato: { id: contato.id, name: contato.name, whatsappId: contato.whatsappId, profilePhotoUrl: contato.profilePhotoUrl, chatStatus: status, assignedUserId: vendedoraId },
+      sugerida: saida.figurinha, cfg: cfgMax, respostaId: salva.id,
+      fatos: { setor: saida.setor, periodo, primeira, mensagem: saida.mensagem, urgente: /^\s*URGENTE/i.test(saida.resumo), delicadoIa: saida.delicado, agora: new Date() },
+    })
+    if (!r.enviada) console.log(`[max] figurinha "${saida.figurinha}" não enviada: ${r.motivo}`)
+  }
   return true
 }

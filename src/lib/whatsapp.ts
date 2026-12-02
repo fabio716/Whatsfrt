@@ -24,6 +24,7 @@ import {
   getZapiQrCode,
   isZapiEnvOk,
   sendZapiMedia,
+  sendZapiSticker,
   sendZapiStatus,
   sendZapiReaction,
   sendZapiText,
@@ -230,6 +231,15 @@ export async function sendMedia(args: SendMediaArgs): Promise<SendResult> {
   }
   const data = res.responseJson as { key?: { id?: string } } | null
   return { ok: true, messageId: data?.key?.id ?? null, attempts: res.attempts, errorMsg: null }
+}
+
+// ─── Figurinha ───────────────────────────────────────────────────────────────
+// Só pela Z-API (o provedor em uso). filename = arquivo do nosso media storage.
+export async function sendSticker(args: { whatsappId: string; filename: string; rawBase64: string }): Promise<SendResult> {
+  if (activeProvider() !== "zapi") return { ok: false, messageId: null, attempts: 0, errorMsg: "Figurinha só é enviada pela Z-API" }
+  const publicBase = resolvePublicBaseUrl()
+  const signed = signMediaUrl(args.filename, 30 * 60).queryString
+  return sendZapiSticker(args.whatsappId, publicBase ? `${publicBase}/api/media/${args.filename}?${signed}` : `data:image/webp;base64,${args.rawBase64}`)
 }
 
 // ─── Outros ─────────────────────────────────────────────────────────────────

@@ -1,0 +1,283 @@
+{
+  "versao": 1,
+  "intervaloGlobalSegundos": 8,
+  "expressoes": [
+    {
+      "id": "saudacao",
+      "estadoRive": "wave",
+      "figurinha": "02_Figurinhas_WhatsApp/512/01-aceno.webp",
+      "contextos": [
+        "inicio"
+      ],
+      "prioridade": 20,
+      "restricoes": {
+        "bloquearEmAssuntoDelicado": true,
+        "exigePedidoConfirmado": false,
+        "exigeConviteDoCliente": false,
+        "exigeLinkDisponivel": false
+      },
+      "frequencia": {
+        "intervaloSegundos": 90,
+        "maximoPorConversa": 1
+      },
+      "repeticao": {
+        "evitarConsecutiva": true,
+        "deduplicarPorPedido": false
+      }
+    },
+    {
+      "id": "agradecimento",
+      "estadoRive": "heart",
+      "figurinha": "02_Figurinhas_WhatsApp/512/02-coracao.webp",
+      "contextos": [
+        "agradecimento"
+      ],
+      "prioridade": 40,
+      "restricoes": {
+        "bloquearEmAssuntoDelicado": true,
+        "exigePedidoConfirmado": false,
+        "exigeConviteDoCliente": false,
+        "exigeLinkDisponivel": false
+      },
+      "frequencia": {
+        "intervaloSegundos": 120,
+        "maximoPorConversa": 1
+      },
+      "repeticao": {
+        "evitarConsecutiva": true,
+        "deduplicarPorPedido": false
+      }
+    },
+    {
+      "id": "comemoracao",
+      "estadoRive": "celebrate",
+      "figurinha": "02_Figurinhas_WhatsApp/512/03-comemoracao.webp",
+      "contextos": [
+        "pedido_confirmado"
+      ],
+      "prioridade": 100,
+      "restricoes": {
+        "bloquearEmAssuntoDelicado": true,
+        "exigePedidoConfirmado": true,
+        "exigeConviteDoCliente": false,
+        "exigeLinkDisponivel": false
+      },
+      "frequencia": {
+        "intervaloSegundos": 15,
+        "maximoPorConversa": 3
+      },
+      "repeticao": {
+        "evitarConsecutiva": true,
+        "deduplicarPorPedido": true
+      }
+    },
+    {
+      "id": "joinha",
+      "estadoRive": "thumbsUp",
+      "figurinha": "02_Figurinhas_WhatsApp/512/04-joinha-piscando.webp",
+      "contextos": [
+        "entendido"
+      ],
+      "prioridade": 20,
+      "restricoes": {
+        "bloquearEmAssuntoDelicado": true,
+        "exigePedidoConfirmado": false,
+        "exigeConviteDoCliente": false,
+        "exigeLinkDisponivel": false
+      },
+      "frequencia": {
+        "intervaloSegundos": 120,
+        "maximoPorConversa": 1
+      },
+      "repeticao": {
+        "evitarConsecutiva": true,
+        "deduplicarPorPedido": false
+      }
+    },
+    {
+      "id": "ajudaComMeta",
+      "estadoRive": "askTarget",
+      "figurinha": "02_Figurinhas_WhatsApp/512/05-ajuda-com-a-meta.webp",
+      "contextos": [
+        "convite_comercial"
+      ],
+      "prioridade": 10,
+      "restricoes": {
+        "bloquearEmAssuntoDelicado": true,
+        "exigePedidoConfirmado": false,
+        "exigeConviteDoCliente": true,
+        "exigeLinkDisponivel": false
+      },
+      "frequencia": {
+        "intervaloSegundos": 600,
+        "maximoPorConversa": 1
+      },
+      "repeticao": {
+        "evitarConsecutiva": true,
+        "deduplicarPorPedido": false
+      }
+    },
+    {
+      "id": "apontarAbaixo",
+      "estadoRive": "pointDown",
+      "figurinha": "02_Figurinhas_WhatsApp/512/06-apontando-para-baixo.webp",
+      "contextos": [
+        "link_produto"
+      ],
+      "prioridade": 60,
+      "restricoes": {
+        "bloquearEmAssuntoDelicado": true,
+        "exigePedidoConfirmado": false,
+        "exigeConviteDoCliente": false,
+        "exigeLinkDisponivel": true
+      },
+      "frequencia": {
+        "intervaloSegundos": 90,
+        "maximoPorConversa": 1
+      },
+      "repeticao": {
+        "evitarConsecutiva": true,
+        "deduplicarPorPedido": false
+      }
+    },
+    {
+      "id": "pensamento",
+      "estadoRive": "think",
+      "figurinha": "02_Figurinhas_WhatsApp/512/07-pensando.webp",
+      "contextos": [
+        "consultando"
+      ],
+      "prioridade": 50,
+      "restricoes": {
+        "bloquearEmAssuntoDelicado": false,
+        "exigePedidoConfirmado": false,
+        "exigeConviteDoCliente": false,
+        "exigeLinkDisponivel": false
+      },
+      "frequencia": {
+        "intervaloSegundos": 45,
+        "maximoPorConversa": 1
+      },
+      "repeticao": {
+        "evitarConsecutiva": true,
+        "deduplicarPorPedido": false
+      }
+    },
+    {
+      "id": "atendimentoTecnico",
+      "estadoRive": "support",
+      "figurinha": "02_Figurinhas_WhatsApp/512/08-assistencia-tecnica.webp",
+      "contextos": [
+        "assistencia_tecnica"
+      ],
+      "prioridade": 90,
+      "restricoes": {
+        "bloquearEmAssuntoDelicado": false,
+        "exigePedidoConfirmado": false,
+        "exigeConviteDoCliente": false,
+        "exigeLinkDisponivel": false
+      },
+      "frequencia": {
+        "intervaloSegundos": 90,
+        "maximoPorConversa": 1
+      },
+      "repeticao": {
+        "evitarConsecutiva": true,
+        "deduplicarPorPedido": false
+      }
+    },
+    {
+      "id": "desculpas",
+      "estadoRive": "apologize",
+      "figurinha": "02_Figurinhas_WhatsApp/512/09-desculpas.webp",
+      "contextos": [
+        "reclamacao",
+        "falha_atendimento"
+      ],
+      "prioridade": 95,
+      "restricoes": {
+        "bloquearEmAssuntoDelicado": false,
+        "exigePedidoConfirmado": false,
+        "exigeConviteDoCliente": false,
+        "exigeLinkDisponivel": false
+      },
+      "frequencia": {
+        "intervaloSegundos": 120,
+        "maximoPorConversa": 1
+      },
+      "repeticao": {
+        "evitarConsecutiva": true,
+        "deduplicarPorPedido": false
+      }
+    },
+    {
+      "id": "plantao",
+      "estadoRive": "onCall",
+      "figurinha": "02_Figurinhas_WhatsApp/512/10-de-plantao.webp",
+      "contextos": [
+        "fora_horario"
+      ],
+      "prioridade": 30,
+      "restricoes": {
+        "bloquearEmAssuntoDelicado": false,
+        "exigePedidoConfirmado": false,
+        "exigeConviteDoCliente": false,
+        "exigeLinkDisponivel": false
+      },
+      "frequencia": {
+        "intervaloSegundos": 300,
+        "maximoPorConversa": 1
+      },
+      "repeticao": {
+        "evitarConsecutiva": true,
+        "deduplicarPorPedido": false
+      }
+    },
+    {
+      "id": "natal",
+      "estadoRive": "christmas",
+      "figurinha": "02_Figurinhas_WhatsApp/512/11-natal.webp",
+      "contextos": [
+        "natal"
+      ],
+      "prioridade": 25,
+      "restricoes": {
+        "bloquearEmAssuntoDelicado": true,
+        "exigePedidoConfirmado": false,
+        "exigeConviteDoCliente": false,
+        "exigeLinkDisponivel": false
+      },
+      "frequencia": {
+        "intervaloSegundos": 300,
+        "maximoPorConversa": 1
+      },
+      "repeticao": {
+        "evitarConsecutiva": true,
+        "deduplicarPorPedido": false
+      }
+    },
+    {
+      "id": "anoNovo",
+      "estadoRive": "newYear",
+      "figurinha": "02_Figurinhas_WhatsApp/512/12-ano-novo.webp",
+      "contextos": [
+        "ano_novo"
+      ],
+      "prioridade": 25,
+      "restricoes": {
+        "bloquearEmAssuntoDelicado": true,
+        "exigePedidoConfirmado": false,
+        "exigeConviteDoCliente": false,
+        "exigeLinkDisponivel": false
+      },
+      "frequencia": {
+        "intervaloSegundos": 300,
+        "maximoPorConversa": 1
+      },
+      "repeticao": {
+        "evitarConsecutiva": true,
+        "deduplicarPorPedido": false
+      }
+    }
+  ]
+}

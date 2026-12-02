@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import AtendenteVirtualPainel from "./AtendenteVirtualPainel"
 import FeriasPainel from "./FeriasPainel"
 import AssistenciaPainel from "./AssistenciaPainel"
+import MaxPainel from "./MaxPainel"
 
 // ─── Copiloto — Base de Conhecimento (admin) ─────────────────────────────────
 // Texto livre que alimenta a IA nas sugestões de resposta. Escreva como se
@@ -92,6 +93,7 @@ export default function CopilotoPage() {
 
       <div className="mx-auto max-w-3xl px-4 py-6 md:px-8">
         <AtendenteVirtualPainel />
+        <MaxPainel />
         <FeriasPainel />
         <AssistenciaPainel />
         {loading ? (

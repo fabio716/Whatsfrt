@@ -740,10 +740,38 @@ model AtendenteVirtualConfig {
   feriasCupons String   @default("")
   // Resumo diário para o administrador durante as férias.
   feriasResumo Boolean  @default(true)
+  // MAX (figurinhas do assistente). Desligado por padrão. maxNumerosTeste preenchido = só esses números recebem.
+  maxAtivo        Boolean @default(false)
+  maxNumerosTeste String  @default("")
+  // Teto de figurinhas por cliente a cada 12 h (além dos limites de cada figurinha no catálogo).
+  maxPorConversa  Int     @default(3)
+  // Por figurinha: { "<id>": { "ativa": bool, "animada": bool } }. Ausente = ativa, estática.
+  maxConfig       Json    @default("{}")
   updatedAt           DateTime @updatedAt
   updatedBy           String?
 
   @@map("atendente_virtual_config")
+}
+
+// Figurinhas do MAX enviadas (ou reservadas). Uma por resposta do assistente (respostaId único)
+// e, na comemoração, uma por pedido confirmado (pedidoId único): é o que impede duplicidade.
+model MaxFigurinhaEnvio {
+  id         String   @id @default(cuid())
+  contactId  String
+  expressao  String
+  animada    Boolean  @default(false)
+  // Mensagem de texto do assistente que a figurinha acompanha (ou "teste:<id>" no envio de teste).
+  respostaId String   @unique
+  pedidoId   String?  @unique
+  // RESERVADA → ENVIADA | FALHOU | INCERTA (provedor não respondeu: nunca reenvia sozinho).
+  estado     String   @default("RESERVADA")
+  // Mensagem gravada no histórico do atendimento e id devolvido pelo provedor.
+  messageId         String?
+  providerMessageId String?
+  createdAt  DateTime @default(now())
+
+  @@index([contactId, createdAt])
+  @@map("max_figurinha_envios")
 }
 
 // Último "ciente" de cada administrador no resumo do atendente virtual.
