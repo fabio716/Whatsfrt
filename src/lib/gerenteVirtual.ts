@@ -411,8 +411,8 @@ async function avisarDiretoria(): Promise<void> {
     const cliente = nomeContato.get(o.contactId) ?? "cliente"
     const min = minutos(Date.now() - o.desde.getTime())
     const motivo = o.tipo === "ESPERA_CLIENTE"
-      ? `${cliente} está há ${min} min sem atendimento`
-      : `o retorno de ${cliente} (combinado para ${horaBr(o.desde)}) está atrasado há ${min} min`
+      ? `o cliente ${cliente} está há ${min} min sem atendimento`
+      : `o retorno do cliente ${cliente} (combinado para ${horaBr(o.desde)}) está atrasado há ${min} min`
     await mensagemAosAdmins(admins, `ℹ️ Gerente virtual: ${motivo}. ${quem ? `${quem} já foi avisada(o) há ${Math.round(ESCALA_DIRETORIA_MS / 60_000)} min e pode precisar de apoio` : setorDoContato.get(o.contactId) ? `Ninguém assumiu ainda: cliente na fila do setor ${rotuloSetor(setorDoContato.get(o.contactId) as string)}, e a equipe desse setor já foi avisada` : "Ninguém assumiu ainda (cliente sem responsável) e a equipe online já foi avisada"}. Conversa: /admin/chats?contact=${o.contactId}`)
     sendPushToUsers(admins, {
       title: `ℹ️ ${cliente} continua aguardando`, body: `${quem ? `${quem} já foi avisada(o) e pode precisar de apoio` : "Ninguém assumiu ainda"}. ${motivo}.`,
@@ -439,6 +439,7 @@ async function relembrarDiretoria(): Promise<void> {
   const admins = (await prisma.user.findMany({ where: { role: "ADMIN", isActive: true }, select: { id: true } })).map((a) => a.id)
   const contatos = await prisma.contact.findMany({ where: { id: { in: abertas.map((o) => o.contactId) } }, select: { id: true, name: true, pendingDepartment: true } })
   const info = new Map(contatos.map((c) => [c.id, c]))
+  const donos = new Map((await prisma.user.findMany({ where: { id: { in: abertas.map((o) => o.userId).filter((u): u is string => Boolean(u)) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]))
   for (const o of abertas) {
     const janela = Math.floor((agora - (o.escaladaEm as Date).getTime()) / LEMBRETE_DIRETORIA_MS)
     if (janela < 1 || janela > 8) continue
@@ -447,8 +448,13 @@ async function relembrarDiretoria(): Promise<void> {
     await redis.expire(chave, 3 * 3600)
     const c = info.get(o.contactId)
     const setor = c?.pendingDepartment ? ` (setor ${rotuloSetor(c.pendingDepartment)})` : ""
-    const motivo = o.tipo === "ESPERA_CLIENTE" ? "sem atendimento" : "com o retorno atrasado"
-    await mensagemAosAdmins(admins, `⏳ Gerente virtual: ${c?.name ?? "cliente"}${setor} continua ${motivo} há ${minutos(agora - o.desde.getTime())} min. Conversa: /admin/chats?contact=${o.contactId}`)
+    // Deixa claro quem é o CLIENTE e quem é o RESPONSÁVEL (antes o nome do cliente parecia ser o de alguém da equipe).
+    const dono = o.userId ? donos.get(o.userId) : null
+    const cliente = `o cliente ${c?.name ?? "sem nome"}${setor}`
+    const texto = o.tipo === "ESPERA_CLIENTE"
+      ? `${cliente} continua sem resposta há ${minutos(agora - o.desde.getTime())} min${dono ? ` (responsável: ${dono})` : ""}`
+      : `${cliente} aguarda o retorno${dono ? ` de ${dono}` : ""}, atrasado há ${minutos(agora - o.desde.getTime())} min`
+    await mensagemAosAdmins(admins, `⏳ Gerente virtual: ${texto}. Conversa: /admin/chats?contact=${o.contactId}`)
   }
 }
 
