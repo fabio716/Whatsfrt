@@ -474,6 +474,7 @@ export async function disconnectZapi(): Promise<boolean> {
 // ─── Marca contato como "digitando" (UX humana, reduz risco de ban) ─────────
 
 export async function sendZapiTyping(whatsappId: string, durationMs: number = 3000): Promise<void> {
+  if ((process.env.WHATSAPP_PROVIDER ?? "").toLowerCase() !== "zapi") return // outro provedor ativo: não chama a Z-API
   const url = buildUrl("send-chat-state")
   if (!url) return
   await evolutionFetch(url, {

@@ -12,7 +12,7 @@
 
 import { evolutionFetch } from "./evolutionFetch"
 import { emitConnectionStateChange, type EvolutionState } from "./events"
-import { activeProvider } from "@/lib/whatsapp"
+import { activeProvider, getConnectionState } from "@/lib/whatsapp"
 import { getZapiConnectionState, restartZapi } from "@/lib/zapi"
 
 // De quanto em quanto tempo perguntamos ao provedor se o WhatsApp está
@@ -87,6 +87,7 @@ interface EvolutionStateResponse {
 
 async function checkConnectionState(): Promise<EvolutionState> {
   if (activeProvider() === "zapi") return getZapiConnectionState()
+  if (activeProvider() === "meta") return getConnectionState() // API oficial: situação do número na Meta
 
   if (!envOk()) return "unknown"
   const url = `${process.env.EVOLUTION_API_URL}/instance/connectionState/${process.env.EVOLUTION_INSTANCE_NAME}`
@@ -212,6 +213,12 @@ async function tick(): Promise<void> {
         console.error(`[watchdog] CRITICAL — Z-API NÃO está conectada (state=${detected}). Mensagens podem estar sendo perdidas.`)
         await cuidarDaQuedaZapi(detected)
       }
+      return
+    }
+
+    if (activeProvider() === "meta") {
+      // API oficial: não há o que reconectar daqui (a conexão é gerida no painel da Meta). Só avisa.
+      if (detected !== "open") console.error(`[watchdog] CRITICAL — número na API da Meta não está CONNECTED (state=${detected}).`)
       return
     }
 

@@ -18,7 +18,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { prisma } from "@/lib/prisma"
-import { sendEvolutionText } from "@/lib/evolution"
+import { sendTextOk } from "@/lib/whatsapp"
 import { abandonRating, encerrarPesquisa } from "@/lib/serviceTracking"
 import { MessageDirection, MessageStatus } from "@/generated/prisma/enums"
 
@@ -83,7 +83,7 @@ async function reapStaleRatingRequests(): Promise<number> {
     try {
       await abandonRating(s.contact.id)
       // Manda mensagem amigável avisando que encerrou
-      const ok = await sendEvolutionText(s.contact.whatsappId, RATING_TIMEOUT_MSG)
+      const ok = await sendTextOk(s.contact.whatsappId, RATING_TIMEOUT_MSG)
       await prisma.message.create({
         data: {
           body: RATING_TIMEOUT_MSG,

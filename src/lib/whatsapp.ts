@@ -32,11 +32,15 @@ import {
   type ZapiSendResult,
 } from "@/lib/zapi"
 import { signMediaUrl } from "@/lib/mediaStorage"
+import {
+  isMetaEnvOk, sendMetaMedia, sendMetaReaction, sendMetaSticker, sendMetaText, situacaoMeta, subirMidiaMeta,
+} from "@/lib/meta"
 
-export type WhatsAppProvider = "evolution" | "zapi"
+export type WhatsAppProvider = "evolution" | "zapi" | "meta"
 
 export function activeProvider(): WhatsAppProvider {
   const v = (process.env.WHATSAPP_PROVIDER ?? "evolution").toLowerCase()
+  if (v === "meta" && isMetaEnvOk()) return "meta"
   if (v === "zapi" && isZapiEnvOk()) return "zapi"
   return "evolution"
 }
@@ -55,6 +59,7 @@ export async function sendText(
   // Evolution não suporta; lá a mensagem vai sem a citação (só no nosso chat).
   replyMessageId?: string,
 ): Promise<SendResult> {
+  if (activeProvider() === "meta") return sendMetaText(whatsappId, text, replyMessageId)
   if (activeProvider() === "zapi") {
     const r: ZapiSendResult = await sendZapiText(whatsappId, text, replyMessageId)
     return r
@@ -74,7 +79,7 @@ export async function editText(
     const r: ZapiSendResult = await editZapiText(whatsappId, newText, providerMessageId)
     return r
   }
-  return { ok: false, messageId: null, attempts: 0, errorMsg: "Edição de mensagem não é suportada no provedor Evolution" }
+  return { ok: false, messageId: null, attempts: 0, errorMsg: activeProvider() === "meta" ? "A API oficial do WhatsApp não permite editar mensagem enviada" : "Edição de mensagem não é suportada no provedor Evolution" }
 }
 
 // Apaga (pra todos) uma mensagem já enviada. Só suportado no provider Z-API.
@@ -85,7 +90,7 @@ export async function deleteMessage(
   if (activeProvider() === "zapi") {
     return deleteZapiMessage(whatsappId, providerMessageId)
   }
-  return { ok: false, errorMsg: "Apagar mensagem não é suportado no provedor Evolution" }
+  return { ok: false, errorMsg: activeProvider() === "meta" ? "A API oficial do WhatsApp não permite apagar mensagem enviada" : "Apagar mensagem não é suportado no provedor Evolution" }
 }
 
 // Reage (ou remove, com reaction="") numa mensagem já enviada. Só suportado
@@ -96,6 +101,7 @@ export async function sendReaction(
   providerMessageId: string,
   reaction: string,
 ): Promise<{ ok: boolean; errorMsg: string | null }> {
+  if (activeProvider() === "meta") return sendMetaReaction(whatsappId, providerMessageId, reaction)
   if (activeProvider() === "zapi") {
     return sendZapiReaction(whatsappId, providerMessageId, reaction)
   }
@@ -135,6 +141,10 @@ export async function sendTextOk(whatsappId: string, text: string): Promise<bool
 }
 
 export async function getConnectionState(): Promise<EvolutionState> {
+  if (activeProvider() === "meta") {
+    const s = await situacaoMeta()
+    return s.conectado ? "open" : s.status === "ERRO" || s.status === "NAO_CONFIGURADO" ? "unknown" : "close"
+  }
   if (activeProvider() === "zapi") return getZapiConnectionState()
   return getEvolutionConnectionState()
 }
@@ -179,6 +189,15 @@ export async function sendMedia(args: SendMediaArgs): Promise<SendResult> {
   const url = publicBase
     ? `${publicBase}/api/media/${args.filename}?${signed}`
     : null
+
+  if (provider === "meta") {
+    // Com endereço público a Meta baixa pela URL assinada; sem ele, sobe o arquivo antes.
+    if (url) return sendMetaMedia(args.whatsappId, { link: url, mimetype: args.mimetype, caption: args.caption, fileName: args.fileName })
+    if (!args.rawBase64) return { ok: false, messageId: null, attempts: 0, errorMsg: "Sem APP_PUBLIC_URL nem arquivo para enviar a mídia" }
+    const up = await subirMidiaMeta(Buffer.from(args.rawBase64, "base64"), args.mimetype, args.fileName ?? args.filename)
+    if (!up.id) return { ok: false, messageId: null, attempts: 1, errorMsg: up.errorMsg }
+    return sendMetaMedia(args.whatsappId, { mediaId: up.id, mimetype: args.mimetype, caption: args.caption, fileName: args.fileName })
+  }
 
   if (provider === "zapi") {
     if (!url && !args.rawBase64) {
@@ -236,9 +255,15 @@ export async function sendMedia(args: SendMediaArgs): Promise<SendResult> {
 // ─── Figurinha ───────────────────────────────────────────────────────────────
 // Só pela Z-API (o provedor em uso). filename = arquivo do nosso media storage.
 export async function sendSticker(args: { whatsappId: string; filename: string; rawBase64: string }): Promise<SendResult> {
-  if (activeProvider() !== "zapi") return { ok: false, messageId: null, attempts: 0, errorMsg: "Figurinha só é enviada pela Z-API" }
+  const provedor = activeProvider()
+  if (provedor === "evolution") return { ok: false, messageId: null, attempts: 0, errorMsg: "Figurinha não é enviada pelo provedor Evolution" }
   const publicBase = resolvePublicBaseUrl()
   const signed = signMediaUrl(args.filename, 30 * 60).queryString
+  if (provedor === "meta") {
+    if (publicBase) return sendMetaSticker(args.whatsappId, { link: `${publicBase}/api/media/${args.filename}?${signed}` })
+    const up = await subirMidiaMeta(Buffer.from(args.rawBase64, "base64"), "image/webp", args.filename)
+    return up.id ? sendMetaSticker(args.whatsappId, { mediaId: up.id }) : { ok: false, messageId: null, attempts: 1, errorMsg: up.errorMsg }
+  }
   return sendZapiSticker(args.whatsappId, publicBase ? `${publicBase}/api/media/${args.filename}?${signed}` : `data:image/webp;base64,${args.rawBase64}`)
 }
 
@@ -250,13 +275,14 @@ export async function fetchInboundMediaBase64(
   // Z-API entrega base64 direto no webhook payload na maioria dos casos,
   // então quando provider=zapi a gente nunca chega aqui. Pra Evolution,
   // delegamos ao helper existente.
-  if (activeProvider() === "zapi") return null
+  if (activeProvider() !== "evolution") return null // Z-API e Meta entregam a mídia pelo próprio webhook
   return fetchEvolutionMediaBase64(key)
 }
 
 // Busca a foto de perfil do contato pelo provedor ativo. null se não houver.
 export async function getProfilePicture(whatsappId: string): Promise<string | null> {
   if (activeProvider() === "zapi") return getZapiProfilePicture(whatsappId)
+  if (activeProvider() === "meta") return null // a API oficial não fornece a foto do cliente
   // Evolution
   const apiUrl = process.env.EVOLUTION_API_URL
   const apiKey = process.env.EVOLUTION_API_KEY
@@ -285,12 +311,14 @@ export async function validateNumberOnWhatsApp(whatsappId: string): Promise<bool
 
 export async function getQrCode(): Promise<{ base64: string | null; connected: boolean }> {
   if (activeProvider() === "zapi") return getZapiQrCode()
+  if (activeProvider() === "meta") return { base64: null, connected: (await situacaoMeta()).conectado } // sem QR na API oficial
   // Evolution: usa a rota existente /api/whatsapp/qrcode (que chama o helper).
   return { base64: null, connected: false }
 }
 
 export async function disconnectInstance(): Promise<boolean> {
   if (activeProvider() === "zapi") return disconnectZapi()
+  if (activeProvider() === "meta") return false // a conexão é gerida no painel da Meta
   const apiUrl = process.env.EVOLUTION_API_URL
   const apiKey = process.env.EVOLUTION_API_KEY
   const instance = process.env.EVOLUTION_INSTANCE_NAME
