@@ -2,6 +2,8 @@ import { prisma } from "@/lib/prisma"
 import { sendText, sendMedia } from "@/lib/whatsapp"
 import { MessageDirection, MessageStatus } from "@/generated/prisma/enums"
 import { broadcast } from "@/lib/sse-emitter"
+import { redis } from "@/lib/redis"
+import { LIMITES_SEGUROS, inicioDoDiaBr } from "@/lib/bloqueioTransmissao"
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Campaign Queue com Proteções Avançadas
@@ -19,6 +21,38 @@ interface CampaignStats {
 function humanDelay(minSec: number, maxSec: number): Promise<void> {
   const ms = Math.floor(Math.random() * (maxSec - minSec) * 1000) + minSec * 1000
   return new Promise((r) => setTimeout(r, ms))
+}
+
+// ─── Ritmo GLOBAL das transmissões ──────────────────────────────────────────
+// Cada transmissão já espera 45–120 s entre um envio e outro, mas duas ou três
+// transmissões rodando ao mesmo tempo somavam os envios: o número disparava 2 ou
+// 3 vezes mais rápido. Aqui todas passam pela mesma "catraca": um envio de
+// transmissão por vez, com o intervalo mínimo contado a partir do último envio
+// de QUALQUER transmissão.
+const CHAVE_VEZ = "transmissao:vez"
+const CHAVE_ULTIMO = "transmissao:ultimo-envio"
+
+async function esperarVezGlobal(): Promise<void> {
+  for (;;) {
+    if ((await redis.incr(CHAVE_VEZ)) === 1) {
+      await redis.expire(CHAVE_VEZ, 600) // trava esquecida (reinício no meio) se solta sozinha
+      const ultimo = Number((await redis.get(CHAVE_ULTIMO)) ?? 0)
+      const falta = ultimo + LIMITES_SEGUROS.delayMin * 1000 - Date.now()
+      if (falta > 0) await new Promise((r) => setTimeout(r, falta))
+      return
+    }
+    await new Promise((r) => setTimeout(r, 5_000))
+  }
+}
+
+async function liberarVezGlobal(): Promise<void> {
+  await redis.set(CHAVE_ULTIMO, String(Date.now()))
+  await redis.del(CHAVE_VEZ)
+}
+
+// Envios de transmissão FEITOS hoje (horário de Brasília), somando todas as transmissões.
+export async function enviosDeTransmissaoHoje(): Promise<number> {
+  return prisma.campaignLog.count({ where: { sentAt: { gte: inicioDoDiaBr() } } })
 }
 
 async function getCampaignStats(campaignId: string): Promise<CampaignStats> {
@@ -177,6 +211,18 @@ export async function processCampaign(campaignId: string): Promise<void> {
         return
       }
 
+      // Teto diário GLOBAL pelo envio de verdade (não pelo dia em que a transmissão foi criada):
+      // passou de 100 hoje, para e o retomador tenta de novo depois (no dia seguinte libera).
+      if ((await enviosDeTransmissaoHoje()) >= LIMITES_SEGUROS.maxPorDia) {
+        console.warn(`[Campaign ${campaignId}] Teto diário de ${LIMITES_SEGUROS.maxPorDia} envios de transmissão atingido. Pausando até amanhã.`)
+        await prisma.campaign.update({ where: { id: campaignId }, data: { status: "PENDING", pausedAt: new Date() } })
+        return
+      }
+
+      // Um envio de transmissão por vez, no sistema todo.
+      await esperarVezGlobal()
+      if (await wasStoppedExternally(campaignId)) { await redis.del(CHAVE_VEZ); return }
+
       // Personaliza mensagem com nome do contato
       const personalizedMessage = campaign.messageText.replace(/\{nome\}/gi, log.contact.name)
 
@@ -257,6 +303,8 @@ export async function processCampaign(campaignId: string): Promise<void> {
         })
         console.error(`[Campaign ${campaignId}] Erro ao enviar para ${log.contact.name}:`, err)
       }
+
+      await liberarVezGlobal()
 
       // Delay humanizado configurável
       await humanDelay(campaign.delayMin, campaign.delayMax)

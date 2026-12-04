@@ -170,7 +170,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (contacts.length > L.maxPorTransmissao) {
     return NextResponse.json({ error: `Cada transmissão pode ter no máximo ${L.maxPorTransmissao} destinatários (proteção contra bloqueio do WhatsApp). Esta teria ${contacts.length} clientes que conversaram nos últimos ${L.diasConversa} dias${antes > contacts.length ? ` — os outros ${antes - contacts.length} já ficam de fora` : ""}. Divida em partes menores ou escolha menos contatos.` }, { status: 400 })
   }
-  const jaHoje = await prisma.campaignLog.count({ where: { campaign: { createdAt: { gte: inicioDoDiaBr() } } } })
+  // Conta o que JÁ SAIU hoje mais o que ainda está na fila de qualquer transmissão (inclusive de
+  // transmissões criadas ontem que continuam enviando hoje).
+  const [enviadosHoje, naFila] = await Promise.all([
+    prisma.campaignLog.count({ where: { sentAt: { gte: inicioDoDiaBr() } } }),
+    prisma.campaignLog.count({ where: { status: "PENDING", campaign: { status: { in: ["PENDING", "PROCESSING"] } } } }),
+  ])
+  const jaHoje = enviadosHoje + naFila
   const resta = Math.max(0, L.maxPorDia - jaHoje)
   if (contacts.length > resta) {
     return NextResponse.json({ error: resta === 0
