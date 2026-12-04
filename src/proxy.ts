@@ -31,6 +31,7 @@ const ADMIN_ONLY_PREFIXES = [
   "/admin/status",
   "/admin/copiloto",
   "/admin/relatorio",
+  "/admin/modelos",
 ]
 
 // APIs sob /api/admin/* que AGENT tambem pode chamar. Sao endpoints que
