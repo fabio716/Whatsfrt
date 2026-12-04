@@ -1,0 +1,85 @@
+#!/bin/bash
+# ═══════════════════════════════════════════════════════════════════════════
+# API oficial do WhatsApp (Meta) — passos no servidor, um de cada vez.
+#
+#   bash scripts/meta.sh configurar   grava as chaves da Meta no .env (sem mostrar na tela)
+#   bash scripts/meta.sh conferir     confere token, conta do WhatsApp e números
+#   bash scripts/meta.sh assinar      liga o app à conta (para os avisos chegarem)
+#   bash scripts/meta.sh numero       grava o ID do número no .env
+#   bash scripts/meta.sh registrar    registra o número na API (pede um PIN de 6 dígitos)
+#   bash scripts/meta.sh ativar       passa o WhatsFRT a usar a Meta
+#   bash scripts/meta.sh voltar       volta para a Z-API
+#
+# Nenhuma chave aparece na tela nem vai para o histórico do terminal.
+# ═══════════════════════════════════════════════════════════════════════════
+set -euo pipefail
+cd /opt/Whatsfrt
+ENV=.env
+COMPOSE="docker compose -f docker-compose.prod.yml"
+
+grava() { # grava (ou troca) NOME=valor no .env
+  local nome="$1" valor="$2"
+  sed -i "/^${nome}=/d" "$ENV"
+  sed -i -e '$a\' "$ENV"
+  printf '%s=%s\n' "$nome" "$valor" >> "$ENV"
+}
+reinicia() { $COMPOSE up -d --force-recreate --no-deps app >/dev/null && echo "  sistema reiniciado (uns 30 segundos para voltar)"; }
+graph() { # graph MÉTODO caminho [json] — chamada à Graph API com o token do container
+  docker exec -e M="$1" -e P="$2" -e B="${3:-}" whatsfrt_app node -e '
+    const v=process.env.META_API_VERSION||"v23.0", base=(process.env.META_API_BASE||"https://graph.facebook.com/"+v).replace(/\/+$/,"");
+    fetch(base+"/"+process.env.P,{method:process.env.M,headers:{Authorization:"Bearer "+process.env.META_TOKEN,"Content-Type":"application/json"},body:process.env.B||undefined})
+      .then(async r=>{const t=await r.text();console.log(r.status, t.slice(0,1500))}).catch(e=>console.log("erro de rede:",e.message))'
+}
+
+case "${1:-}" in
+  configurar)
+    cp "$ENV" "$ENV.antes-meta-$(date +%F-%H%M)"
+    read -rsp "Token permanente (usuário do sistema): " T; echo
+    read -rsp "Chave secreta do app (App Secret): " S; echo
+    read -rp  "ID da conta do WhatsApp Business (WABA): " W
+    V=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32)
+    grava META_TOKEN "$T"; grava META_APP_SECRET "$S"; grava META_WABA_ID "$W"
+    grep -q '^META_VERIFY_TOKEN=' "$ENV" || grava META_VERIFY_TOKEN "$V"
+    unset T S
+    reinicia
+    echo
+    echo "  Use no painel da Meta (WhatsApp → Configuração → Webhook):"
+    echo "    URL de retorno de chamada: https://frtwhats.com/api/webhooks/meta"
+    echo "    Verificar token: $(grep '^META_VERIFY_TOKEN=' "$ENV" | cut -d= -f2-)"
+    ;;
+  conferir)
+    W=$(grep '^META_WABA_ID=' "$ENV" | cut -d= -f2-)
+    echo "== conta do WhatsApp"; graph GET "$W?fields=name,currency,timezone_id"
+    echo "== números da conta"; graph GET "$W/phone_numbers?fields=id,display_phone_number,verified_name,status,quality_rating,code_verification_status,name_status"
+    echo "== apps ligados à conta"; graph GET "$W/subscribed_apps"
+    ;;
+  assinar)
+    W=$(grep '^META_WABA_ID=' "$ENV" | cut -d= -f2-)
+    graph POST "$W/subscribed_apps"
+    ;;
+  numero)
+    read -rp "ID do número (Phone number ID, só números): " P
+    [[ "$P" =~ ^[0-9]{6,}$ ]] || { echo "ID inválido"; exit 1; }
+    grava META_PHONE_NUMBER_ID "$P"; reinicia
+    ;;
+  registrar)
+    P=$(grep '^META_PHONE_NUMBER_ID=' "$ENV" | cut -d= -f2-)
+    [ -n "$P" ] || { echo "Grave antes o ID do número: bash scripts/meta.sh numero"; exit 1; }
+    read -rsp "Crie um PIN de 6 dígitos (guarde num lugar seguro): " PIN; echo
+    [[ "$PIN" =~ ^[0-9]{6}$ ]] || { echo "O PIN precisa ter 6 números"; exit 1; }
+    graph POST "$P/register" "{\"messaging_product\":\"whatsapp\",\"pin\":\"$PIN\"}"
+    unset PIN
+    ;;
+  ativar)
+    cp "$ENV" "$ENV.antes-ativar-meta-$(date +%F-%H%M)"
+    grava WHATSAPP_PROVIDER meta; reinicia
+    echo "  WhatsFRT agora usa a API oficial. Para voltar: bash scripts/meta.sh voltar"
+    ;;
+  voltar)
+    grava WHATSAPP_PROVIDER zapi; reinicia
+    echo "  WhatsFRT voltou para a Z-API."
+    ;;
+  *)
+    sed -n '4,12p' "$0"
+    ;;
+esac

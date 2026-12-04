@@ -24,13 +24,21 @@ export interface MetaSendResult { ok: boolean; messageId: string | null; attempt
 
 interface MetaCfg { token: string; phoneId: string; wabaId: string; base: string }
 
-export function metaConfig(): MetaCfg | null {
+// Só o token basta para os modelos (ficam na conta, META_WABA_ID). Enviar e receber exigem
+// também o número (META_PHONE_NUMBER_ID): sem ele, metaConfig() devolve null e nada é enviado.
+function metaBase(): MetaCfg | null {
   const token = process.env.META_TOKEN?.trim()
-  const phoneId = process.env.META_PHONE_NUMBER_ID?.trim()
-  if (!token || !phoneId) return null
+  if (!token) return null
   const versao = process.env.META_API_VERSION?.trim() || VERSAO_PADRAO
   const base = (process.env.META_API_BASE?.trim() || `https://graph.facebook.com/${versao}`).replace(/\/+$/, "")
-  return { token, phoneId, wabaId: process.env.META_WABA_ID?.trim() ?? "", base }
+  return { token, phoneId: process.env.META_PHONE_NUMBER_ID?.trim() ?? "", wabaId: process.env.META_WABA_ID?.trim() ?? "", base }
+}
+
+export function metaConfig(): MetaCfg | null {
+  const cfg = metaBase()
+  const phoneId = cfg?.phoneId
+  if (!cfg || !phoneId) return null
+  return cfg
 }
 
 export function isMetaEnvOk(): boolean {
@@ -67,7 +75,7 @@ function traduzirErro(corpo: unknown, status: number): string {
 }
 
 async function chamar(caminho: string, init: { method?: string; body?: unknown; form?: FormData } = {}): Promise<{ ok: boolean; status: number; json: unknown }> {
-  const cfg = metaConfig()
+  const cfg = metaBase()
   if (!cfg) return { ok: false, status: 0, json: { error: { message: "API da Meta não configurada no servidor" } } }
   try {
     const r = await fetch(`${cfg.base}/${caminho.replace(/^\//, "")}`, {
@@ -230,7 +238,7 @@ export function preencherModelo(texto: string, valores: string[]): string {
 interface ComponenteBruto { type?: string; format?: string; text?: string; buttons?: { type?: string; text?: string; url?: string }[] }
 
 export async function listarModelosMeta(): Promise<{ modelos: ModeloMeta[]; erro: string | null }> {
-  const cfg = metaConfig()
+  const cfg = metaBase()
   if (!cfg?.wabaId) return { modelos: [], erro: "META_WABA_ID não configurado no servidor" }
   const r = await chamar(`${cfg.wabaId}/message_templates?fields=id,name,language,category,status,rejected_reason,components&limit=200`)
   if (!r.ok) return { modelos: [], erro: traduzirErro(r.json, r.status) }
@@ -265,7 +273,7 @@ export interface NovoModelo {
 }
 
 export async function criarModeloMeta(m: NovoModelo): Promise<{ ok: boolean; id: string | null; status: string | null; erro: string | null }> {
-  const cfg = metaConfig()
+  const cfg = metaBase()
   if (!cfg?.wabaId) return { ok: false, id: null, status: null, erro: "META_WABA_ID não configurado no servidor" }
   const componentes: Record<string, unknown>[] = []
   if (m.cabecalho?.trim()) componentes.push({ type: "HEADER", format: "TEXT", text: m.cabecalho.trim() })
@@ -286,7 +294,7 @@ export async function criarModeloMeta(m: NovoModelo): Promise<{ ok: boolean; id:
 }
 
 export async function apagarModeloMeta(nome: string): Promise<{ ok: boolean; erro: string | null }> {
-  const cfg = metaConfig()
+  const cfg = metaBase()
   if (!cfg?.wabaId) return { ok: false, erro: "META_WABA_ID não configurado no servidor" }
   const r = await chamar(`${cfg.wabaId}/message_templates?name=${encodeURIComponent(nome)}`, { method: "DELETE" })
   return r.ok ? { ok: true, erro: null } : { ok: false, erro: traduzirErro(r.json, r.status) }
