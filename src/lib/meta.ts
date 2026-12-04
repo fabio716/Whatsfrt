@@ -196,3 +196,106 @@ export async function situacaoMeta(): Promise<SituacaoMeta> {
   const status = (d.status ?? "DESCONHECIDO").toUpperCase()
   return { conectado: status === "CONNECTED", status, qualidade: d.quality_rating ?? null, limite: d.messaging_limit_tier ?? null, numero: d.display_phone_number ?? null, nome: d.verified_name ?? null, erro: null }
 }
+
+// ─── Modelos de mensagem (templates) ────────────────────────────────────────
+// Ficam na conta do WhatsApp Business (META_WABA_ID). A Meta analisa cada modelo
+// antes de liberar; só modelo APROVADO pode ser enviado.
+
+export type CategoriaModelo = "UTILITY" | "MARKETING"
+
+export interface ModeloMeta {
+  id: string
+  nome: string
+  idioma: string
+  categoria: string
+  status: string // APPROVED | PENDING | REJECTED | PAUSED | DISABLED
+  motivo: string | null
+  corpo: string
+  rodape: string | null
+  cabecalho: string | null
+  botoes: { tipo: string; texto: string; url?: string }[]
+  variaveis: number // quantidade de {{n}} no corpo
+}
+
+// Quantos campos {{1}}, {{2}}… o texto tem (o maior número usado).
+export function contarVariaveis(texto: string): number {
+  return Math.max(0, ...[...texto.matchAll(/\{\{\s*(\d+)\s*\}\}/g)].map((m) => Number(m[1])))
+}
+
+// Texto final com os valores no lugar de {{n}} (para o histórico do chat).
+export function preencherModelo(texto: string, valores: string[]): string {
+  return texto.replace(/\{\{\s*(\d+)\s*\}\}/g, (_, n: string) => valores[Number(n) - 1] ?? `{{${n}}}`)
+}
+
+interface ComponenteBruto { type?: string; format?: string; text?: string; buttons?: { type?: string; text?: string; url?: string }[] }
+
+export async function listarModelosMeta(): Promise<{ modelos: ModeloMeta[]; erro: string | null }> {
+  const cfg = metaConfig()
+  if (!cfg?.wabaId) return { modelos: [], erro: "META_WABA_ID não configurado no servidor" }
+  const r = await chamar(`${cfg.wabaId}/message_templates?fields=id,name,language,category,status,rejected_reason,components&limit=200`)
+  if (!r.ok) return { modelos: [], erro: traduzirErro(r.json, r.status) }
+  const dados = ((r.json as { data?: unknown[] } | null)?.data ?? []) as { id: string; name: string; language: string; category: string; status: string; rejected_reason?: string; components?: ComponenteBruto[] }[]
+  return {
+    erro: null,
+    modelos: dados.map((t) => {
+      const c = t.components ?? []
+      const corpo = c.find((x) => x.type === "BODY")?.text ?? ""
+      const cab = c.find((x) => x.type === "HEADER" && x.format === "TEXT")?.text ?? null
+      return {
+        id: t.id, nome: t.name, idioma: t.language, categoria: t.category, status: t.status,
+        motivo: t.rejected_reason && t.rejected_reason !== "NONE" ? t.rejected_reason : null,
+        corpo, cabecalho: cab, rodape: c.find((x) => x.type === "FOOTER")?.text ?? null,
+        botoes: (c.find((x) => x.type === "BUTTONS")?.buttons ?? []).map((b) => ({ tipo: b.type ?? "", texto: b.text ?? "", ...(b.url ? { url: b.url } : {}) })),
+        variaveis: contarVariaveis(corpo),
+      }
+    }),
+  }
+}
+
+export interface NovoModelo {
+  nome: string // minúsculas, números e _ (regra da Meta)
+  categoria: CategoriaModelo
+  idioma: string // ex.: pt_BR
+  corpo: string
+  exemplos: string[] // um exemplo para cada {{n}} do corpo (a Meta exige)
+  cabecalho?: string
+  rodape?: string
+  botoesResposta?: string[] // até 3 botões de resposta rápida
+  botaoSite?: { texto: string; url: string } // botão "Visitar site" (URL fixa)
+}
+
+export async function criarModeloMeta(m: NovoModelo): Promise<{ ok: boolean; id: string | null; status: string | null; erro: string | null }> {
+  const cfg = metaConfig()
+  if (!cfg?.wabaId) return { ok: false, id: null, status: null, erro: "META_WABA_ID não configurado no servidor" }
+  const componentes: Record<string, unknown>[] = []
+  if (m.cabecalho?.trim()) componentes.push({ type: "HEADER", format: "TEXT", text: m.cabecalho.trim() })
+  componentes.push({
+    type: "BODY", text: m.corpo,
+    ...(m.exemplos.length ? { example: { body_text: [m.exemplos] } } : {}),
+  })
+  if (m.rodape?.trim()) componentes.push({ type: "FOOTER", text: m.rodape.trim() })
+  const botoes = [
+    ...(m.botoesResposta ?? []).filter((t) => t.trim()).map((t) => ({ type: "QUICK_REPLY", text: t.trim() })),
+    ...(m.botaoSite?.url ? [{ type: "URL", text: m.botaoSite.texto.trim() || "Visitar site", url: m.botaoSite.url.trim() }] : []),
+  ]
+  if (botoes.length) componentes.push({ type: "BUTTONS", buttons: botoes })
+  const r = await chamar(`${cfg.wabaId}/message_templates`, { body: { name: m.nome, language: m.idioma, category: m.categoria, components: componentes } })
+  if (!r.ok) return { ok: false, id: null, status: null, erro: traduzirErro(r.json, r.status) }
+  const d = (r.json ?? {}) as { id?: string; status?: string }
+  return { ok: true, id: d.id ?? null, status: d.status ?? null, erro: null }
+}
+
+export async function apagarModeloMeta(nome: string): Promise<{ ok: boolean; erro: string | null }> {
+  const cfg = metaConfig()
+  if (!cfg?.wabaId) return { ok: false, erro: "META_WABA_ID não configurado no servidor" }
+  const r = await chamar(`${cfg.wabaId}/message_templates?name=${encodeURIComponent(nome)}`, { method: "DELETE" })
+  return r.ok ? { ok: true, erro: null } : { ok: false, erro: traduzirErro(r.json, r.status) }
+}
+
+// Envia um modelo com os valores das variáveis do corpo, na ordem {{1}}, {{2}}…
+export function sendMetaTemplateTexto(whatsappId: string, nome: string, idioma: string, valores: string[]): Promise<MetaSendResult> {
+  return sendMetaTemplate(whatsappId, {
+    nome, idioma,
+    componentes: valores.length ? [{ type: "body", parameters: valores.map((v) => ({ type: "text", text: v })) }] : [],
+  })
+}

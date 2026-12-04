@@ -11,6 +11,7 @@ import { notifyDesktop } from "@/lib/notify"
 import { handleSessionExpired } from "@/lib/sessionGuard"
 import { LembreteModal, PainelRetornos, venceAteHoje, adiarParaAmanha, type Lembrete } from "./Lembretes"
 import Mascote from "@/components/ui/Mascote"
+import EnviarModelo from "./EnviarModelo"
 import { EVENTO_CONCLUIDO, pedirConclusaoRetorno } from "../../components/ConcluirRetorno"
 
 type Agent = { id: string; name: string }
@@ -1667,6 +1668,10 @@ export default function ChatsClient({
   }
 
   const messageGroups = activeContact ? groupByDate(activeContact.messages) : []
+  // API oficial: mais de 24 h sem mensagem do cliente = só modelo aprovado (botão "Modelo" fica em destaque).
+  const ultimaDoCliente = activeContact?.messages.reduce((t, m) => (m.direction === "INBOUND" ? Math.max(t, new Date(m.createdAt).getTime()) : t), 0) ?? 0
+  // eslint-disable-next-line react-hooks/purity -- comparação com o relógio só para destacar o botão
+  const foraDaJanela = Boolean(activeContact) && Date.now() - ultimaDoCliente > 24 * 60 * 60 * 1000
 
   return (
     <div className="flex h-full overflow-hidden bg-zinc-50 font-sans">
@@ -2605,6 +2610,7 @@ export default function ChatsClient({
                       onClose={() => setShowEmojis(false)}
                     />
                   )}
+                  {activeContact && <EnviarModelo contactId={activeContact.id} nomeCliente={activeContact.name} foraDaJanela={foraDaJanela} />}
                   <button
                     type="button"
                     onClick={() => setShowTemplates((v) => !v)}
