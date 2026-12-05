@@ -95,3 +95,37 @@ export function traduzirStatus(s: MetaStatus): ZapiStatusPayload | null {
   const st = mapa[s.status]
   return st ? { type: "MessageStatusCallback", messageId: s.id, phone: s.recipient_id ?? "", status: st } : null
 }
+
+// Avisos da Meta que não são mensagem (conta, qualidade, segurança, modelos) → texto para
+// os administradores. null = não precisa avisar (ex.: modelo em análise).
+export function avisoDaConta(campo: string, v: Record<string, unknown>): { titulo: string; corpo: string } | null {
+  const s = (x: unknown) => (typeof x === "string" ? x : x == null ? "" : JSON.stringify(x)).slice(0, 300)
+  const numero = s(v.display_phone_number)
+  switch (campo) {
+    case "message_template_status_update": {
+      const ev = s(v.event).toUpperCase()
+      const nome = s(v.message_template_name)
+      if (ev === "APPROVED") return { titulo: "✅ Modelo aprovado pela Meta", corpo: `O modelo "${nome}" foi aprovado e já pode ser usado no chat.` }
+      if (ev === "REJECTED") return { titulo: "❌ Modelo recusado pela Meta", corpo: `O modelo "${nome}" foi recusado. Motivo: ${s(v.reason) || "não informado"}. Ajuste o texto em Modelos de mensagem.` }
+      if (ev === "PAUSED" || ev === "DISABLED") return { titulo: "⚠️ Modelo pausado pela Meta", corpo: `O modelo "${nome}" foi ${ev === "PAUSED" ? "pausado" : "desativado"} por reclamações ou bloqueios de clientes. Motivo: ${s(v.reason) || s(v.other_info) || "não informado"}.` }
+      return null
+    }
+    case "message_template_quality_update":
+      return { titulo: "⚠️ Qualidade de modelo mudou", corpo: `Modelo "${s(v.message_template_name)}": qualidade ${s(v.previous_quality_score)} → ${s(v.new_quality_score)}. Qualidade baixa costuma vir de clientes bloqueando ou denunciando.` }
+    case "phone_number_quality_update": {
+      const ev = s(v.event).toUpperCase()
+      const ruim = ev === "DOWNGRADE" || ev === "FLAGGED"
+      return { titulo: ruim ? "🚨 Qualidade do número caiu" : "ℹ️ Qualidade do número mudou", corpo: `Número ${numero}: ${ev || "atualização"}${v.current_limit ? `, limite atual ${s(v.current_limit)}` : ""}.${ruim ? " Reduza ofertas e transmissões até a qualidade voltar." : ""}` }
+    }
+    case "account_alerts": {
+      const a = (v.alert_info ?? {}) as Record<string, unknown>
+      return { titulo: "🚨 Alerta da conta do WhatsApp (Meta)", corpo: `${s(a.alert_type)} ${s(a.alert_severity)}: ${s(a.alert_description) || s(v)}` }
+    }
+    case "account_update":
+      return { titulo: "ℹ️ Atualização da conta do WhatsApp (Meta)", corpo: `${s(v.event)}${v.ban_info ? ` · bloqueio: ${s(v.ban_info)}` : ""}${v.violation_info ? ` · violação: ${s(v.violation_info)}` : ""}` }
+    case "security":
+      return { titulo: "🔐 Aviso de segurança do WhatsApp (Meta)", corpo: `Número ${numero}: ${s(v.event) || s(v)}. Se não foi alguém da FRT, troque o PIN e o token.` }
+    default:
+      return null
+  }
+}

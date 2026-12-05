@@ -825,3 +825,13 @@ export function startGerenteVirtual(): void {
   timer = setInterval(() => { void verificarGerente() }, CHECK_MS)
   console.log("[gerente] gerente virtual ativo (a cada 20s)")
 }
+
+// Aviso da Meta (API oficial) para os administradores: qualidade do número, alerta da
+// conta, segurança, modelo aprovado ou recusado. Chat interno + notificação.
+export async function avisarAdminsMeta(titulo: string, corpo: string): Promise<void> {
+  const admins = (await prisma.user.findMany({ where: { role: "ADMIN", isActive: true }, select: { id: true } })).map((a) => a.id)
+  if (!admins.length) return
+  await mensagemAosAdmins(admins, `${titulo}\n${corpo}`)
+  sendPushToUsers(admins, { title: titulo, body: corpo.slice(0, 180), tag: `meta-${titulo}`, url: "/admin/modelos" })
+    .catch((e: unknown) => console.error("[meta] push falhou:", e instanceof Error ? e.message : e))
+}

@@ -6,16 +6,18 @@
 //
 // Segurança: todo POST precisa da assinatura X-Hub-Signature-256 feita com o
 // META_APP_SECRET. Sem assinatura válida, nada é processado.
-// Enquanto o provedor ativo não for "meta" (WHATSAPP_PROVIDER), o webhook só
-// registra e ignora — evita mensagem duplicada durante a troca de provedor.
+// Enquanto o provedor ativo não for "meta" (WHATSAPP_PROVIDER), as MENSAGENS são
+// ignoradas (evita duplicar na troca); os avisos da conta vão aos administradores sempre.
 // ═══════════════════════════════════════════════════════════════════════════
 import { NextRequest, NextResponse } from "next/server"
-import { timingSafeEqual } from "node:crypto"
+import { createHash, timingSafeEqual } from "node:crypto"
+import { redis } from "@/lib/redis"
+import { avisarAdminsMeta } from "@/lib/gerenteVirtual"
 import { prisma } from "@/lib/prisma"
 import { broadcast } from "@/lib/sse-emitter"
 import { activeProvider } from "@/lib/whatsapp"
 import { handleMessageStatus, handleReceived, maskPhone } from "@/lib/inbound/recebimento"
-import { assinaturaValida, traduzirMensagem, traduzirStatus, type MetaWebhook } from "@/lib/inbound/meta"
+import { assinaturaValida, avisoDaConta, traduzirMensagem, traduzirStatus, type MetaWebhook } from "@/lib/inbound/meta"
 
 export const dynamic = "force-dynamic"
 export const fetchCache = "force-no-store"
@@ -39,10 +41,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   let dados: MetaWebhook
   try { dados = JSON.parse(corpo) as MetaWebhook } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }) }
 
-  if (activeProvider() !== "meta") {
-    console.warn("[meta-webhook] recebido, mas o provedor ativo não é a Meta (WHATSAPP_PROVIDER) — ignorado")
-    return NextResponse.json({ received: true, processed: false })
-  }
+  // Mensagens só com a Meta ativa (evita duplicar durante a troca). Avisos da conta valem sempre.
+  const metaAtiva = activeProvider() === "meta"
 
   const meuNumero = process.env.META_PHONE_NUMBER_ID?.trim()
   try {
@@ -50,10 +50,19 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       for (const mudanca of entrada.changes ?? []) {
         const valor = mudanca.value
         if (mudanca.field !== "messages" || !valor) {
-          // Coexistência (mensagens enviadas pelo app do celular, sincronização) e outros campos: só registra.
-          console.log(`[meta-webhook] campo ${mudanca.field ?? "?"} ignorado`)
+          // Avisos da conta (qualidade, alertas, segurança, modelos): vão para os administradores, uma vez só.
+          const aviso = valor ? avisoDaConta(mudanca.field ?? "", valor as unknown as Record<string, unknown>) : null
+          if (aviso) {
+            const chave = `meta:aviso:${createHash("sha1").update(JSON.stringify(mudanca)).digest("hex")}`
+            if ((await redis.incr(chave)) === 1) {
+              await redis.expire(chave, 86_400)
+              await avisarAdminsMeta(aviso.titulo, aviso.corpo)
+            }
+          }
+          console.log(`[meta-webhook] campo ${mudanca.field ?? "?"} ${aviso ? "avisado aos administradores" : "ignorado"}`)
           continue
         }
+        if (!metaAtiva) { console.warn("[meta-webhook] mensagem recebida, mas o provedor ativo não é a Meta — ignorada"); continue }
         // Só o NOSSO número: outro número da mesma conta não entra neste sistema.
         if (meuNumero && valor.metadata?.phone_number_id && valor.metadata.phone_number_id !== meuNumero) continue
 
