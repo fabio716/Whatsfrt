@@ -61,7 +61,8 @@ case "${1:-}" in
     ;;
   conferir)
     W=$(grep '^META_WABA_ID=' "$ENV" | cut -d= -f2-)
-    echo "== conta do WhatsApp"; graph GET "$W?fields=name,currency,timezone_id"
+    echo "== conta do WhatsApp"; graph GET "$W?fields=name,currency,timezone_id,account_review_status,ownership_type,on_behalf_of_business_info"
+    echo "== saúde da conta (pode enviar mensagens?)"; graph GET "$W?fields=health_status"
     echo "== números da conta"; graph GET "$W/phone_numbers?fields=id,display_phone_number,verified_name,status,quality_rating,code_verification_status,name_status"
     echo "== apps ligados à conta"; graph GET "$W/subscribed_apps"
     ;;
