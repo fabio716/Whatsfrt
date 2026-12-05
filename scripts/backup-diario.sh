@@ -37,4 +37,8 @@ fi
 ls -1t "$DEST"/db-*.sql.gz 2>/dev/null | tail -n +15 | xargs -r rm -f
 ls -1t "$DEST"/midias-*.tar.gz 2>/dev/null | tail -n +5 | xargs -r rm -f
 
+# 4. Cache de build do Docker: cada deploy deixa ~1 GB de restos (chegou a 81 GB e o disco a 80%).
+#    Apaga só o cache com mais de 7 dias. NÃO toca em volumes (banco, mídias) nem em imagens em uso.
+docker builder prune -af --filter until=168h > /dev/null 2>&1 && echo "cache de build limpo; disco: $(df -h / | awk 'NR==2{print $5}')"
+
 echo "concluído. em disco: $(du -sh "$DEST" | cut -f1)"
