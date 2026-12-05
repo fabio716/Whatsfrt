@@ -17,6 +17,11 @@ cd /opt/Whatsfrt
 ENV=.env
 COMPOSE="docker compose -f docker-compose.prod.yml"
 
+limpa() { # tira códigos de colagem do terminal (^[[200~ … ^[[201~), espaços e quebras de linha
+  local v="$1"
+  v="${v//$'\e[200~'/}"; v="${v//$'\e[201~'/}"; v="${v//'[200~'/}"; v="${v//'[201~'/}"
+  printf '%s' "$v" | tr -d '[:space:][:cntrl:]'
+}
 grava() { # grava (ou troca) NOME=valor no .env
   local nome="$1" valor="$2"
   sed -i "/^${nome}=/d" "$ENV"
@@ -34,9 +39,16 @@ graph() { # graph MÉTODO caminho [json] — chamada à Graph API com o token do
 case "${1:-}" in
   configurar)
     cp "$ENV" "$ENV.antes-meta-$(date +%F-%H%M)"
+    printf '\e[?2004l' # desliga a colagem "entre colchetes" do terminal
     read -rsp "Token permanente (usuário do sistema): " T; echo
     read -rsp "Chave secreta do app (App Secret): " S; echo
     read -rp  "ID da conta do WhatsApp Business (WABA): " W
+    T=$(limpa "$T"); S=$(limpa "$S"); W=$(limpa "$W")
+    # Conferência sem mostrar os valores: token da Meta começa com EAA e só tem letras e números.
+    [[ "$T" =~ ^EAA[A-Za-z0-9]{50,}$ ]] || { echo "  O token não parece válido (${#T} caracteres; deve começar com EAA). Nada foi gravado. Copie de novo e repita."; exit 1; }
+    [[ "$S" =~ ^[a-f0-9]{32}$ ]] || { echo "  A chave secreta não parece válida (${#S} caracteres; deve ter 32 letras/números). Nada foi gravado."; exit 1; }
+    [[ "$W" =~ ^[0-9]{6,}$ ]] || { echo "  ID da conta inválido. Nada foi gravado."; exit 1; }
+    echo "  token: ${#T} caracteres · chave secreta: ok · conta: $W"
     V=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32)
     grava META_TOKEN "$T"; grava META_APP_SECRET "$S"; grava META_WABA_ID "$W"
     grep -q '^META_VERIFY_TOKEN=' "$ENV" || grava META_VERIFY_TOKEN "$V"
@@ -58,14 +70,14 @@ case "${1:-}" in
     graph POST "$W/subscribed_apps"
     ;;
   numero)
-    read -rp "ID do número (Phone number ID, só números): " P
+    read -rp "ID do número (Phone number ID, só números): " P; P=$(limpa "$P")
     [[ "$P" =~ ^[0-9]{6,}$ ]] || { echo "ID inválido"; exit 1; }
     grava META_PHONE_NUMBER_ID "$P"; reinicia
     ;;
   registrar)
     P=$(grep '^META_PHONE_NUMBER_ID=' "$ENV" | cut -d= -f2-)
     [ -n "$P" ] || { echo "Grave antes o ID do número: bash scripts/meta.sh numero"; exit 1; }
-    read -rsp "Crie um PIN de 6 dígitos (guarde num lugar seguro): " PIN; echo
+    read -rsp "Crie um PIN de 6 dígitos (guarde num lugar seguro): " PIN; echo; PIN=$(limpa "$PIN")
     [[ "$PIN" =~ ^[0-9]{6}$ ]] || { echo "O PIN precisa ter 6 números"; exit 1; }
     graph POST "$P/register" "{\"messaging_product\":\"whatsapp\",\"pin\":\"$PIN\"}"
     unset PIN
