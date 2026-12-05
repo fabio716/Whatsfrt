@@ -57,6 +57,10 @@ export async function GET(): Promise<NextResponse> {
   const whatsappOk = wd.state !== "close"
 
   const allOk = db.ok && redisCheck.ok && whatsappOk
+  // O código HTTP mede só o SISTEMA (banco e Redis). WhatsApp desconectado aparece no corpo
+  // ("degraded"), mas não reprova a saúde: senão um deploy ou reinício trava esperando uma
+  // conexão que só volta pelo celular/painel — e a troca de provedor depende de deploy.
+  const sistemaOk = db.ok && redisCheck.ok
   const body = {
     // "degraded" = alguma coisa está fora. "ok com ressalva" = tudo
     // respondendo, mas não conseguimos confirmar o WhatsApp agora.
@@ -78,5 +82,5 @@ export async function GET(): Promise<NextResponse> {
     queue: q,
   }
 
-  return NextResponse.json(body, { status: allOk ? 200 : 503 })
+  return NextResponse.json(body, { status: sistemaOk ? 200 : 503 })
 }
