@@ -21,6 +21,7 @@ chats, fila, contatos, dashboard, metrics, equipe-ao-vivo, transmissao, ura, ura
 | `auth/`, `me/` | login/sessão |
 | `sse/` | tempo real |
 | `admin/`, `services/`, `health/` | admin/diversos |
+| `integracao/enviar` | aviso de texto chamado pelo sistema FRT web (agenda do técnico); chave `INTEGRACAO_CHAVE` no cabeçalho `x-chave-integracao` |
 
 ## Lógica
 - URA (motor do menu): `src/lib/ura/` (nós em `src/lib/ura/nodes/`)
