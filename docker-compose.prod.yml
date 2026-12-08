@@ -137,6 +137,8 @@ services:
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ORBITA_API_KEY: ${ORBITA_API_KEY:-}
+      # Chave do sistema FRT web para /api/integracao/enviar (vazia = rota desligada, responde 503).
+      INTEGRACAO_CHAVE: ${INTEGRACAO_CHAVE:-}
     volumes:
       # Volume privado: nada de /public/uploads. Acesso só via /api/media.
       - app_uploads:/app/private-uploads
