@@ -129,6 +129,15 @@
     ".linha button:disabled{opacity:.5;cursor:default}" +
     ".aviso{font-size:10.5px;color:#9aa0a6;margin-top:6px;text-align:center}.aviso a{color:#9aa0a6}" +
     ".equipe{display:block;text-align:center;margin-top:6px;font-size:12px;color:#128C7E;text-decoration:none;font-weight:600}" +
+    // Palco: com a conversa aberta, o MAX fica EM P\u00c9 ao lado da janela (corpo inteiro),
+    // respirando, pensando enquanto responde e balan\u00e7ando enquanto fala.
+    ".palco{position:fixed;right:404px;bottom:16px;width:240px;height:240px;pointer-events:none;animation:entra .7s cubic-bezier(.2,1.4,.4,1)}" +
+    ".palco img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 12px 18px rgba(0,0,0,.3));animation:respira 3s ease-in-out infinite;transform-origin:50% 100%}" +
+    "@keyframes respira{0%,100%{transform:scale(1)}50%{transform:scale(1.025) translateY(-2px)}}" +
+    ".palco.falando img{animation:falaCorpo .32s ease-in-out infinite alternate}" +
+    "@keyframes falaCorpo{from{transform:rotate(-2.5deg) scale(1)}to{transform:rotate(2.5deg) scale(1.05) translateY(-4px)}}" +
+    ".palco .coracao{bottom:150px}" +
+    "@media (max-width:900px){.palco{display:none!important}}" +
     "@media (max-width:480px){.janela{right:0;bottom:0;width:100vw;height:100%;max-height:100%;border-radius:0}.botaoMax{width:110px;height:110px}.entrada .corpo{width:160px;height:160px}.fala{max-width:220px;margin-bottom:110px;font-size:14px}}"
 
   var ICONE_WA = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C9 3 3.3 8.6 3.3 15.6c0 2.5.7 4.9 2 6.9L3 29l6.7-2.2c2 1.1 4.1 1.6 6.3 1.6 7 0 12.7-5.6 12.7-12.6S23 3 16 3zm0 23c-2 0-3.9-.5-5.6-1.5l-.4-.2-4 1.3 1.3-3.9-.3-.4c-1.1-1.7-1.7-3.6-1.7-5.6C5.3 9.8 10.1 5.1 16 5.1S26.7 9.8 26.7 15.7 21.9 26 16 26zm5.9-7.7c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-1 1.2-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-1.9-1.8-2.2-.2-.3 0-.5.1-.7l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8s1.2 3.2 1.4 3.5c.2.2 2.4 3.6 5.7 5 .8.3 1.4.5 1.9.7.8.2 1.5.2 2.1.1.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg>'
@@ -220,16 +229,21 @@
   rodape.appendChild(linha); rodape.appendChild(equipe); rodape.appendChild(aviso)
   janela.appendChild(topo); janela.appendChild(msgs); janela.appendChild(rodape)
 
-  raiz.appendChild(lancador); raiz.appendChild(janela)
+  var palco = el("div", "palco"); palco.style.display = "none"
+  var palcoImg = el("img"); palcoImg.alt = ""; palco.appendChild(palcoImg)
+  raiz.appendChild(lancador); raiz.appendChild(palco); raiz.appendChild(janela)
+  // Com tela larga o MAX fica no palco; no celular (janela em tela cheia) as express\u00f5es v\u00e3o na conversa.
+  function temPalco() { return window.innerWidth > 900 }
+  function poseNoPalco(nome) { palcoImg.src = SERVIDOR + "/max/animated/" + nome + ".webp"; avImg.src = SERVIDOR + "/max/animated/" + nome + ".webp" }
 
   // Voz: s\u00f3 com a janela aberta (o visitante j\u00e1 clicou, ent\u00e3o o navegador deixa tocar).
-  function pararFala() { if (audio) { audio.pause(); audio = null } av.classList.remove("falando") }
+  function pararFala() { if (audio) { audio.pause(); audio = null } av.classList.remove("falando"); palco.classList.remove("falando") }
   function falar(id) {
     if (!vozServidor || !vozLigada || !aberto || !id) return
     pararFala()
     audio = new Audio(SERVIDOR + "/api/site/voz?id=" + encodeURIComponent(id))
     var este = audio
-    audio.addEventListener("playing", function () { if (audio === este) av.classList.add("falando") })
+    audio.addEventListener("playing", function () { if (audio === este) { av.classList.add("falando"); palco.classList.add("falando") } })
     audio.addEventListener("ended", function () { if (audio === este) pararFala() })
     audio.addEventListener("error", function () { if (audio === este) pararFala() })
     var p = audio.play(); if (p && p.catch) p.catch(function () { pararFala() })
@@ -239,6 +253,7 @@
   function addMsg(de, texto) { var m = el("div", "m " + (de === "max" ? "bot" : "vis")); comLinks(m, texto); msgs.appendChild(m); rolar() }
   function addFig(id) {
     if (!FIG[id]) return
+    if (aberto && temPalco()) { poseNoPalco(FIG[id]); return } // no computador a express\u00e3o aparece no MAX em p\u00e9
     var i = el("img", "fig"); i.alt = ""; i.src = SERVIDOR + "/max/animated/" + FIG[id] + ".webp"; msgs.appendChild(i); rolar()
   }
   function coracoes() {
@@ -247,7 +262,7 @@
         setTimeout(function () {
           var c = el("span", "coracao", ["\u2764\ufe0f", "\ud83d\udc99", "\ud83d\udc9a", "\u2728"][n % 4])
           c.style.left = (10 + Math.random() * 75) + "%"
-          msgs.appendChild(c); setTimeout(function () { c.remove() }, 1900)
+          ;(aberto && temPalco() ? palco : msgs).appendChild(c); setTimeout(function () { c.remove() }, 1900)
         }, n * 120)
       })(i)
     }
@@ -268,14 +283,14 @@
     a.href = linkWhats(resumo); a.target = "_blank"; a.rel = "noopener"; msgs.appendChild(a); rolar()
   }
   function atualizarLinks() { botaoWa.href = linkWhats(resumo); equipe.href = linkWhats(resumo) }
-  function digitando() { var d = el("div", "digitando"); d.appendChild(el("span")); d.appendChild(el("span")); d.appendChild(el("span")); msgs.appendChild(d); rolar(); return d }
+  function digitando() { if (temPalco()) poseNoPalco("07-pensando"); var d = el("div", "digitando"); d.appendChild(el("span")); d.appendChild(el("span")); d.appendChild(el("span")); msgs.appendChild(d); rolar(); return d }
   function pular() { botaoMax.classList.remove("pula"); void botaoMax.offsetWidth; botaoMax.classList.add("pula") }
   function selar(n) { naoLidas = n; selo.textContent = String(n); selo.style.display = n ? "flex" : "none" }
 
   // Mostra a resposta do MAX (com figurinha, cupom, cora\u00e7\u00f5es e WhatsApp).
   function mostrarResposta(d) {
     if (d.resumo) { resumo = d.resumo; atualizarLinks() }
-    if (d.figurinha) addFig(d.figurinha)
+    if (d.figurinha) addFig(d.figurinha); else if (aberto && temPalco()) poseNoPalco("04-joinha-piscando")
     addMsg("max", d.resposta)
     if (d.cupom) addCupom(d.cupom)
     if (d.figurinha === "agradecimento" || d.figurinha === "ajudaComMeta") coracoes()
@@ -300,11 +315,12 @@
 
   function abrir() {
     aberto = true; tirarEntrada(); selar(0); lancador.style.display = "none"; janela.style.display = "flex"
+    if (temPalco()) { poseNoPalco("01-aceno"); palco.style.display = "block" }
     guardar("frtMaxEntrada", hoje())
     carregarHistorico(null)
     setTimeout(function () { campo.focus() }, 50)
   }
-  function fecharJanela() { pararFala(); aberto = false; janela.style.display = "none"; lancador.style.display = "flex" }
+  function fecharJanela() { pararFala(); aberto = false; janela.style.display = "none"; palco.style.display = "none"; lancador.style.display = "flex" }
 
   function armarSilencio() {
     clearTimeout(timerSilencio)
