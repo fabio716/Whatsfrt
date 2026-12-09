@@ -49,6 +49,9 @@
   var timerSilencio = null
   var saidaUsada = false
   var naoLidas = 0
+  var vozServidor = false // o servidor tem voz configurada
+  var vozLigada = ler("frtMaxSom") !== "0" // o visitante pode silenciar (\ud83d\udd07)
+  var audio = null
 
   // Nome do produto da p\u00e1gina (para o MAX puxar assunto com contexto).
   function produtoDaPagina() {
@@ -93,8 +96,11 @@
     ".topo{background:linear-gradient(135deg," + COR + ",#1478d4);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px}" +
     ".topo .av{position:relative;width:48px;height:48px}.topo .av img{width:48px;height:48px;border-radius:50%;background:#fff}" +
     ".topo .av i{position:absolute;right:0;bottom:0;width:13px;height:13px;border-radius:50%;background:#22c55e;border:2px solid #fff}" +
-    ".topo .nome{font-weight:800;font-size:16px}.topo .sub{font-size:12px;opacity:.9}" +
-    ".topo .fechar{margin-left:auto;background:none;border:0;color:#fff;font-size:26px;cursor:pointer;line-height:1;padding:4px 8px}" +
+    ".topo>div:nth-child(2){margin-right:auto}.topo .nome{font-weight:800;font-size:16px}.topo .sub{font-size:12px;opacity:.9}" +
+    ".topo .som{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:50%;width:34px;height:34px;cursor:pointer;font-size:16px;display:none}" +
+    ".topo .av.falando img{animation:fala .35s infinite alternate}" +
+    "@keyframes fala{from{transform:scale(1) rotate(-3deg)}to{transform:scale(1.08) rotate(3deg)}}" +
+    ".topo .fechar{background:none;border:0;color:#fff;font-size:26px;cursor:pointer;line-height:1;padding:4px 8px}" +
     ".msgs{position:relative;flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:8px}" +
     ".msgs>*{flex-shrink:0}" +
     ".m{max-width:85%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.4;white-space:pre-wrap;word-wrap:break-word;animation:surge .3s ease}" +
@@ -194,7 +200,11 @@
   var av = el("div", "av"); var avImg = el("img"); avImg.alt = ""; avImg.src = SERVIDOR + "/max/static/01-aceno.webp"; av.appendChild(avImg); av.appendChild(el("i"))
   var tit = el("div"); tit.appendChild(el("div", "nome", "MAX")); tit.appendChild(el("div", "sub", "Atendimento FRT \u00b7 online agora"))
   var fechar = el("button", "fechar", "\u00d7"); fechar.setAttribute("aria-label", "Fechar")
-  topo.appendChild(av); topo.appendChild(tit); topo.appendChild(fechar)
+  var som = el("button", "som"); som.setAttribute("aria-label", "Ligar ou desligar a voz do MAX")
+  function pintarSom() { som.textContent = vozLigada ? "\ud83d\udd0a" : "\ud83d\udd07"; som.title = vozLigada ? "Silenciar o MAX" : "Ouvir o MAX" }
+  pintarSom()
+  som.addEventListener("click", function () { vozLigada = !vozLigada; guardar("frtMaxSom", vozLigada ? "1" : "0"); pintarSom(); if (!vozLigada) pararFala() })
+  topo.appendChild(av); topo.appendChild(tit); topo.appendChild(som); topo.appendChild(fechar)
   var msgs = el("div", "msgs")
   var rodape = el("div", "rodape")
   var linha = el("div", "linha")
@@ -211,6 +221,19 @@
   janela.appendChild(topo); janela.appendChild(msgs); janela.appendChild(rodape)
 
   raiz.appendChild(lancador); raiz.appendChild(janela)
+
+  // Voz: s\u00f3 com a janela aberta (o visitante j\u00e1 clicou, ent\u00e3o o navegador deixa tocar).
+  function pararFala() { if (audio) { audio.pause(); audio = null } av.classList.remove("falando") }
+  function falar(id) {
+    if (!vozServidor || !vozLigada || !aberto || !id) return
+    pararFala()
+    audio = new Audio(SERVIDOR + "/api/site/voz?id=" + encodeURIComponent(id))
+    var este = audio
+    audio.addEventListener("playing", function () { if (audio === este) av.classList.add("falando") })
+    audio.addEventListener("ended", function () { if (audio === este) pararFala() })
+    audio.addEventListener("error", function () { if (audio === este) pararFala() })
+    var p = audio.play(); if (p && p.catch) p.catch(function () { pararFala() })
+  }
 
   function rolar() { msgs.scrollTop = msgs.scrollHeight }
   function addMsg(de, texto) { var m = el("div", "m " + (de === "max" ? "bot" : "vis")); comLinks(m, texto); msgs.appendChild(m); rolar() }
@@ -257,6 +280,7 @@
     if (d.cupom) addCupom(d.cupom)
     if (d.figurinha === "agradecimento" || d.figurinha === "ajudaComMeta") coracoes()
     if (d.whatsapp) addAcao()
+    falar(d.voz)
     if (!aberto) {
       selar(naoLidas + 1); pular()
       mostrarEntrada(d.resposta.length > 140 ? d.resposta.slice(0, 137) + "..." : d.resposta, d.figurinha || "joinha", null)
@@ -268,7 +292,7 @@
     carregouHistorico = true
     fetch(API + "?sessao=" + encodeURIComponent(sessao)).then(function (r) { return r.json() }).then(function (d) {
       var conv = (d && d.conversa) || []
-      if (!conv.length) { addFig("saudacao"); addMsg("max", SAUDACAO) }
+      if (!conv.length) { addFig("saudacao"); addMsg("max", SAUDACAO); falar("saudacao") }
       for (var i = 0; i < conv.length; i++) { addMsg(conv[i].de, conv[i].texto); if (conv[i].de === "visitante") conversou = true }
     }).catch(function () { addMsg("max", SAUDACAO) }).then(function () { if (depois) depois() })
   }
@@ -279,7 +303,7 @@
     carregarHistorico(null)
     setTimeout(function () { campo.focus() }, 50)
   }
-  function fecharJanela() { aberto = false; janela.style.display = "none"; lancador.style.display = "flex" }
+  function fecharJanela() { pararFala(); aberto = false; janela.style.display = "none"; lancador.style.display = "flex" }
 
   function armarSilencio() {
     clearTimeout(timerSilencio)
@@ -383,6 +407,8 @@
     fetch(API + "?sessao=" + encodeURIComponent(sessao)).then(function (r) { return r.json() }).then(function (d) {
       if (d && d.whatsapp) { whats = d.whatsapp; atualizarLinks() }
       ligado = !!(d && d.ligado)
+      vozServidor = !!(d && d.voz)
+      if (vozServidor) som.style.display = "block"
       if (d && d.conversa && d.conversa.some(function (t) { return t.de === "visitante" })) conversou = true
     }).catch(function () { ligado = false }).then(function () {
       if (!ligado) return

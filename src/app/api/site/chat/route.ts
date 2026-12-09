@@ -3,6 +3,7 @@ import {
   MAX_TEXTO, WHATSAPP_CENTRAL, conferirLimites, lerConversa, origemPermitida, podeCutucar, responderVisitante,
   sessaoValida, siteChatLigado,
 } from "@/lib/siteChat"
+import { vozLigada } from "@/lib/vozMax"
 
 // Chat do MAX no site da loja. Rota pública (o visitante não tem login), chamada
 // pelo widget public/widget/chat.js de dentro do site. Só aceita os domínios de
@@ -34,7 +35,7 @@ export async function GET(req: NextRequest) {
   const conversa = siteChatLigado() && sessaoValida(sessao)
     ? (await lerConversa(sessao)).map((t) => ({ de: t.de, texto: t.texto.replace(/^\[figurinha\]\s*/, "") }))
     : []
-  return NextResponse.json({ ok: true, ligado: siteChatLigado(), whatsapp: WHATSAPP_CENTRAL, conversa }, { headers: h })
+  return NextResponse.json({ ok: true, ligado: siteChatLigado(), voz: vozLigada(), whatsapp: WHATSAPP_CENTRAL, conversa }, { headers: h })
 }
 
 export async function POST(req: NextRequest) {

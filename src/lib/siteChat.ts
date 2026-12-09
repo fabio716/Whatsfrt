@@ -13,6 +13,7 @@ import { redis } from "@/lib/redis"
 import { checkRateLimit } from "@/lib/rateLimit"
 import { ASSISTENCIA_BASE, ID_ASSISTENCIA } from "@/lib/assistenciaBase"
 import { cuponsDaLoja, cuponsCitados, orbitaLigada } from "@/lib/orbita"
+import { prepararFala } from "@/lib/vozMax"
 
 const MODEL = "claude-opus-5"
 const GUARDA_S = 7 * 24 * 3600
@@ -29,7 +30,7 @@ const MAX_CUTUCADAS = 2 // mensagens que o MAX puxa sozinho por conversa (silên
 export type Evento = "silencio" | "saida"
 
 export interface Turno { de: "visitante" | "max"; texto: string; em: number }
-export interface RespostaSite { resposta: string; figurinha: string | null; whatsapp: boolean; resumo: string; cupom: string | null }
+export interface RespostaSite { resposta: string; figurinha: string | null; whatsapp: boolean; resumo: string; cupom: string | null; voz?: string | null }
 
 export function siteChatLigado(): boolean {
   return process.env.SITE_CHAT_ATIVO === "1"
@@ -251,5 +252,5 @@ export async function responderVisitante(sessao: string, texto: string, pagina: 
   }
   turnos.push({ de: "max", texto: (saida.figurinha ? "[figurinha] " : "") + saida.resposta, em: Date.now() })
   await gravarConversa(sessao, turnos)
-  return saida
+  return { ...saida, voz: await prepararFala(saida.resposta) }
 }

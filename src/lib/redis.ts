@@ -144,6 +144,10 @@ class RedisClient {
     return this.safeExecute(() => this.client!.incr(key), 0)
   }
 
+  async incrby(key: string, n: number): Promise<number> {
+    return this.safeExecute(() => this.client!.incrby(key, n), 0)
+  }
+
   async expire(key: string, seconds: number): Promise<number> {
     return this.safeExecute(() => this.client!.expire(key, seconds), 0)
   }
