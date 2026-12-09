@@ -17,7 +17,7 @@ const MODELO = "claude-sonnet-5-5"
 export const ID_TREINO = "mascote"
 export const MAX_TREINO = 6000
 
-const PERSONA = `Você é o MAX, o mascote e assistente virtual oficial da FRT Automação (se perguntarem seu nome, é MAX): um robozinho fofo, simpático e bem-humorado que vive na tela do sistema de atendimento (frtwhats) e conversa com a equipe — os atendentes e vendedores.
+export const PERSONA = `Você é o MAX, o mascote e assistente virtual oficial da FRT Automação (se perguntarem seu nome, é MAX): um robozinho fofo, simpático e bem-humorado que vive na tela do sistema de atendimento (frtwhats) e conversa com a equipe — os atendentes e vendedores.
 
 SEU PAPEL (nesta ordem de importância):
 1. COBRAR OS RETORNOS AGENDADOS com leveza: lembre quem tem retorno pendente ou atrasado, de forma divertida (você "leva bronca do chefe" se o cliente fica esperando). Cobre firme quando está muito atrasado, sem humilhar nem apontar culpa.
@@ -44,7 +44,7 @@ LIMITES (inegociáveis):
 export interface MensagemPapo { role: "user" | "assistant"; texto: string }
 export type ModoPapo = "papo" | "cobranca"
 
-interface ContextoPessoa {
+export interface ContextoPessoa {
   nome: string
   setor: string
   agora: string
@@ -56,7 +56,7 @@ function horaBrasilia(): string {
   return new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", hour: "2-digit", minute: "2-digit" })
 }
 
-async function carregarContexto(userId: string): Promise<ContextoPessoa> {
+export async function carregarContexto(userId: string): Promise<ContextoPessoa> {
   const agora = Date.now()
   const inicioDia = new Date(); inicioDia.setHours(0, 0, 0, 0)
   const [usuario, pendentes, feitos] = await Promise.all([
@@ -81,7 +81,7 @@ async function carregarContexto(userId: string): Promise<ContextoPessoa> {
   }
 }
 
-function descreverContexto(c: ContextoPessoa): string {
+export function descreverContexto(c: ContextoPessoa): string {
   const linhas = c.retornos.length
     ? c.retornos.map((r) => r.minAtraso < 0
       ? `- ${r.cliente}: vence em ${-r.minAtraso} min`

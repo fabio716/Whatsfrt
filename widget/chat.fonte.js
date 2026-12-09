@@ -16,6 +16,10 @@
   var script = document.currentScript || document.querySelector('script[src*="/widget/chat.js"]')
   var SERVIDOR = script ? new URL(script.src).origin : "https://frtwhats.com"
   var API = SERVIDOR + "/api/site/chat"
+  // Modo equipe: o mesmo MAX dentro do FRTWhats, para os funcionários (sem venda, sem WhatsApp).
+  var EQUIPE = !!(script && script.getAttribute("data-modo") === "equipe")
+  if (EQUIPE) API = SERVIDOR + "/api/max/equipe"
+  var saudacaoEquipe = "", vozSaudacaoEquipe = null
   var COR = "#0b5cad"
   var VERDE = "#25D366"
   var SILENCIO_MS = 40000 // visitante parado depois da resposta do MAX → o MAX puxa a conversa
@@ -369,7 +373,11 @@
     carregouHistorico = true
     fetch(API + "?sessao=" + encodeURIComponent(sessao)).then(function (r) { return r.json() }).then(function (d) {
       var conv = (d && d.conversa) || []
-      if (!conv.length) { addFig("saudacao"); addMsg("max", SAUDACAO); falar("saudacao") }
+      if (!conv.length) {
+        addFig("saudacao")
+        if (EQUIPE) { addMsg("max", (d && d.saudacao) || saudacaoEquipe || SAUDACAO); falar((d && d.vozSaudacao) || vozSaudacaoEquipe) }
+        else { addMsg("max", SAUDACAO); falar("saudacao") }
+      }
       for (var i = 0; i < conv.length; i++) { addMsg(conv[i].de, conv[i].texto); if (conv[i].de === "visitante") conversou = true }
       if (conv.length) { addFig("saudacao"); addMsg("max", "Voltei! 😄 Quer continuar de onde paramos?"); falar("voltei") }
     }).catch(function () { addMsg("max", SAUDACAO) }).then(function () { if (depois) depois() })
@@ -386,6 +394,7 @@
 
   function armarSilencio() {
     clearTimeout(timerSilencio)
+    if (EQUIPE) return
     if (!conversou) return
     timerSilencio = setTimeout(function () { cutucar("silencio") }, SILENCIO_MS)
   }
@@ -442,6 +451,7 @@
   // No máximo 3 aparições espontâneas por página, com 25 s entre elas, nunca com a conversa aberta.
   var reacoes = 0, ultimaReacao = 0, jaReagiu = {}
   function reagir(chave, texto, figura) {
+    if (EQUIPE) return // na equipe, quem aparece sozinho é o MAX das cobranças/brincadeiras
     if (!ligado || aberto || entrada || jaReagiu[chave] || reacoes >= 3 || Date.now() - ultimaReacao < 25000) return
     jaReagiu[chave] = true; reacoes++; ultimaReacao = Date.now()
     pular(); mostrarEntrada(texto, figura, null)
@@ -476,7 +486,7 @@
 
   // Saindo do site (mouse indo para fechar a aba, no computador).
   document.addEventListener("mouseout", function (e) {
-    if (!ligado || saidaUsada || e.relatedTarget || e.clientY > 8) return
+    if (EQUIPE || !ligado || saidaUsada || e.relatedTarget || e.clientY > 8) return
     saidaUsada = true
     if (conversou) { clearTimeout(timerSilencio); cutucar("saida"); return }
     if (!aberto) {
@@ -485,10 +495,30 @@
     }
   })
 
+  // Modo equipe: sem botão de WhatsApp, sem convite de venda; some quando o MAX das
+  // cobranças/brincadeiras está em cena ou quando a pessoa desligou o mascote.
+  function prepararEquipe(d) {
+    saudacaoEquipe = (d && d.saudacao) || ""
+    vozSaudacaoEquipe = (d && d.vozSaudacao) || null
+    botaoWa.style.display = "none"; equipe.style.display = "none"
+    aviso.textContent = "Só você vê esta conversa. O MAX usa inteligência artificial: confira antes de passar ao cliente."
+    tit.lastChild.textContent = "Seu parceiro na FRT · online"
+    lancador.style.bottom = "84px"; lancador.style.right = "6px"
+    botaoMax.style.width = "96px"; botaoMax.style.height = "96px"
+    setInterval(function () {
+      var prefs = {}
+      try { prefs = JSON.parse(localStorage.getItem("mascote_prefs") || "{}") } catch (e) {}
+      var esconder = prefs.desligado === true || !!document.querySelector("[data-mascote]")
+      if (!aberto) lancador.style.display = esconder ? "none" : "flex"
+    }, 1000)
+  }
+
   function montar() {
     document.body.appendChild(host)
     // Pergunta ao servidor se o MAX está ligado. Desligado: fica só o botão do WhatsApp.
+    var info = null
     fetch(API + "?sessao=" + encodeURIComponent(sessao)).then(function (r) { return r.json() }).then(function (d) {
+      info = d
       if (d && d.whatsapp) { whats = d.whatsapp; atualizarLinks() }
       ligado = !!(d && d.ligado)
       vozServidor = !!(d && d.voz)
@@ -497,6 +527,7 @@
     }).catch(function () { ligado = false }).then(function () {
       if (!ligado) return
       botaoMax.style.display = "block"
+      if (EQUIPE) { prepararEquipe(info); return }
       armarParado()
       setInterval(function () { if (!aberto) { pose = (pose + 1) % POSES.length; trocarPose(POSES[pose]); pular() } }, 15000)
       // O MAX entra na tela: uma vez por dia, depois de alguns segundos na página.

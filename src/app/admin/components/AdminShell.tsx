@@ -15,6 +15,7 @@ import AlertaRetornosAtrasados from "./AlertaRetornosAtrasados"
 import ResumoAtendenteVirtual from "./ResumoAtendenteVirtual"
 import MeusRetornos from "./MeusRetornos"
 import MascoteVivo from "./MascoteVivo"
+import Script from "next/script"
 import GlobalNotifier, { type NotifyCounts, type NotifyPrefs, NOTIFY_PREFS_KEY, defaultPrefs } from "./GlobalNotifier"
 
 type Role = "ADMIN" | "AGENT"
@@ -76,6 +77,8 @@ export default function AdminShell({
       {userRole === "ADMIN" && <ResumoAtendenteVirtual />}
       {userRole === "AGENT" && <MeusRetornos />}
       <MascoteVivo />
+      {/* O mesmo MAX do site, em modo equipe: conversa com voz e reações (só a pessoa vê). */}
+      <Script src="/widget/chat.js" data-modo="equipe" strategy="afterInteractive" />
 
       <AdminNav
         userRole={userRole}
