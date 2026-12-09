@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import {
-  MAX_TEXTO, WHATSAPP_CENTRAL, conferirLimites, lerConversa, origemPermitida, responderVisitante,
+  MAX_TEXTO, WHATSAPP_CENTRAL, conferirLimites, lerConversa, origemPermitida, podeCutucar, responderVisitante,
   sessaoValida, siteChatLigado,
 } from "@/lib/siteChat"
 
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
   if (!origemPermitida(origem)) return NextResponse.json({ ok: false, erro: "Origem não permitida" }, { status: 403, headers: h })
   if (!siteChatLigado()) return NextResponse.json({ ok: false, erro: "Chat desligado" }, { status: 503, headers: h })
 
-  let body: { sessao?: unknown; texto?: unknown; pagina?: unknown }
+  let body: { sessao?: unknown; texto?: unknown; pagina?: unknown; evento?: unknown }
   try {
     body = await req.json()
   } catch {
@@ -51,14 +51,20 @@ export async function POST(req: NextRequest) {
   }
   const texto = typeof body.texto === "string" ? body.texto.trim().slice(0, MAX_TEXTO) : ""
   const pagina = typeof body.pagina === "string" ? body.pagina.slice(0, 300) : ""
-  if (!sessaoValida(body.sessao) || !texto) {
+  const evento = body.evento === "silencio" || body.evento === "saida" ? body.evento : undefined
+  if (!sessaoValida(body.sessao) || (!texto && !evento)) {
     return NextResponse.json({ ok: false, erro: "Mensagem inválida" }, { status: 400, headers: h })
   }
 
+  // O MAX puxando conversa sozinho: no máximo 2 vezes por conversa, e só se já houve conversa.
+  if (evento && (!(await lerConversa(body.sessao)).some((t) => t.de === "visitante") || !(await podeCutucar(body.sessao)))) {
+    return NextResponse.json({ ok: true, nada: true }, { headers: h })
+  }
   const bloqueio = await conferirLimites(body.sessao, ipDe(req))
   if (bloqueio) {
-    return NextResponse.json({ ok: true, resposta: bloqueio, figurinha: null, whatsapp: true, resumo: "" }, { headers: h })
+    if (evento) return NextResponse.json({ ok: true, nada: true }, { headers: h })
+    return NextResponse.json({ ok: true, resposta: bloqueio, figurinha: null, whatsapp: true, resumo: "", cupom: null }, { headers: h })
   }
-  const r = await responderVisitante(body.sessao, texto, pagina)
+  const r = await responderVisitante(body.sessao, texto, pagina, evento)
   return NextResponse.json({ ok: true, ...r }, { headers: h })
 }

@@ -1,0 +1,406 @@
+/*!
+ * MAX — o vendedor da FRT no site da loja.
+ * Instalação (uma linha, antes do </body>):
+ *   <script src="https://frtwhats.com/widget/chat.js" async></script>
+ * Tudo roda no servidor do FRTWhats; nada é instalado no servidor da loja.
+ *
+ * FONTE LEGÍVEL. Depois de editar, gere o arquivo publicado com:
+ *   python3 scripts/gerar_widget.py
+ * (public/widget/chat.js sai só com ASCII: funciona em qualquer site, seja qual for a codificação.)
+ */
+(function () {
+  "use strict"
+  if (window.__frtMaxCarregado) return
+  window.__frtMaxCarregado = true
+
+  var script = document.currentScript || document.querySelector('script[src*="/widget/chat.js"]')
+  var SERVIDOR = script ? new URL(script.src).origin : "https://frtwhats.com"
+  var API = SERVIDOR + "/api/site/chat"
+  var COR = "#0b5cad"
+  var VERDE = "#25D366"
+  var SILENCIO_MS = 40000 // visitante parado depois da resposta do MAX → o MAX puxa a conversa
+  var ENTRADA_MS = 10000 // tempo na página até o MAX entrar na tela
+  var FIG = {
+    saudacao: "01-aceno", agradecimento: "02-coracao", joinha: "04-joinha-piscando",
+    ajudaComMeta: "05-ajuda-com-a-meta", apontarAbaixo: "06-apontando-para-baixo", pensamento: "07-pensando",
+    atendimentoTecnico: "08-assistencia-tecnica", desculpas: "09-desculpas",
+    natal: "11-natal", anoNovo: "12-ano-novo",
+  }
+  var SAUDACAO = "Opa! Eu sou o MAX, da FRT 👋\nMe conta: o que você está procurando hoje?"
+
+  function guardar(k, v) { try { localStorage.setItem(k, v) } catch (e) {} }
+  function ler(k) { try { return localStorage.getItem(k) } catch (e) { return null } }
+  function hoje() { return new Date().toISOString().slice(0, 10) }
+  function novaSessao() {
+    var s = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2))
+    return s.replace(/[^A-Za-z0-9-]/g, "").slice(0, 64)
+  }
+  var sessao = ler("frtMaxSessao")
+  if (!sessao || !/^[A-Za-z0-9-]{16,64}$/.test(sessao)) { sessao = novaSessao(); guardar("frtMaxSessao", sessao) }
+
+  var whats = "5543999121284"
+  var ligado = false
+  var resumo = ""
+  var enviando = false
+  var aberto = false
+  var carregouHistorico = false
+  var conversou = false // o visitante já mandou mensagem (vale também para conversa de outra página)
+  var timerSilencio = null
+  var saidaUsada = false
+  var naoLidas = 0
+
+  // Nome do produto da página (para o MAX puxar assunto com contexto).
+  function produtoDaPagina() {
+    var h = document.querySelector("h1")
+    var t = (h && h.textContent || "").replace(/\s+/g, " ").trim()
+    return t.length >= 4 && t.length <= 70 ? t : ""
+  }
+
+  // ─── Estrutura ────────────────────────────────────────────────────────────
+  var host = document.createElement("div")
+  host.id = "frt-max-chat"
+  host.style.cssText = "position:fixed;z-index:2147483000;right:0;bottom:0;width:0;height:0"
+  var raiz = host.attachShadow ? host.attachShadow({ mode: "open" }) : host
+
+  var css = "" +
+    "*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif}" +
+    ".lancador{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;align-items:flex-end;gap:10px}" +
+    // O MAX de corpo inteiro, em pé no canto da tela (não uma bolinha).
+    ".botaoMax{position:relative;width:140px;height:140px;margin-right:-14px;margin-bottom:-10px;border:0;padding:0;cursor:pointer;background:none;transition:transform .2s;filter:drop-shadow(0 8px 12px rgba(0,0,0,.28))}" +
+    ".botaoMax:hover{transform:scale(1.08) rotate(-3deg)}.botaoMax img{width:100%;height:100%;object-fit:contain}" +
+    ".botaoMax:after{content:'';position:absolute;left:22%;right:22%;bottom:-2px;height:10px;border-radius:50%;background:rgba(0,0,0,.18);filter:blur(3px);z-index:-1}" +
+    ".botaoMax.pula{animation:pula 1s ease}" +
+    "@keyframes pula{0%,100%{transform:none}25%{transform:translateY(-14px) rotate(-6deg)}50%{transform:translateY(0)}70%{transform:translateY(-6px) rotate(4deg)}}" +
+    ".online{position:absolute;right:14px;top:14px;width:16px;height:16px;border-radius:50%;background:#22c55e;border:3px solid #fff;animation:vivo 2s infinite}" +
+    "@keyframes vivo{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.6)}50%{box-shadow:0 0 0 7px rgba(34,197,94,0)}}" +
+    ".selo{position:absolute;top:4px;left:8px;min-width:24px;height:24px;border-radius:12px;background:#e11d48;color:#fff;font-size:13px;font-weight:700;display:none;align-items:center;justify-content:center;padding:0 6px;border:2px solid #fff}" +
+    ".wa{width:54px;height:54px;border-radius:50%;background:" + VERDE + ";display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.2);text-decoration:none}" +
+    ".wa svg{width:28px;height:28px;fill:#fff}" +
+    // O MAX "entrando na tela": corpo inteiro com balão de fala.
+    // Na entrada, o próprio MAX do canto cresce e fala (o do canto some enquanto isso).
+    ".entrada{position:fixed;right:4px;bottom:4px;display:flex;align-items:flex-end;gap:0;animation:entra .7s cubic-bezier(.2,1.4,.4,1)}" +
+    "@keyframes entra{from{opacity:0;transform:translateX(160px) rotate(8deg)}to{opacity:1;transform:none}}" +
+    ".entrada .corpo{width:230px;height:230px;object-fit:contain;filter:drop-shadow(0 10px 16px rgba(0,0,0,.3))}" +
+    ".fala{max-width:270px;background:#fff;color:#1f2937;padding:13px 15px;border-radius:18px 18px 4px 18px;box-shadow:0 8px 26px rgba(0,0,0,.22);font-size:15px;line-height:1.4;margin-bottom:150px;margin-right:-30px}" +
+    ".fala b{color:" + COR + "}" +
+    ".fala .bts{display:flex;gap:6px;margin-top:10px}" +
+    ".fala button{border:0;border-radius:16px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer}" +
+    ".sim{background:" + COR + ";color:#fff}.nao{background:#eef1f5;color:#555}" +
+    ".x{position:absolute;top:-10px;right:-10px;width:26px;height:26px;border-radius:50%;border:0;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer;font-size:16px;line-height:1;color:#555}" +
+    ".janela{position:fixed;right:18px;bottom:18px;width:380px;height:580px;max-height:calc(100vh - 36px);background:#f4f6f9;border-radius:18px;box-shadow:0 14px 44px rgba(0,0,0,.32);display:flex;flex-direction:column;overflow:hidden;animation:abre .3s cubic-bezier(.2,1.3,.4,1)}" +
+    "@keyframes abre{from{opacity:0;transform:translateY(30px) scale(.92)}to{opacity:1;transform:none}}" +
+    ".topo{background:linear-gradient(135deg," + COR + ",#1478d4);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px}" +
+    ".topo .av{position:relative;width:48px;height:48px}.topo .av img{width:48px;height:48px;border-radius:50%;background:#fff}" +
+    ".topo .av i{position:absolute;right:0;bottom:0;width:13px;height:13px;border-radius:50%;background:#22c55e;border:2px solid #fff}" +
+    ".topo .nome{font-weight:800;font-size:16px}.topo .sub{font-size:12px;opacity:.9}" +
+    ".topo .fechar{margin-left:auto;background:none;border:0;color:#fff;font-size:26px;cursor:pointer;line-height:1;padding:4px 8px}" +
+    ".msgs{position:relative;flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:8px}" +
+    ".msgs>*{flex-shrink:0}" +
+    ".m{max-width:85%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.4;white-space:pre-wrap;word-wrap:break-word;animation:surge .3s ease}" +
+    "@keyframes surge{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}" +
+    ".m.bot{align-self:flex-start;background:#fff;color:#222;border-bottom-left-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.08)}" +
+    ".m.vis{align-self:flex-end;background:" + COR + ";color:#fff;border-bottom-right-radius:4px}" +
+    ".m a{color:inherit;text-decoration:underline;font-weight:600}" +
+    ".fig{align-self:flex-start;width:120px;height:120px;animation:entraFig .5s cubic-bezier(.2,1.5,.4,1)}" +
+    "@keyframes entraFig{from{opacity:0;transform:scale(.4) rotate(-12deg)}to{opacity:1;transform:none}}" +
+    ".digitando{align-self:flex-start;background:#fff;border-radius:14px;padding:10px 14px;display:flex;gap:4px}" +
+    ".digitando span{width:7px;height:7px;border-radius:50%;background:#9aa4b2;animation:pisca 1s infinite}" +
+    ".digitando span:nth-child(2){animation-delay:.15s}.digitando span:nth-child(3){animation-delay:.3s}" +
+    "@keyframes pisca{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-3px)}}" +
+    ".cupom{align-self:flex-start;border:2px dashed #e11d48;background:#fff1f2;border-radius:14px;padding:10px 14px;display:flex;align-items:center;gap:10px;animation:entraFig .5s ease}" +
+    ".cupom .cod{font-size:18px;font-weight:800;letter-spacing:1px;color:#be123c}" +
+    ".cupom button{background:#e11d48;color:#fff;border:0;border-radius:14px;padding:7px 12px;font-weight:700;font-size:13px;cursor:pointer}" +
+    ".acao{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;background:" + VERDE + ";color:#fff;text-decoration:none;padding:9px 14px;border-radius:20px;font-size:14px;font-weight:600;animation:surge .3s ease}" +
+    ".acao svg{width:18px;height:18px;fill:#fff}" +
+    ".coracao{position:absolute;bottom:20px;font-size:22px;pointer-events:none;animation:sobe 1.8s ease-out forwards}" +
+    "@keyframes sobe{from{opacity:1;transform:translateY(0) scale(.6)}to{opacity:0;transform:translateY(-260px) scale(1.3)}}" +
+    ".rodape{background:#fff;border-top:1px solid #e3e6ea;padding:8px}" +
+    ".linha{display:flex;gap:8px}" +
+    ".linha textarea{flex:1;resize:none;border:1px solid #cfd5dc;border-radius:20px;padding:9px 14px;font-size:14px;height:40px;max-height:96px;outline:none}" +
+    ".linha textarea:focus{border-color:" + COR + "}" +
+    ".linha button{background:" + COR + ";color:#fff;border:0;border-radius:50%;width:40px;height:40px;cursor:pointer;font-size:18px}" +
+    ".linha button:disabled{opacity:.5;cursor:default}" +
+    ".aviso{font-size:10.5px;color:#9aa0a6;margin-top:6px;text-align:center}.aviso a{color:#9aa0a6}" +
+    ".equipe{display:block;text-align:center;margin-top:6px;font-size:12px;color:#128C7E;text-decoration:none;font-weight:600}" +
+    "@media (max-width:480px){.janela{right:0;bottom:0;width:100vw;height:100%;max-height:100%;border-radius:0}.botaoMax{width:110px;height:110px}.entrada .corpo{width:160px;height:160px}.fala{max-width:220px;margin-bottom:110px;font-size:14px}}"
+
+  var ICONE_WA = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C9 3 3.3 8.6 3.3 15.6c0 2.5.7 4.9 2 6.9L3 29l6.7-2.2c2 1.1 4.1 1.6 6.3 1.6 7 0 12.7-5.6 12.7-12.6S23 3 16 3zm0 23c-2 0-3.9-.5-5.6-1.5l-.4-.2-4 1.3 1.3-3.9-.3-.4c-1.1-1.7-1.7-3.6-1.7-5.6C5.3 9.8 10.1 5.1 16 5.1S26.7 9.8 26.7 15.7 21.9 26 16 26zm5.9-7.7c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-1 1.2-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-1.9-1.8-2.2-.2-.3 0-.5.1-.7l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8s1.2 3.2 1.4 3.5c.2.2 2.4 3.6 5.7 5 .8.3 1.4.5 1.9.7.8.2 1.5.2 2.1.1.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg>'
+
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e }
+
+  // Texto com links clicáveis (só http/https), sem innerHTML com conteúdo de fora.
+  function comLinks(destino, texto) {
+    var partes = String(texto).split(/(https?:\/\/[^\s<>"')\]]+)/g)
+    for (var i = 0; i < partes.length; i++) {
+      if (i % 2 === 1) {
+        var a = el("a", null, partes[i]); a.href = partes[i]; a.target = "_blank"; a.rel = "noopener"
+        destino.appendChild(a)
+      } else if (partes[i]) destino.appendChild(document.createTextNode(partes[i]))
+    }
+  }
+
+  function linkWhats(extra) {
+    var txt = "Olá! Vim do site da FRT (conversei com o MAX)." + (extra ? " " + extra : "")
+    return "https://wa.me/" + whats + "?text=" + encodeURIComponent(txt)
+  }
+
+  var estilo = el("style"); estilo.textContent = css; raiz.appendChild(estilo)
+
+  // Lançador: MAX + botão do WhatsApp.
+  var lancador = el("div", "lancador")
+  var botaoWa = el("a", "wa"); botaoWa.innerHTML = ICONE_WA; botaoWa.target = "_blank"; botaoWa.rel = "noopener"
+  botaoWa.title = "Falar com a equipe FRT no WhatsApp"; botaoWa.setAttribute("aria-label", botaoWa.title)
+  botaoWa.href = linkWhats("")
+  var botaoMax = el("button", "botaoMax"); botaoMax.title = "Conversar com o MAX"; botaoMax.setAttribute("aria-label", "Conversar com o MAX, da FRT")
+  var imgMax = el("img"); imgMax.alt = "MAX"; imgMax.src = SERVIDOR + "/max/animated/01-aceno.webp"
+  var selo = el("span", "selo", "1")
+  botaoMax.appendChild(imgMax); botaoMax.appendChild(el("span", "online")); botaoMax.appendChild(selo)
+  botaoMax.style.display = "none"
+  // Poses do MAX parado no canto: ele acena, pisca, pensa... nunca fica "congelado".
+  var POSES = ["01-aceno", "04-joinha-piscando", "07-pensando", "01-aceno", "06-apontando-para-baixo"]
+  var pose = 0
+  function trocarPose(nome) { imgMax.src = SERVIDOR + "/max/animated/" + nome + ".webp" }
+  botaoMax.addEventListener("mouseenter", function () { trocarPose("01-aceno") })
+  lancador.appendChild(botaoWa); lancador.appendChild(botaoMax)
+
+  // O MAX entrando na tela (corpo + balão). Criado sob demanda.
+  var entrada = null
+  function tirarEntrada() { if (entrada) { entrada.remove(); entrada = null; if (!aberto) lancador.style.display = "flex" } }
+  function mostrarEntrada(texto, figura, botoes) {
+    if (aberto) return
+    tirarEntrada()
+    entrada = el("div", "entrada")
+    var fala = el("div", "fala"); fala.style.position = "relative"
+    comLinks(fala, texto)
+    var x = el("button", "x", "×"); x.setAttribute("aria-label", "Fechar"); x.addEventListener("click", tirarEntrada)
+    fala.appendChild(x)
+    if (botoes) {
+      var bts = el("div", "bts")
+      var sim = el("button", "sim", botoes[0]); sim.addEventListener("click", function () { tirarEntrada(); abrir() })
+      var nao = el("button", "nao", botoes[1]); nao.addEventListener("click", tirarEntrada)
+      bts.appendChild(sim); bts.appendChild(nao); fala.appendChild(bts)
+    } else fala.addEventListener("click", function () { tirarEntrada(); abrir() })
+    var corpo = el("img", "corpo"); corpo.alt = ""; corpo.src = SERVIDOR + "/max/animated/" + (FIG[figura] || "01-aceno") + ".webp"
+    corpo.style.cursor = "pointer"; corpo.addEventListener("click", function () { tirarEntrada(); abrir() })
+    entrada.appendChild(fala); entrada.appendChild(corpo)
+    lancador.style.display = "none"
+    raiz.appendChild(entrada)
+  }
+
+  // Janela.
+  var janela = el("div", "janela"); janela.style.display = "none"; janela.setAttribute("role", "dialog"); janela.setAttribute("aria-label", "Conversa com o MAX")
+  var topo = el("div", "topo")
+  var av = el("div", "av"); var avImg = el("img"); avImg.alt = ""; avImg.src = SERVIDOR + "/max/static/01-aceno.webp"; av.appendChild(avImg); av.appendChild(el("i"))
+  var tit = el("div"); tit.appendChild(el("div", "nome", "MAX")); tit.appendChild(el("div", "sub", "Atendimento FRT · online agora"))
+  var fechar = el("button", "fechar", "×"); fechar.setAttribute("aria-label", "Fechar")
+  topo.appendChild(av); topo.appendChild(tit); topo.appendChild(fechar)
+  var msgs = el("div", "msgs")
+  var rodape = el("div", "rodape")
+  var linha = el("div", "linha")
+  var campo = el("textarea"); campo.placeholder = "Digite sua mensagem..."; campo.maxLength = 500; campo.rows = 1
+  var enviar = el("button", null, "➤"); enviar.setAttribute("aria-label", "Enviar")
+  linha.appendChild(campo); linha.appendChild(enviar)
+  var equipe = el("a", "equipe", "Prefere falar com a equipe? Chamar no WhatsApp")
+  equipe.target = "_blank"; equipe.rel = "noopener"; equipe.href = linkWhats("")
+  var aviso = el("div", "aviso")
+  aviso.appendChild(document.createTextNode("O MAX usa inteligência artificial. Não envie cartão, senha ou CPF. "))
+  var priv = el("a", null, "Privacidade"); priv.href = SERVIDOR + "/privacidade"; priv.target = "_blank"; priv.rel = "noopener"
+  aviso.appendChild(priv)
+  rodape.appendChild(linha); rodape.appendChild(equipe); rodape.appendChild(aviso)
+  janela.appendChild(topo); janela.appendChild(msgs); janela.appendChild(rodape)
+
+  raiz.appendChild(lancador); raiz.appendChild(janela)
+
+  function rolar() { msgs.scrollTop = msgs.scrollHeight }
+  function addMsg(de, texto) { var m = el("div", "m " + (de === "max" ? "bot" : "vis")); comLinks(m, texto); msgs.appendChild(m); rolar() }
+  function addFig(id) {
+    if (!FIG[id]) return
+    var i = el("img", "fig"); i.alt = ""; i.src = SERVIDOR + "/max/animated/" + FIG[id] + ".webp"; msgs.appendChild(i); rolar()
+  }
+  function coracoes() {
+    for (var i = 0; i < 9; i++) {
+      (function (n) {
+        setTimeout(function () {
+          var c = el("span", "coracao", ["❤️", "💙", "💚", "✨"][n % 4])
+          c.style.left = (10 + Math.random() * 75) + "%"
+          msgs.appendChild(c); setTimeout(function () { c.remove() }, 1900)
+        }, n * 120)
+      })(i)
+    }
+  }
+  function addCupom(codigo) {
+    var c = el("div", "cupom")
+    c.appendChild(el("span", null, "🎟️"))
+    c.appendChild(el("span", "cod", codigo))
+    var b = el("button", null, "Copiar cupom")
+    b.addEventListener("click", function () {
+      var feito = function () { b.textContent = "Copiado! ✓" }
+      if (navigator.clipboard) navigator.clipboard.writeText(codigo).then(feito, feito); else feito()
+    })
+    c.appendChild(b); msgs.appendChild(c); rolar(); coracoes()
+  }
+  function addAcao() {
+    var a = el("a", "acao"); a.innerHTML = ICONE_WA; a.appendChild(document.createTextNode(" Falar com a equipe no WhatsApp"))
+    a.href = linkWhats(resumo); a.target = "_blank"; a.rel = "noopener"; msgs.appendChild(a); rolar()
+  }
+  function atualizarLinks() { botaoWa.href = linkWhats(resumo); equipe.href = linkWhats(resumo) }
+  function digitando() { var d = el("div", "digitando"); d.appendChild(el("span")); d.appendChild(el("span")); d.appendChild(el("span")); msgs.appendChild(d); rolar(); return d }
+  function pular() { botaoMax.classList.remove("pula"); void botaoMax.offsetWidth; botaoMax.classList.add("pula") }
+  function selar(n) { naoLidas = n; selo.textContent = String(n); selo.style.display = n ? "flex" : "none" }
+
+  // Mostra a resposta do MAX (com figurinha, cupom, corações e WhatsApp).
+  function mostrarResposta(d) {
+    if (d.resumo) { resumo = d.resumo; atualizarLinks() }
+    if (d.figurinha) addFig(d.figurinha)
+    addMsg("max", d.resposta)
+    if (d.cupom) addCupom(d.cupom)
+    if (d.figurinha === "agradecimento" || d.figurinha === "ajudaComMeta") coracoes()
+    if (d.whatsapp) addAcao()
+    if (!aberto) {
+      selar(naoLidas + 1); pular()
+      mostrarEntrada(d.resposta.length > 140 ? d.resposta.slice(0, 137) + "..." : d.resposta, d.figurinha || "joinha", null)
+    }
+  }
+
+  function carregarHistorico(depois) {
+    if (carregouHistorico) { if (depois) depois(); return }
+    carregouHistorico = true
+    fetch(API + "?sessao=" + encodeURIComponent(sessao)).then(function (r) { return r.json() }).then(function (d) {
+      var conv = (d && d.conversa) || []
+      if (!conv.length) { addFig("saudacao"); addMsg("max", SAUDACAO) }
+      for (var i = 0; i < conv.length; i++) { addMsg(conv[i].de, conv[i].texto); if (conv[i].de === "visitante") conversou = true }
+    }).catch(function () { addMsg("max", SAUDACAO) }).then(function () { if (depois) depois() })
+  }
+
+  function abrir() {
+    aberto = true; tirarEntrada(); selar(0); lancador.style.display = "none"; janela.style.display = "flex"
+    guardar("frtMaxEntrada", hoje())
+    carregarHistorico(null)
+    setTimeout(function () { campo.focus() }, 50)
+  }
+  function fecharJanela() { aberto = false; janela.style.display = "none"; lancador.style.display = "flex" }
+
+  function armarSilencio() {
+    clearTimeout(timerSilencio)
+    if (!conversou) return
+    timerSilencio = setTimeout(function () { cutucar("silencio") }, SILENCIO_MS)
+  }
+
+  // O MAX puxa a conversa sozinho (o servidor limita a 2 vezes por conversa).
+  function cutucar(evento) {
+    if (enviando || !conversou) return
+    enviando = true
+    var dig = aberto ? digitando() : null
+    fetch(API, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessao: sessao, evento: evento, pagina: location.href.slice(0, 300) }),
+    }).then(function (r) { return r.json() }).then(function (d) {
+      if (dig) dig.remove()
+      if (d && d.ok && !d.nada && d.resposta) mostrarResposta(d)
+    }).catch(function () { if (dig) dig.remove() }).then(function () { enviando = false })
+  }
+
+  function mandar() {
+    var texto = campo.value.trim()
+    if (!texto || enviando) return
+    clearTimeout(timerSilencio)
+    enviando = true; enviar.disabled = true; campo.value = ""; conversou = true
+    addMsg("vis", texto)
+    var dig = digitando()
+    fetch(API, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessao: sessao, texto: texto, pagina: location.href.slice(0, 300) }),
+    }).then(function (r) { return r.json() }).then(function (d) {
+      dig.remove()
+      if (!d || !d.ok) { addMsg("max", "Não consegui responder agora. Chama a equipe no WhatsApp que eles te atendem! 😊"); addAcao(); return }
+      mostrarResposta(d)
+      armarSilencio()
+    }).catch(function () {
+      dig.remove(); addMsg("max", "Sem conexão agora. Tenta de novo ou chama a equipe no WhatsApp."); addAcao()
+    }).then(function () { enviando = false; enviar.disabled = false; if (aberto) campo.focus() })
+  }
+
+  botaoMax.addEventListener("click", abrir)
+  fechar.addEventListener("click", fecharJanela)
+  enviar.addEventListener("click", mandar)
+  campo.addEventListener("keydown", function (e) {
+    clearTimeout(timerSilencio)
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); mandar() }
+  })
+  campo.addEventListener("blur", armarSilencio)
+
+  // ─── O MAX reage ao que o visitante faz (sem IA, sem custo) ───────────────
+  // No máximo 3 aparições espontâneas por página, com 25 s entre elas, nunca com a conversa aberta.
+  var reacoes = 0, ultimaReacao = 0, jaReagiu = {}
+  function reagir(chave, texto, figura) {
+    if (!ligado || aberto || entrada || jaReagiu[chave] || reacoes >= 3 || Date.now() - ultimaReacao < 25000) return
+    jaReagiu[chave] = true; reacoes++; ultimaReacao = Date.now()
+    pular(); mostrarEntrada(texto, figura, null)
+    var esta = entrada
+    setTimeout(function () { if (entrada === esta) tirarEntrada() }, 12000) // sai sozinho se ninguém interagir
+  }
+  // Clicou em comprar / carrinho.
+  document.addEventListener("click", function (e) {
+    var alvo = e.target && e.target.closest ? e.target.closest("button, a, input[type=submit]") : null
+    if (!alvo || host.contains(alvo)) return
+    var t = (alvo.textContent || alvo.value || "").toLowerCase()
+    if (/comprar|adicionar|carrinho|finalizar/.test(t)) {
+      ultimaReacao = 0
+      reagir("compra", "Boa escolha! 👏 Se aparecer qualquer dúvida no frete ou no pagamento, me chama que eu te ajudo.", "joinha")
+    }
+  }, true)
+  // Rolou a página até embaixo: está procurando algo.
+  window.addEventListener("scroll", function () {
+    var fim = (window.scrollY + window.innerHeight) / Math.max(document.body.scrollHeight, 1)
+    if (fim > 0.85 && !conversou) reagir("rolou", "Procurando algo específico? 🔎 Me fala que eu acho pra você rapidinho!", "pensamento")
+  }, { passive: true })
+  // Parado na página sem mexer: o MAX dá um sinal de vida.
+  var timerParado = null
+  function armarParado() {
+    clearTimeout(timerParado)
+    timerParado = setTimeout(function () {
+      var p = produtoDaPagina()
+      reagir("parado", p ? "Tô aqui, viu? 😉 Quer que eu compare a " + p + " com outros modelos pra você?" : "Tô aqui, viu? 😉 Se quiser, te ajudo a comparar os modelos.", "apontarAbaixo")
+    }, 60000)
+  }
+  ;["mousemove", "keydown", "touchstart"].forEach(function (ev) { document.addEventListener(ev, armarParado, { passive: true }) })
+
+  // Saindo do site (mouse indo para fechar a aba, no computador).
+  document.addEventListener("mouseout", function (e) {
+    if (!ligado || saidaUsada || e.relatedTarget || e.clientY > 8) return
+    saidaUsada = true
+    if (conversou) { clearTimeout(timerSilencio); cutucar("saida"); return }
+    if (!aberto) {
+      var p = produtoDaPagina()
+      mostrarEntrada(p ? "Ei, já vai? 😢 Antes me deixa te ajudar com a " + p + "! Tenho umas dicas que fazem diferença." : "Ei, já vai? 😢 Antes me conta o que você procura, que eu te ajudo a escolher rapidinho!", "desculpas", ["Bora!", "Agora não"])
+    }
+  })
+
+  function montar() {
+    document.body.appendChild(host)
+    // Pergunta ao servidor se o MAX está ligado. Desligado: fica só o botão do WhatsApp.
+    fetch(API + "?sessao=" + encodeURIComponent(sessao)).then(function (r) { return r.json() }).then(function (d) {
+      if (d && d.whatsapp) { whats = d.whatsapp; atualizarLinks() }
+      ligado = !!(d && d.ligado)
+      if (d && d.conversa && d.conversa.some(function (t) { return t.de === "visitante" })) conversou = true
+    }).catch(function () { ligado = false }).then(function () {
+      if (!ligado) return
+      botaoMax.style.display = "block"
+      armarParado()
+      setInterval(function () { if (!aberto) { pose = (pose + 1) % POSES.length; trocarPose(POSES[pose]); pular() } }, 15000)
+      // O MAX entra na tela: uma vez por dia, depois de alguns segundos na página.
+      if (ler("frtMaxEntrada") !== hoje()) {
+        setTimeout(function () {
+          if (aberto || entrada) return
+          guardar("frtMaxEntrada", hoje())
+          var p = produtoDaPagina()
+          mostrarEntrada(conversou
+            ? "Voltei! 😄 Quer continuar de onde paramos?"
+            : p ? "Opa! Vi que você tá de olho na " + p + ". Quer que eu te mostre por que ela vale a pena? 😉" : "Opa! Eu sou o MAX, da FRT 👋 Posso te ajudar a escolher o equipamento certo?",
+            "saudacao", ["Quero ajuda!", "Agora não"])
+        }, ENTRADA_MS)
+      }
+    })
+  }
+  if (document.body) montar(); else document.addEventListener("DOMContentLoaded", montar)
+})()
