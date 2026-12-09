@@ -136,6 +136,22 @@
     ".palco.falando img{animation:falaCorpo .32s ease-in-out infinite alternate}" +
     "@keyframes falaCorpo{from{transform:rotate(-2.5deg) scale(1)}to{transform:rotate(2.5deg) scale(1.05) translateY(-4px)}}" +
     ".palco .coracao{bottom:150px}" +
+    // Acessórios das reações (ao lado do MAX no palco).
+    ".adereco{position:absolute;pointer-events:none}" +
+    ".calc{left:-6px;bottom:44px;width:78px;background:#1f2937;border-radius:10px;padding:6px;box-shadow:0 6px 14px rgba(0,0,0,.35);transform:rotate(-8deg);animation:entraFig .4s ease}" +
+    ".calc .visor{background:#bbf7d0;color:#14532d;font:700 13px monospace;text-align:right;padding:4px 5px;border-radius:4px;margin-bottom:5px;overflow:hidden;white-space:nowrap}" +
+    ".calc .teclas{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}" +
+    ".calc .teclas i{height:9px;border-radius:2px;background:#6b7280}" +
+    ".calc .teclas i.aperta{background:#22c55e;transform:scale(.85)}" +
+    ".caminhao{bottom:6px;font-size:46px;animation:anda 2.2s linear infinite}" +
+    "@keyframes anda{from{left:240px}to{left:-80px}}" +
+    ".ferramenta{left:6px;bottom:120px;font-size:40px;animation:aperta .5s ease-in-out infinite alternate}" +
+    "@keyframes aperta{from{transform:rotate(-25deg)}to{transform:rotate(25deg)}}" +
+    ".engrenagem{font-size:28px;animation:gira 1.4s linear infinite}" +
+    "@keyframes gira{to{transform:rotate(360deg)}}" +
+    ".lupa{font-size:38px;animation:procura 1.6s ease-in-out infinite}" +
+    "@keyframes procura{0%{left:10px;bottom:150px}50%{left:150px;bottom:180px}100%{left:10px;bottom:150px}}" +
+    ".festa{font-size:30px;animation:sobe 1.6s ease-out infinite}" +
     "@media (max-width:900px){.palco{display:none!important}}" +
     "@media (max-width:480px){.janela{right:0;bottom:0;width:100vw;height:100%;max-height:100%;border-radius:0}.botaoMax{width:110px;height:110px}.entrada .corpo{width:160px;height:160px}.fala{max-width:220px;margin-bottom:110px;font-size:14px}}"
 
@@ -282,12 +298,59 @@
     a.href = linkWhats(resumo); a.target = "_blank"; a.rel = "noopener"; msgs.appendChild(a); rolar()
   }
   function atualizarLinks() { botaoWa.href = linkWhats(resumo); equipe.href = linkWhats(resumo) }
-  function digitando() { if (temPalco()) poseNoPalco("07-pensando"); var d = el("div", "digitando"); d.appendChild(el("span")); d.appendChild(el("span")); d.appendChild(el("span")); msgs.appendChild(d); rolar(); return d }
+  // ─── Reação ao que o visitante acabou de pedir (sem IA: instantânea) ──────
+  var REACOES = [
+    { tipo: "calculadora", re: /desconto|cupom|caro|barat|pre[çc]o|valor|quanto (custa|sai|fica)|parcel|pix|[àa] vista|promo|negoci|condi[çc][ãa]o/i, rotulo: "MAX está fazendo as contas 🧮", pose: "07-pensando" },
+    { tipo: "caminhao", re: /frete|entrega|envio|enviar|prazo|chega|correio|transportadora|rastre/i, rotulo: "MAX está conferindo o frete 🚚", pose: "07-pensando" },
+    { tipo: "ferramenta", re: /defeito|travand|trava|n[ãa]o liga|erro|quebr|assist[êe]ncia|conserto|consert|manuten|problema|parou|n[ãa]o conta|rejeit|barulho/i, rotulo: "MAX está vendo o manual 🔧", pose: "08-assistencia-tecnica" },
+    { tipo: "festa", re: /vou (comprar|levar|fechar)|quero (comprar|levar|fechar)|fechad|comprei|pode mandar|bora fechar/i, rotulo: "MAX ficou animado! 🎉", pose: "04-joinha-piscando" },
+  ]
+  var adereco = null, timerAdereco = null
+  function tirarAdereco() { clearInterval(timerAdereco); if (adereco) { adereco.forEach(function (a) { a.remove() }); adereco = null } }
+  function reacaoPara(texto) {
+    for (var i = 0; i < REACOES.length; i++) if (REACOES[i].re.test(texto || "")) return REACOES[i]
+    return { tipo: "lupa", rotulo: "MAX está pensando 🔎", pose: "07-pensando" }
+  }
+  function mostrarAdereco(tipo) {
+    tirarAdereco()
+    if (!temPalco() || !aberto) return
+    var itens = []
+    if (tipo === "calculadora") {
+      var c = el("div", "adereco calc"); var visor = el("div", "visor", "0"); var teclas = el("div", "teclas")
+      for (var k = 0; k < 16; k++) teclas.appendChild(el("i"))
+      c.appendChild(visor); c.appendChild(teclas); itens.push(c)
+      timerAdereco = setInterval(function () {
+        visor.textContent = (Math.random() * 9000 + 100).toFixed(2).replace(".", ",")
+        var ts = teclas.children; for (var t = 0; t < ts.length; t++) ts[t].className = Math.random() < .18 ? "aperta" : ""
+      }, 160)
+    } else if (tipo === "caminhao") {
+      itens.push(el("div", "adereco caminhao", "🚚"))
+    } else if (tipo === "ferramenta") {
+      itens.push(el("div", "adereco ferramenta", "🔧"))
+      var g1 = el("div", "adereco engrenagem", "⚙️"); g1.style.left = "170px"; g1.style.bottom = "170px"; itens.push(g1)
+      var g2 = el("div", "adereco engrenagem", "⚙️"); g2.style.left = "196px"; g2.style.bottom = "150px"; g2.style.animationDirection = "reverse"; itens.push(g2)
+    } else if (tipo === "festa") {
+      ;["🎉", "🎊", "❤️", "✨", "🎉"].forEach(function (e, n) { var f = el("div", "adereco festa", e); f.style.left = (20 + n * 40) + "px"; f.style.bottom = "120px"; f.style.animationDelay = (n * .25) + "s"; itens.push(f) })
+    } else {
+      itens.push(el("div", "adereco lupa", "🔎"))
+    }
+    itens.forEach(function (a) { palco.appendChild(a) })
+    adereco = itens
+  }
+
+  function digitando(texto) {
+    var r = reacaoPara(texto)
+    if (temPalco() && aberto) { poseNoPalco(r.pose); mostrarAdereco(r.tipo) }
+    var d = el("div", "digitando"); d.appendChild(el("span")); d.appendChild(el("span")); d.appendChild(el("span"))
+    var rot = el("em", null, r.rotulo); rot.style.cssText = "font-size:12px;color:#6b7280;margin-left:6px;font-style:normal"; d.appendChild(rot)
+    msgs.appendChild(d); rolar(); return d
+  }
   function pular() { botaoMax.classList.remove("pula"); void botaoMax.offsetWidth; botaoMax.classList.add("pula") }
   function selar(n) { naoLidas = n; selo.textContent = String(n); selo.style.display = n ? "flex" : "none" }
 
   // Mostra a resposta do MAX (com figurinha, cupom, corações e WhatsApp).
   function mostrarResposta(d) {
+    tirarAdereco()
     if (d.resumo) { resumo = d.resumo; atualizarLinks() }
     if (d.figurinha) addFig(d.figurinha); else if (aberto && temPalco()) poseNoPalco("04-joinha-piscando")
     addMsg("max", d.resposta)
@@ -319,7 +382,7 @@
     carregarHistorico(null)
     setTimeout(function () { campo.focus() }, 50)
   }
-  function fecharJanela() { pararFala(); aberto = false; janela.style.display = "none"; palco.style.display = "none"; lancador.style.display = "flex" }
+  function fecharJanela() { pararFala(); tirarAdereco(); aberto = false; janela.style.display = "none"; palco.style.display = "none"; lancador.style.display = "flex" }
 
   function armarSilencio() {
     clearTimeout(timerSilencio)
@@ -338,7 +401,7 @@
     }).then(function (r) { return r.json() }).then(function (d) {
       if (dig) dig.remove()
       if (d && d.ok && !d.nada && d.resposta) mostrarResposta(d)
-    }).catch(function () { if (dig) dig.remove() }).then(function () { enviando = false })
+    }).catch(function () { if (dig) dig.remove(); tirarAdereco() }).then(function () { enviando = false })
   }
 
   function mandar() {
@@ -347,17 +410,22 @@
     clearTimeout(timerSilencio)
     enviando = true; enviar.disabled = true; campo.value = ""; conversou = true
     addMsg("vis", texto)
-    var dig = digitando()
+    var dig = digitando(texto)
+    var inicio = Date.now()
     fetch(API, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ sessao: sessao, texto: texto, pagina: location.href.slice(0, 300) }),
     }).then(function (r) { return r.json() }).then(function (d) {
-      dig.remove()
+      // A reação fica pelo menos 1,5 s na tela (resposta rápida demais "atropela" a cena).
+      var falta = 1500 - (Date.now() - inicio)
+      return falta > 0 ? new Promise(function (ok) { setTimeout(function () { ok(d) }, falta) }) : d
+    }).then(function (d) {
+      dig.remove(); tirarAdereco()
       if (!d || !d.ok) { addMsg("max", "Não consegui responder agora. Chama a equipe no WhatsApp que eles te atendem! 😊"); addAcao(); return }
       mostrarResposta(d)
       armarSilencio()
     }).catch(function () {
-      dig.remove(); addMsg("max", "Sem conexão agora. Tenta de novo ou chama a equipe no WhatsApp."); addAcao()
+      dig.remove(); tirarAdereco(); addMsg("max", "Sem conexão agora. Tenta de novo ou chama a equipe no WhatsApp."); addAcao()
     }).then(function () { enviando = false; enviar.disabled = false; if (aberto) campo.focus() })
   }
 
