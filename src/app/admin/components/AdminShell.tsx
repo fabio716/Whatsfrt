@@ -78,7 +78,7 @@ export default function AdminShell({
       {userRole === "AGENT" && <MeusRetornos />}
       <MascoteVivo />
       {/* O mesmo MAX do site, em modo equipe: conversa com voz e reações (só a pessoa vê). */}
-      <Script src="/widget/chat.js" data-modo="equipe" strategy="afterInteractive" />
+      <Script src="/widget/chat.js?modo=equipe" data-modo="equipe" strategy="afterInteractive" />
 
       <AdminNav
         userRole={userRole}

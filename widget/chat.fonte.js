@@ -17,7 +17,7 @@
   var SERVIDOR = script ? new URL(script.src).origin : "https://frtwhats.com"
   var API = SERVIDOR + "/api/site/chat"
   // Modo equipe: o mesmo MAX dentro do FRTWhats, para os funcionários (sem venda, sem WhatsApp).
-  var EQUIPE = !!(script && script.getAttribute("data-modo") === "equipe")
+  var EQUIPE = !!(script && (script.getAttribute("data-modo") === "equipe" || /[?&]modo=equipe\b/.test(script.src)))
   if (EQUIPE) API = SERVIDOR + "/api/max/equipe"
   var saudacaoEquipe = "", vozSaudacaoEquipe = null
   var COR = "#0b5cad"
@@ -73,7 +73,7 @@
     "*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif}" +
     ".lancador{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;align-items:flex-end;gap:10px}" +
     // O MAX de corpo inteiro, em pé no canto da tela (não uma bolinha).
-    ".botaoMax{position:relative;width:140px;height:140px;margin-right:-14px;margin-bottom:-10px;border:0;padding:0;cursor:pointer;background:none;transition:transform .2s;filter:drop-shadow(0 8px 12px rgba(0,0,0,.28))}" +
+    ".botaoMax{touch-action:none;position:relative;width:140px;height:140px;margin-right:-14px;margin-bottom:-10px;border:0;padding:0;cursor:pointer;background:none;transition:transform .2s;filter:drop-shadow(0 8px 12px rgba(0,0,0,.28))}" +
     ".botaoMax:hover{transform:scale(1.08) rotate(-3deg)}.botaoMax img{width:100%;height:100%;object-fit:contain}" +
     ".botaoMax:after{content:'';position:absolute;left:22%;right:22%;bottom:-2px;height:10px;border-radius:50%;background:rgba(0,0,0,.18);filter:blur(3px);z-index:-1}" +
     ".botaoMax.pula{animation:pula 1s ease}" +
@@ -438,7 +438,33 @@
     }).then(function () { enviando = false; enviar.disabled = false; if (aberto) campo.focus() })
   }
 
-  botaoMax.addEventListener("click", abrir)
+  // Arrastar o MAX para outro canto (não cobre botões da página). Lembra o lugar.
+  var arrasto = null, arrastou = false
+  function aplicarPosicao(p) {
+    if (!p) return
+    lancador.style.right = Math.max(0, Math.min(window.innerWidth - 80, p.r)) + "px"
+    lancador.style.bottom = Math.max(0, Math.min(window.innerHeight - 80, p.b)) + "px"
+  }
+  try { aplicarPosicao(JSON.parse(ler(EQUIPE ? "frtMaxPosEquipe" : "frtMaxPos") || "null")) } catch (e) {}
+  imgMax.draggable = false
+  botaoMax.addEventListener("dragstart", function (e) { e.preventDefault() })
+  botaoMax.addEventListener("pointerdown", function (e) {
+    arrasto = { x: e.clientX, y: e.clientY, r: parseFloat(getComputedStyle(lancador).right) || 0, b: parseFloat(getComputedStyle(lancador).bottom) || 0 }
+    arrastou = false
+    try { botaoMax.setPointerCapture(e.pointerId) } catch (err) {}
+  })
+  botaoMax.addEventListener("pointermove", function (e) {
+    if (!arrasto) return
+    var dx = e.clientX - arrasto.x, dy = e.clientY - arrasto.y
+    if (!arrastou && Math.abs(dx) + Math.abs(dy) < 6) return
+    arrastou = true
+    aplicarPosicao({ r: arrasto.r - dx, b: arrasto.b - dy })
+  })
+  botaoMax.addEventListener("pointerup", function () {
+    if (arrasto && arrastou) guardar(EQUIPE ? "frtMaxPosEquipe" : "frtMaxPos", JSON.stringify({ r: parseFloat(lancador.style.right) || 0, b: parseFloat(lancador.style.bottom) || 0 }))
+    arrasto = null
+  })
+  botaoMax.addEventListener("click", function (e) { if (arrastou) { e.preventDefault(); arrastou = false; return } abrir() })
   fechar.addEventListener("click", fecharJanela)
   enviar.addEventListener("click", mandar)
   campo.addEventListener("keydown", function (e) {
@@ -545,12 +571,18 @@
       "Toc toc, {nome}! Café? ☕ Eu seguro as pontas enquanto você pega.",
     ],
   }
+  // Há uma janela/modal VISÍVEL na página? (escondidas no DOM não contam)
+  function janelaNaTela(sel) {
+    var els = document.querySelectorAll(sel)
+    for (var i = 0; i < els.length; i++) if (els[i].getClientRects().length && getComputedStyle(els[i]).visibility !== "hidden") return true
+    return false
+  }
   function sortear(lista) { return lista[Math.floor(Math.random() * lista.length)] }
   function podeCenaEquipe() {
     var prefs = {}
     try { prefs = JSON.parse(localStorage.getItem("mascote_prefs") || "{}") } catch (e) {}
     if (prefs.desligado === true || Number(prefs.silenciarAte || 0) > Date.now()) return false
-    if (document.hidden || aberto || entrada || document.querySelector("[data-mascote], [role=dialog], [role=alertdialog]")) return false
+    if (document.hidden || aberto || entrada || janelaNaTela("[data-mascote], [role=dialog], [role=alertdialog], [aria-modal=true]")) return false
     var ativo = document.activeElement
     if (ativo && (ativo.tagName === "TEXTAREA" || ativo.tagName === "INPUT" || ativo.isContentEditable)) return false
     return Date.now() - Number(ler("frtMaxEquipeUltima") || 0) > 20 * 60000
@@ -583,7 +615,7 @@
     botaoWa.style.display = "none"; equipe.style.display = "none"
     aviso.textContent = "Só você vê esta conversa. O MAX usa inteligência artificial: confira antes de passar ao cliente."
     tit.lastChild.textContent = "Seu parceiro na FRT · online"
-    lancador.style.bottom = "84px"; lancador.style.right = "6px"
+    if (!ler("frtMaxPosEquipe")) { lancador.style.bottom = "84px"; lancador.style.right = "6px" }
     botaoMax.style.width = "96px"; botaoMax.style.height = "96px"
     nomeEquipe = (d && d.nome) || ""
     grupoEquipe = (d && d.grupo) || "vendas"
@@ -592,7 +624,7 @@
     setInterval(function () {
       var prefs = {}
       try { prefs = JSON.parse(localStorage.getItem("mascote_prefs") || "{}") } catch (e) {}
-      var esconder = prefs.desligado === true || !!document.querySelector("[data-mascote]")
+      var esconder = prefs.desligado === true || janelaNaTela("[data-mascote], [role=dialog], [role=alertdialog], [aria-modal=true]")
       if (!aberto && !entrada) lancador.style.display = esconder ? "none" : "flex"
     }, 1000)
   }
