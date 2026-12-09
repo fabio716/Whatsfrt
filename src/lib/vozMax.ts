@@ -20,11 +20,31 @@ export function vozLigada(): boolean {
 }
 
 // Texto falado: sem links, sem emojis, sem "[...]", até ~300 caracteres terminando numa frase.
+// Escreve como se fala: a voz lê exatamente o que recebe ("10x" virava "10 plus").
+function comoSeFala(t: string): string {
+  return t
+    .replace(/R\$\s*([\d.]+),(\d{2})/g, (_, inteiro: string, cent: string) => {
+      const reais = inteiro.replace(/\./g, "")
+      return `${reais} ${reais === "1" ? "real" : "reais"}${cent !== "00" ? ` e ${Number(cent)} centavos` : ""}`
+    })
+    .replace(/R\$\s*([\d.]+)/g, (_, inteiro: string) => `${inteiro.replace(/\./g, "")} reais`)
+    .replace(/\b(\d+)\s*[xX]\b/g, "$1 vezes")
+    .replace(/(\d+(?:,\d+)?)\s*%/g, "$1 por cento")
+    .replace(/\bHT[\s-]?/g, "agá tê ")
+    .replace(/\bS(\d{3,})/g, "S $1")
+    .replace(/\bPix\b/gi, "píks")
+    .replace(/\s*[—–]\s*/g, ", ")
+    .replace(/\s*\+\s*/g, " e ")
+    .replace(/\(([^)]*)\)/g, ", $1,")
+}
+
 export function textoParaFala(texto: string): string {
-  let t = texto
-    .replace(/https?:\/\/\S+/g, "")
+  let t = comoSeFala(texto
+    .replace(/https?:\/\/\S+/g, ""))
     .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "")
     .replace(/\s+/g, " ")
+    .replace(/\s+([,.!?])/g, "$1")
+    .replace(/,+/g, ",")
     .trim()
   if (t.length > MAX_FALA) {
     const corte = t.slice(0, MAX_FALA)
@@ -70,7 +90,7 @@ export async function audioDaFala(id: string): Promise<Buffer | null> {
       body: JSON.stringify({
         text: fala,
         model_id: process.env.ELEVENLABS_MODELO?.trim() || "eleven_multilingual_v2",
-        voice_settings: { stability: 0.45, similarity_boost: 0.8, style: 0.35, use_speaker_boost: true },
+        voice_settings: { stability: 0.6, similarity_boost: 0.8, style: 0.25, use_speaker_boost: true, speed: 0.9 },
       }),
       signal: AbortSignal.timeout(20_000),
     })
