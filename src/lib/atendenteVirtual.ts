@@ -33,6 +33,7 @@ import { enviarFigurinhaSugerida, instrucaoParaIa, maxValePara } from "@/lib/max
 import { avisoFixoDeFerias, datasDasFerias, feriasAtuais, feriasParaContato, type Ferias } from "@/lib/ferias"
 import { ASSISTENCIA_BASE, ID_ASSISTENCIA } from "@/lib/assistenciaBase"
 import { FATOS_PRODUTOS } from "@/lib/fatosProdutos"
+import { ACOLHIMENTO_MAX, PERSONA_MAX, VENDA_MAX, blocoOfertas, marcarFecharAgora, ofertasDoMax, regraDaEquipe } from "@/lib/maxPersona"
 
 const MODEL = "claude-opus-5"
 
@@ -329,6 +330,8 @@ async function perguntarIa(dados: {
   ferias?: { de: string; ate: string; volta: string; cupons: string; situacaoCupons: string }
   // MAX ligado para este contato: instrução das figurinhas (vazio = pedido igual ao de sempre).
   figurinhas?: string
+  // MAX ligado: o mesmo jeito do MAX do site (persona, venda, acolhimento, ofertas). Prevalece sobre REGRAS.
+  jeitoMax?: string
 }): Promise<SaidaIa | null> {
   const client = new Anthropic()
   const response = await client.beta.messages.create({
@@ -339,6 +342,7 @@ async function perguntarIa(dados: {
     system: [
       { type: "text", text: REGRAS },
       { type: "text", text: FATOS_PRODUTOS },
+      ...(dados.jeitoMax ? [{ type: "text" as const, text: dados.jeitoMax }] : []),
       {
         type: "text",
         text: dados.precos || "PREÇOS DO SITE: (lista indisponível no momento — não informe preço; ofereça o retorno da vendedora)",
@@ -687,6 +691,30 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
           : "Cliente sem vendedora conhecida (pergunte uma vez quem o atende)",
   ].filter(Boolean).join("\n")
 
+  // MAX ligado para este contato: o mesmo MAX do site (persona, venda carta a carta, acolhimento e ofertas do Copiloto).
+  const ofertasMax = maxLigado ? await ofertasDoMax(`whats:${contactId}`) : null
+  const janelaTexto = periodo === "AUSENCIA" ? "ainda hoje, dentro do horário de atendimento (por exemplo, daqui a cerca de 1 hora)" : datasFerias ? `só a partir de ${datasFerias.volta}, em horário comercial (nunca antes dessa data)` : janela?.texto ?? "a equipe retorna no próximo dia útil"
+  const jeitoMax = ofertasMax
+    ? `O MAX — ESTE BLOCO PREVALECE sobre as regras anteriores quando houver conflito (é o mesmo MAX do site da FRT):
+` +
+      `- Apresentação: "MAX, da FRT" (sem "assistente virtual"); continue honesto: se perguntarem, você é a inteligência artificial da FRT.
+` +
+      `- COMPRA com a equipe fora: o objetivo é FECHAR PELO SITE AGORA (link do produto + condução ao fechamento). O retorno da vendedora só se o cliente pedir para falar com uma pessoa, ou for compra grande / revenda / licitação — e mesmo assim deixe o link para ele já garantir.
+` +
+      `- Descontos: além do que as regras anteriores permitem, você PODE usar as OFERTAS DO MAX abaixo, uma carta de cada vez, na ordem. Copie código e condição exatamente.
+
+` +
+      `${PERSONA_MAX}
+
+${VENDA_MAX}
+
+${ACOLHIMENTO_MAX}
+
+${regraDaEquipe(false, janelaTexto)}
+
+${blocoOfertas(ofertasMax)}`
+    : undefined
+
   const saida = await perguntarIa({
     precos: site?.content ?? "",
     assistencia: ASSISTENCIA_BASE + (extraAssistencia?.content.trim() ? `\n\n═══ COMPLEMENTO DA EQUIPE TÉCNICA DA FRT (vale o que estiver escrito aqui; em caso de conflito com o texto acima, vale este) ═══\n${extraAssistencia.content.trim()}` : ""),
@@ -694,13 +722,16 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
     conversa,
     periodo,
     agoraTxt: formatar(agora),
-    janelaTxt: periodo === "AUSENCIA" ? "ainda hoje, dentro do horário de atendimento (por exemplo, daqui a cerca de 1 hora)" : datasFerias ? `só a partir de ${datasFerias.volta}, em horário comercial (nunca antes dessa data)` : janela?.texto ?? "a equipe retorna no próximo dia útil",
+    janelaTxt: janelaTexto,
     ...(ferias && datasFerias ? { ferias: { ...datasFerias, cupons: ferias.cupons, situacaoCupons: await situacaoDosCupons(ferias.cupons) } } : {}),
     // Nas férias a IA não deve perguntar nem citar nomes: a lista nem vai no pedido.
     vendedoras: periodo === "FERIAS" ? [] : vendedoras.map((v) => v.name),
     ...(maxLigado ? { figurinhas: instrucaoParaIa(cfgMax) } : {}),
+    ...(jeitoMax ? { jeitoMax } : {}),
   })
   if (!saida) return false
+  // A oferta para fechar agora vale uma vez por cliente: entregou o código, fica marcado.
+  if (ofertasMax?.fecharAgora && saida.mensagem.toUpperCase().includes(ofertasMax.fecharAgora)) await marcarFecharAgora(`whats:${contactId}`)
 
   // "Digitando…" + pausa proporcional ao tamanho: parece gente e protege o número.
   const pausa = Math.min(9_000, 2_500 + saida.mensagem.length * 12)
