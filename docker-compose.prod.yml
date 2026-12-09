@@ -139,6 +139,10 @@ services:
       ORBITA_API_KEY: ${ORBITA_API_KEY:-}
       # Chave do sistema FRT web para /api/integracao/enviar (vazia = rota desligada, responde 503).
       INTEGRACAO_CHAVE: ${INTEGRACAO_CHAVE:-}
+      # MAX no site da loja (widget /widget/chat.js). 1 = ligado; vazio = só o botão do WhatsApp.
+      SITE_CHAT_ATIVO: ${SITE_CHAT_ATIVO:-}
+      SITE_CHAT_ORIGENS: ${SITE_CHAT_ORIGENS:-}
+      SITE_CHAT_MAX_DIA: ${SITE_CHAT_MAX_DIA:-}
     volumes:
       # Volume privado: nada de /public/uploads. Acesso só via /api/media.
       - app_uploads:/app/private-uploads
