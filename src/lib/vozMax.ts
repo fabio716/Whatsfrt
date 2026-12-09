@@ -13,6 +13,7 @@ const GUARDA_AUDIO_S = 30 * 24 * 3600
 const GUARDA_ID_S = 3600
 const TETO_DIA_PADRAO = 20_000
 export const SAUDACAO_FALADA = "Opa! Eu sou o MAX, da FRT. Me conta: o que você está procurando hoje?"
+const FALAS_FIXAS: Record<string, string> = { saudacao: SAUDACAO_FALADA, voltei: "Voltei! Quer continuar de onde paramos?" }
 
 export function vozLigada(): boolean {
   return Boolean(process.env.ELEVENLABS_API_KEY?.trim() && process.env.ELEVENLABS_VOZ_ID?.trim())
@@ -50,7 +51,7 @@ function hojeBrasilia(): string {
 // Devolve o MP3 da fala (do cache ou gerado agora). null = sem voz / teto do dia / falha.
 export async function audioDaFala(id: string): Promise<Buffer | null> {
   if (!vozLigada()) return null
-  const fala = id === "saudacao" ? SAUDACAO_FALADA : /^[a-f0-9]{24}$/.test(id) ? await redis.get(`site:voz:id:${id}`) : null
+  const fala = FALAS_FIXAS[id] ? FALAS_FIXAS[id] : /^[a-f0-9]{24}$/.test(id) ? await redis.get(`site:voz:id:${id}`) : null
   if (!fala) return null
   const voz = process.env.ELEVENLABS_VOZ_ID!.trim()
   const chave = `site:voz:mp3:${createHash("sha1").update(`${voz}|${fala}`).digest("hex")}`

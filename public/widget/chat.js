@@ -294,6 +294,7 @@
       var conv = (d && d.conversa) || []
       if (!conv.length) { addFig("saudacao"); addMsg("max", SAUDACAO); falar("saudacao") }
       for (var i = 0; i < conv.length; i++) { addMsg(conv[i].de, conv[i].texto); if (conv[i].de === "visitante") conversou = true }
+      if (conv.length) { addFig("saudacao"); addMsg("max", "Voltei! \ud83d\ude04 Quer continuar de onde paramos?"); falar("voltei") }
     }).catch(function () { addMsg("max", SAUDACAO) }).then(function () { if (depois) depois() })
   }
 
