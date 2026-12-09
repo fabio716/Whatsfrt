@@ -30,7 +30,7 @@ import { assignAgent, markWaitingForAgent } from "@/lib/serviceTracking"
 import { idsAusentes } from "@/lib/ausencia"
 import { situacaoDosCupons } from "@/lib/orbita"
 import { enviarFigurinhaSugerida, instrucaoParaIa, maxValePara } from "@/lib/max/figurinhas"
-import { avisoFixoDeFerias, datasDasFerias, feriasParaContato, type Ferias } from "@/lib/ferias"
+import { avisoFixoDeFerias, datasDasFerias, feriasAtuais, feriasParaContato, type Ferias } from "@/lib/ferias"
 import { ASSISTENCIA_BASE, ID_ASSISTENCIA } from "@/lib/assistenciaBase"
 import { FATOS_PRODUTOS } from "@/lib/fatosProdutos"
 
@@ -143,6 +143,19 @@ function formatar(d: Date): string {
   const hh = String(Math.floor(r.min / 60)).padStart(2, "0")
   const mm = String(r.min % 60).padStart(2, "0")
   return `${DIAS[r.diaSemana]}, ${String(r.dia).padStart(2, "0")}/${String(r.mes + 1).padStart(2, "0")} às ${hh}:${mm}`
+}
+
+// Equipe atendendo agora? (horário comercial da URA e férias coletivas). Usado pelo MAX
+// no site: equipe fora = ele fecha a venda no site, sem mandar para o time de vendas.
+export async function equipeAtendendoAgora(agora: Date = new Date()): Promise<{ online: boolean; volta: string }> {
+  const ura = await getUraConfigCached()
+  const dias = ura.businessHours as DiaExpediente[]
+  const ferias = await feriasAtuais(agora)
+  const feriasValendo = ferias && !ferias.teste // em modo teste, as férias valem só para os números de teste
+  if (feriasValendo) return { online: false, volta: proximaJanela(ferias.volta, dias)?.texto ?? "" }
+  if (dias.length === 0) return { online: true, volta: "" }
+  if (dentroDoExpediente(agora, dias)) return { online: true, volta: "" }
+  return { online: false, volta: proximaJanela(agora, dias)?.texto ?? "" }
 }
 
 // ─── Configuração ───────────────────────────────────────────────────────────

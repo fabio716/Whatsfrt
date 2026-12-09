@@ -2,15 +2,48 @@
 
 import { useEffect, useState } from "react"
 
-// ─── MAX no site: ofertas para fechar venda ─────────────────────────────────
-// O MAX só oferece cupom e frete grátis que estiverem escritos aqui. Com a API da
-// loja ligada, o cupom ainda precisa estar valendo na loja.
+// ─── Ofertas do MAX (site e WhatsApp) ───────────────────────────────────────
+// O MAX só oferece o que estiver ligado aqui, com as mesmas condições.
+// Com a API da loja ligada, cada cupom é conferido na loja.
 
-interface Estado { content: string; updatedAt: string | null; updatedBy: string | null; max: number; ligado: boolean; codigos: string[]; situacao: string }
+interface Cupom { ativo: boolean; codigo: string; desconto: string; produtos: string; validade: string }
+interface Ofertas { cupom: Cupom; frete: { ativo: boolean; condicao: string; codigo: string }; fecharAgora: Cupom; observacoes: string }
+interface Estado { ofertas: Ofertas; updatedAt: string | null; updatedBy: string | null; ligado: boolean; situacao: string; equipeOnline: boolean }
+
+const campo = "mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-[13.5px] font-normal"
+
+function Chave({ ligado, onChange, rotulo }: { ligado: boolean; onChange: (v: boolean) => void; rotulo: string }) {
+  return (
+    <label className="flex cursor-pointer items-center gap-2 text-[14px] font-semibold text-zinc-800">
+      <input type="checkbox" checked={ligado} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5 accent-emerald-600" />
+      {rotulo} <span className={`rounded-full px-2 py-0.5 text-[11px] ${ligado ? "bg-emerald-100 text-emerald-700" : "bg-zinc-100 text-zinc-500"}`}>{ligado ? "SIM" : "NÃO"}</span>
+    </label>
+  )
+}
+
+function CamposCupom({ c, set, exemploCodigo, exemploDesconto }: { c: Cupom; set: (c: Cupom) => void; exemploCodigo: string; exemploDesconto: string }) {
+  if (!c.ativo) return null
+  return (
+    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+      <label className="text-[12.5px] font-semibold text-zinc-700">Código do cupom (igual ao da loja)
+        <input value={c.codigo} onChange={(e) => set({ ...c, codigo: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "") })} maxLength={30} placeholder={exemploCodigo} className={`${campo} font-mono uppercase`} />
+      </label>
+      <label className="text-[12.5px] font-semibold text-zinc-700">Desconto
+        <input value={c.desconto} onChange={(e) => set({ ...c, desconto: e.target.value })} maxLength={60} placeholder={exemploDesconto} className={campo} />
+      </label>
+      <label className="text-[12.5px] font-semibold text-zinc-700">Produtos <span className="font-normal text-zinc-400">(vazio = toda a loja)</span>
+        <input value={c.produtos} onChange={(e) => set({ ...c, produtos: e.target.value })} maxLength={300} placeholder="Ex.: Validadora S8000, HT 09 MIX" className={campo} />
+      </label>
+      <label className="text-[12.5px] font-semibold text-zinc-700">Válido até <span className="font-normal text-zinc-400">(vazio = sem data)</span>
+        <input type="date" value={c.validade} onChange={(e) => set({ ...c, validade: e.target.value })} className={campo} />
+      </label>
+    </div>
+  )
+}
 
 export default function SiteOfertasPainel() {
   const [st, setSt] = useState<Estado | null>(null)
-  const [texto, setTexto] = useState("")
+  const [o, setO] = useState<Ofertas | null>(null)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState("")
   const [ok, setOk] = useState("")
@@ -19,42 +52,67 @@ export default function SiteOfertasPainel() {
     void (async () => {
       try {
         const r = await fetch("/api/admin/atendente-virtual/site", { cache: "no-store" })
-        if (!r.ok) { setErro("Não consegui carregar as ofertas do MAX no site."); return }
+        if (!r.ok) { setErro("Não consegui carregar as ofertas do MAX."); return }
         const d = (await r.json()) as Estado
-        setSt(d); setTexto(d.content)
-      } catch { setErro("Não consegui carregar as ofertas do MAX no site.") }
+        setSt(d); setO(d.ofertas)
+      } catch { setErro("Não consegui carregar as ofertas do MAX.") }
     })()
   }, [])
 
   async function salvar() {
+    if (!o) return
     setErro(""); setOk(""); setSalvando(true)
     try {
-      const r = await fetch("/api/admin/atendente-virtual/site", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: texto }) })
-      const d = (await r.json().catch(() => ({}))) as { erro?: string; codigos?: string[]; situacao?: string }
+      const r = await fetch("/api/admin/atendente-virtual/site", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ofertas: o }) })
+      const d = (await r.json().catch(() => ({}))) as Estado & { erro?: string }
       if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar."); return }
-      setSt((s) => s ? { ...s, codigos: d.codigos ?? [], situacao: d.situacao ?? "" } : s)
-      setOk("Ofertas salvas. O MAX já passa a usar no site.")
+      setSt(d); setO(d.ofertas)
+      setOk("Ofertas salvas. O MAX já usa no site e no WhatsApp.")
     } catch { setErro("Falha de conexão. Nada foi salvo.") }
     finally { setSalvando(false) }
   }
 
-  if (!st) return <p className="text-[13px] text-zinc-400">{erro || "Carregando ofertas do MAX no site…"}</p>
+  if (!st || !o) return <p className="text-[13px] text-zinc-400">{erro || "Carregando ofertas do MAX…"}</p>
 
   return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm" aria-label="MAX no site: ofertas">
-      <h2 className="text-[16px] font-semibold text-zinc-900">🛒 MAX no site: ofertas para fechar a venda</h2>
+    <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm" aria-label="Ofertas do MAX">
+      <h2 className="text-[16px] font-semibold text-zinc-900">🛒 Ofertas do MAX para fechar a venda (site e WhatsApp)</h2>
       <p className="mt-1 text-[12.5px] leading-relaxed text-zinc-500">
-        Quando o visitante hesita, para de responder ou vai sair do site, o MAX tenta fechar: benefício, &quot;me ajuda com a minha meta&quot; e, se houver, uma oferta daqui. <strong>Ele só oferece o que estiver escrito aqui</strong>, com as mesmas condições. Vazio = nenhum desconto.
-        {" "}Chat do site: <strong className={st.ligado ? "text-emerald-700" : "text-zinc-500"}>{st.ligado ? "ligado" : "desligado"}</strong>.
+        Quando o cliente hesita, o MAX usa uma carta de cada vez: benefício, &quot;me ajuda com a minha meta&quot; e, na ordem, as ofertas ligadas aqui. <strong>Ele só oferece o que estiver ligado aqui.</strong>{" "}
+        Com a equipe fora do horário (ou de férias), ele fecha a venda no site sem mandar para o time de vendas. Agora a equipe está <strong className={st.equipeOnline ? "text-emerald-700" : "text-amber-700"}>{st.equipeOnline ? "atendendo" : "fora"}</strong>. Chat do site: <strong>{st.ligado ? "ligado" : "desligado"}</strong>.
       </p>
-      <label className="mt-3 block text-[12.5px] font-semibold text-zinc-700">Ofertas do MAX
-        <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={6} maxLength={st.max}
-          placeholder={"Uma por linha, com a condição. Exemplo:\nCupom MAX5: 5% de desconto em qualquer produto, válido até 31/12.\nFrete grátis para todo o Brasil em compras acima de R$ 1.500 (automático no carrinho)."}
-          className="mt-1 w-full resize-y rounded-lg border border-zinc-300 px-3 py-2 text-[13.5px] font-normal leading-relaxed" />
-        <span className="mt-1 block text-[11.5px] font-normal text-zinc-500">{texto.length.toLocaleString("pt-BR")} / {st.max.toLocaleString("pt-BR")} caracteres{st.updatedAt ? ` · salvo em ${new Date(st.updatedAt).toLocaleString("pt-BR")}${st.updatedBy ? ` por ${st.updatedBy}` : ""}` : ""}. Crie o cupom na loja antes de escrever aqui.</span>
+
+      <div className="mt-4 rounded-xl border border-zinc-200 p-3">
+        <Chave ligado={o.cupom.ativo} onChange={(v) => setO({ ...o, cupom: { ...o.cupom, ativo: v } })} rotulo="1. MAX tem cupom" />
+        <CamposCupom c={o.cupom} set={(c) => setO({ ...o, cupom: c })} exemploCodigo="MAX5" exemploDesconto="5%" />
+      </div>
+
+      <div className="mt-3 rounded-xl border border-zinc-200 p-3">
+        <Chave ligado={o.frete.ativo} onChange={(v) => setO({ ...o, frete: { ...o.frete, ativo: v } })} rotulo="2. MAX tem frete grátis" />
+        {o.frete.ativo && (
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <label className="text-[12.5px] font-semibold text-zinc-700">Condição
+              <input value={o.frete.condicao} onChange={(e) => setO({ ...o, frete: { ...o.frete, condicao: e.target.value } })} maxLength={200} placeholder="Ex.: na Validadora S8000, para todo o Brasil" className={campo} />
+            </label>
+            <label className="text-[12.5px] font-semibold text-zinc-700">Cupom do frete <span className="font-normal text-zinc-400">(vazio = automático no carrinho)</span>
+              <input value={o.frete.codigo} onChange={(e) => setO({ ...o, frete: { ...o.frete, codigo: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "") } })} maxLength={30} placeholder="FRETEGRATIS" className={`${campo} font-mono uppercase`} />
+            </label>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50/40 p-3">
+        <Chave ligado={o.fecharAgora.ativo} onChange={(v) => setO({ ...o, fecharAgora: { ...o.fecharAgora, ativo: v } })} rotulo="3. MAX tem oferta para fechar agora" />
+        <p className="mt-1 text-[12px] text-zinc-500">A última carta: só quando o cliente está quase desistindo, como condição &quot;só pra você, só agora&quot;. <strong>Cada cliente recebe uma vez só</strong> (não se repete com ele).</p>
+        <CamposCupom c={o.fecharAgora} set={(c) => setO({ ...o, fecharAgora: c })} exemploCodigo="MAX10AGORA" exemploDesconto="10%" />
+      </div>
+
+      <label className="mt-3 block text-[12.5px] font-semibold text-zinc-700">Observações para o MAX <span className="font-normal text-zinc-400">(opcional)</span>
+        <textarea value={o.observacoes} onChange={(e) => setO({ ...o, observacoes: e.target.value })} rows={2} maxLength={1000} placeholder="Ex.: o cupom não vale junto com o desconto do Pix." className={`${campo} resize-y`} />
       </label>
-      {st.situacao && <pre className="mt-2 whitespace-pre-wrap rounded-lg bg-zinc-50 px-3 py-2 font-sans text-[12.5px] text-zinc-700">Conferido na loja agora:{"\n"}{st.situacao}</pre>}
-      {!st.situacao && st.codigos.length > 0 && <p className="mt-2 text-[12px] text-zinc-500">Cupons que o MAX pode oferecer: {st.codigos.join(", ")}</p>}
+
+      {st.situacao && <pre className="mt-3 whitespace-pre-wrap rounded-lg bg-zinc-50 px-3 py-2 font-sans text-[12.5px] text-zinc-700">Conferido na loja agora:{"\n"}{st.situacao}</pre>}
+      <p className="mt-2 text-[11.5px] text-zinc-500">Crie o cupom na loja antes de ligar aqui.{st.updatedAt ? ` Salvo em ${new Date(st.updatedAt).toLocaleString("pt-BR")}${st.updatedBy ? ` por ${st.updatedBy}` : ""}.` : ""}</p>
       {erro && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-[13px] text-red-700">{erro}</p>}
       {ok && <p role="status" className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-[13px] text-emerald-700">{ok}</p>}
       <button onClick={() => void salvar()} disabled={salvando} className="mt-3 rounded-lg bg-emerald-600 px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-60">{salvando ? "Salvando…" : "Salvar ofertas"}</button>

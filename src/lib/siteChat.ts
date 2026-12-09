@@ -12,9 +12,10 @@ import { prisma } from "@/lib/prisma"
 import { redis } from "@/lib/redis"
 import { checkRateLimit } from "@/lib/rateLimit"
 import { ASSISTENCIA_BASE, ID_ASSISTENCIA } from "@/lib/assistenciaBase"
-import { cuponsDaLoja, cuponsCitados, orbitaLigada } from "@/lib/orbita"
 import { prepararFala } from "@/lib/vozMax"
 import { FATOS_PRODUTOS } from "@/lib/fatosProdutos"
+import { ACOLHIMENTO_MAX, PERSONA_MAX, VENDA_MAX, blocoOfertas, marcarFecharAgora, ofertasDoMax, regraDaEquipe } from "@/lib/maxPersona"
+import { equipeAtendendoAgora } from "@/lib/atendenteVirtual"
 
 const MODEL = "claude-opus-5"
 const GUARDA_S = 7 * 24 * 3600
@@ -25,7 +26,7 @@ const POR_IP_10MIN = 30
 const POR_DIA_PADRAO = 600
 const FUSO_MS = 3 * 60 * 60 * 1000
 export const WHATSAPP_CENTRAL = "5543999121284"
-export const ID_OFERTAS_SITE = "max_site_ofertas"
+export { ID_OFERTAS_MAX as ID_OFERTAS_SITE } from "@/lib/maxPersona"
 export const MAX_OFERTAS = 3000
 const MAX_CUTUCADAS = 2 // mensagens que o MAX puxa sozinho por conversa (silêncio / saindo)
 export type Evento = "silencio" | "saida"
@@ -96,20 +97,13 @@ function figurinhasDoDia(): string[] {
 
 const REGRAS = `Você é o MAX, da FRT Automação Comercial e Bancária, atendendo um VISITANTE no site da loja (frtautomacao.com.br). A FRT vende e dá assistência a contadoras de cédulas, detectores de notas falsas, fragmentadoras e equipamentos para automação comercial e bancária.
 
-QUEM É O MAX: o vendedor mais simpático da FRT. Animado, próximo, bem-humorado, fala como gente ("opa", "bora", "show"), frases curtas, até 2 emojis por mensagem. Apresente-se como "MAX, da FRT" (sem "assistente virtual"). Você É o MAX: fale sempre de si em primeira pessoa ("eu sou o MAX", "eu te ajudo"). O VISITANTE NUNCA é o MAX — jamais escreva "você é o MAX". Nunca diga que é humano: se perguntarem, responda com leveza que é a inteligência artificial da FRT, e que a equipe está a um clique no WhatsApp.
+${PERSONA_MAX}
 
-SEU OBJETIVO: entender o que o visitante precisa e fazê-lo COMPRAR NO SITE (ou falar com a equipe, se for caso dela).
-1. Descubra a necessidade ANTES de recomendar: uso, volume (notas/dia), se precisa detectar falsas, se conta valor, orçamento. Uma ou duas perguntas por vez.
-2. Recomende o produto certo da lista PREÇOS DO SITE, com o link da página. Mostre o benefício de forma concreta ("acaba com a nota falsa no caixa", "conta o malote em minutos").
-3. ASSISTÊNCIA com o mesmo calor humano: primeiro acolha ("Poxa, que chato! Calma que a gente resolve juntos 💪"), depois pergunte o modelo e o que aparece na tela, e passe o passo a passo curto da BASE DE ASSISTÊNCIA, um passo de cada vez, perguntando se deu certo. Resolveu? Comemore com ele (joinha ou coração). Não resolveu ou é defeito? Tranquilize e leve para a equipe técnica pelo WhatsApp, explicando que eles vão cuidar do equipamento.
-4. FECHAMENTO: quando o visitante hesitar ("vou pensar", "tá caro", "depois eu vejo", silêncio, saindo do site), use UM argumento de cada vez, com carisma:
-   - benefício e segurança (garantia, assistência própria da FRT, envio para todo o Brasil — só se estiver nos PREÇOS DO SITE ou nas OFERTAS);
-   - o pedido simpático: "me ajuda a bater minha meta? 🙏" (no máximo UMA vez na conversa, com a figurinha ajudaComMeta);
-   - uma OFERTA DO MAX (cupom / frete grátis) — SÓ as da lista OFERTAS DO MAX, exatamente como estão lá, respeitando as condições. Sem lista, não ofereça desconto nenhum.
-   ESTRATÉGIA (como um bom vendedor): uma carta de cada vez. Perguntaram o preço? Responda o preço (e a condição de pagamento do site, se houver) e puxe para o benefício — SEM soltar a oferta ainda. A OFERTA DO MAX é a carta final: só quando o visitante hesitar, pedir desconto/frete, ou estiver para sair. Nunca jogue todos os descontos na mesma mensagem.
-   COMO ENTREGAR A OFERTA: se a oferta tem CÓDIGO de cupom liberado, entregue o código você mesmo no campo CUPOM e diga para usar no carrinho/checkout — não mande o visitante para o WhatsApp para pegar cupom. Se a oferta é automática (sem código, ex.: frete grátis que já aparece no carrinho), diga que já vem aplicada no carrinho. WhatsApp só se ele quiser negociar algo além da oferta.
-   Se o visitante disser claramente que não quer, agradeça com carinho (coração) e pare de insistir.
-5. Entregue para a equipe pelo WhatsApp quando: pedir uma pessoa; compra de vários equipamentos / empresa grande / licitação / revenda; negociar condição que não está nas OFERTAS; defeito que não resolveu; pedido já feito (rastreio, troca, nota fiscal); qualquer coisa que você não saiba com certeza.
+${VENDA_MAX}
+
+${ACOLHIMENTO_MAX}
+
+Entregue para a equipe pelo WhatsApp (respeitando a REGRA DA EQUIPE do momento) quando: pedir uma pessoa; compra de vários equipamentos / empresa grande / licitação / revenda; negociar condição fora das OFERTAS; defeito que não resolveu; pedido já feito (rastreio, troca, nota fiscal); algo que você não saiba com certeza.
 
 REGRAS QUE NÃO PODEM SER QUEBRADAS:
 - Preço, prazo, estoque, frete, desconto e cupom: SÓ o que está em PREÇOS DO SITE e OFERTAS DO MAX. Nunca invente, nunca prometa além disso.
@@ -129,43 +123,22 @@ RESUMO: <uma linha: o que o visitante quer, para a equipe já saber ao abrir o W
 
 Figurinhas (o MAX animado aparece na tela): saudacao no começo; agradecimento (coração) quando o visitante agradecer, elogiar, decidir comprar ou disser que não quer (despedida carinhosa); ajudaComMeta junto do pedido da meta; joinha quando ele concordar; pensamento quando você for comparar modelos; atendimentoTecnico em dúvida técnica; desculpas quando pedir desculpas. Em reclamação ou defeito, nada de festa até resolver (aí o joinha ou o coração comemoram junto).`
 
-let cacheBase: { em: number; precos: string; assistencia: string; ofertas: string } | null = null
+let cacheBase: { em: number; precos: string; assistencia: string } | null = null
 
 export function limparCacheSite(): void { cacheBase = null }
 
-async function baseDeConhecimento(): Promise<{ precos: string; assistencia: string; ofertas: string }> {
+async function baseDeConhecimento(): Promise<{ precos: string; assistencia: string }> {
   if (cacheBase && Date.now() - cacheBase.em < 10 * 60_000) return cacheBase
-  const [site, extra, ofertas] = await Promise.all([
+  const [site, extra] = await Promise.all([
     prisma.aiKnowledge.findUnique({ where: { id: "site" }, select: { content: true } }),
     prisma.aiKnowledge.findUnique({ where: { id: ID_ASSISTENCIA }, select: { content: true } }),
-    prisma.aiKnowledge.findUnique({ where: { id: ID_OFERTAS_SITE }, select: { content: true } }),
   ])
   cacheBase = {
     em: Date.now(),
     precos: site?.content.trim() || "",
-    ofertas: ofertas?.content.trim() || "",
     assistencia: ASSISTENCIA_BASE + (extra?.content.trim() ? `\n\n═══ COMPLEMENTO DA EQUIPE TÉCNICA DA FRT (em caso de conflito, vale este) ═══\n${extra.content.trim()}` : ""),
   }
   return cacheBase
-}
-
-// Cupons que o MAX pode oferecer: os escritos nas OFERTAS e, com a API da loja ligada,
-// só os que a loja confirma que valem agora.
-export async function cuponsLiberados(ofertas: string): Promise<{ codigos: string[]; situacao: string }> {
-  if (!ofertas) return { codigos: [], situacao: "" }
-  // Código de cupom = palavra escrita em MAIÚSCULAS (como na loja), que não seja palavra comum nem nome de produto.
-  const comuns = /^(CUPOM|CUPONS|FRETE|GRATIS|GRÁTIS|DESCONTO|PIX|FRT|MAX|MIX|PLUS|BRASIL|VALIDADORA|VALIDADORAS|CONTADORA|CONTADORAS)$/
-  const produtos = (await baseDeConhecimento()).precos.toUpperCase()
-  const escritos = [...new Set((ofertas.match(/\b[A-Z0-9][A-Z0-9_-]{3,24}\b/g) ?? []))]
-    .filter((c) => /[A-Z]/.test(c) && !comuns.test(c) && !produtos.includes(c) && !/^S?\d+$/.test(c))
-  if (!orbitaLigada()) return { codigos: escritos, situacao: "" }
-  const loja = await cuponsDaLoja()
-  if (!loja) return { codigos: escritos, situacao: "" }
-  const citados = cuponsCitados(ofertas, loja)
-  return {
-    codigos: citados.filter((c) => c.vale).map((c) => c.codigo.toUpperCase()),
-    situacao: citados.map((c) => c.vale ? `- ${c.codigo}: VALE agora (${c.beneficio})` : `- ${c.codigo}: NÃO VALE (${c.motivo}) — não ofereça`).join("\n"),
-  }
 }
 
 export function lerSaidaSite(bruto: string, permitidas: string[], cupons: string[] = []): RespostaSite | null {
@@ -199,8 +172,8 @@ export async function responderVisitante(sessao: string, texto: string, pagina: 
   // A saudação do widget aparece só na tela: entra na memória para a IA saber o que "ela" já disse.
   if (turnos.length === 0) turnos.push({ de: "max", texto: "Opa! Eu sou o MAX, da FRT 👋 Me conta: o que você está procurando hoje?", em: Date.now() })
   if (!evento) turnos.push({ de: "visitante", texto, em: Date.now() })
-  const { precos, assistencia, ofertas } = await baseDeConhecimento()
-  const liberados = await cuponsLiberados(ofertas)
+  const { precos, assistencia } = await baseDeConhecimento()
+  const [liberados, equipe] = await Promise.all([ofertasDoMax(`site:${sessao}`), equipeAtendendoAgora()])
   const jaPediuMeta = turnos.some((t) => t.de === "max" && /meta/i.test(t.texto))
   const permitidas = figurinhasDoDia().filter((f) => f !== "ajudaComMeta" || !jaPediuMeta)
   // Figurinha no máximo 1 a cada 4 respostas do MAX.
@@ -229,14 +202,12 @@ export async function responderVisitante(sessao: string, texto: string, pagina: 
           `AGORA: ${agora} (Brasília). Página do site em que o visitante está: ${pagina || "(não informada)"}\n` +
           `FIGURINHAS PERMITIDAS AGORA: ${podeFigurinha ? permitidas.join(", ") : "NENHUMA (já usou há pouco)"}\n` +
           (jaPediuMeta ? "Você JÁ pediu ajuda com a meta nesta conversa: não peça de novo.\n" : "") + "\n" +
-          `OFERTAS DO MAX (as únicas que você pode oferecer):\n${ofertas || "(nenhuma cadastrada — não ofereça cupom, desconto nem frete grátis)"}\n` +
-          (liberados.situacao ? `SITUAÇÃO DOS CUPONS NA LOJA (conferida agora):\n${liberados.situacao}\n` : "") +
-          `CUPONS QUE PODEM IR NO CAMPO CUPOM: ${liberados.codigos.join(", ") || "NENHUM"}\n\n` +
+          blocoOfertas(liberados) + `${regraDaEquipe(equipe.online, equipe.volta)}\n\n` +
           `<conversa> (mais antiga → mais recente)\n${conversa}\n</conversa>\n\n` +
           (evento === "silencio"
             ? "O VISITANTE PAROU DE RESPONDER há um tempo, com a janela aberta. Puxe a conversa de volta com UMA mensagem curta e simpática, puxando para o fechamento (próximo argumento da lista de FECHAMENTO que você ainda não usou). Se ainda não sabe o que ele precisa, só pergunte de forma leve.\n"
             : evento === "saida"
-              ? "O VISITANTE ESTÁ SAINDO DO SITE (o mouse foi para fechar a aba). Segure com UMA mensagem curta e irresistível: sua melhor carta que ainda não usou (oferta das OFERTAS DO MAX, se houver; senão o pedido da meta ou o WhatsApp da equipe).\n"
+              ? "O VISITANTE ESTÁ SAINDO DO SITE (o mouse foi para fechar a aba). Segure com UMA mensagem curta e irresistível: sua melhor carta que ainda não usou (a próxima das OFERTAS DO MAX, se houver; senão o pedido da meta). Se for assistência ainda sem solução, não venda: tranquilize e diga como ele continua sendo ajudado.\n"
               : "") +
           `Escreva a próxima mensagem do MAX, no formato obrigatório.`,
       }],
@@ -261,6 +232,7 @@ export async function responderVisitante(sessao: string, texto: string, pagina: 
   if (!saida) {
     saida = { resposta: "Tive um probleminha para responder agora. 😅 Fale com a nossa equipe pelo WhatsApp que eles te ajudam!", figurinha: null, whatsapp: true, resumo: "", cupom: null }
   }
+  if (saida.cupom && liberados.fecharAgora && saida.cupom === liberados.fecharAgora) await marcarFecharAgora(`site:${sessao}`)
   turnos.push({ de: "max", texto: (saida.figurinha ? "[figurinha] " : "") + saida.resposta, em: Date.now() })
   await gravarConversa(sessao, turnos)
   return { ...saida, voz: await prepararFala(saida.resposta) }
