@@ -13,7 +13,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const [nome, conversa] = await Promise.all([primeiroNome(auth.id), conversaEquipe(auth.id)])
   const saudacao = `Oi, ${nome}! 👋 Eu sou o MAX. Posso te ajudar com produto, preço, assistência, uma resposta pro cliente ou os seus retornos. Manda!`
   return NextResponse.json({
-    ok: true, ligado: true, equipe: true, voz: vozLigada(), saudacao,
+    ok: true, ligado: true, equipe: true, voz: vozLigada(), saudacao, nome,
     vozSaudacao: conversa.length ? null : await prepararFala(saudacao),
     conversa: conversa.map((t) => ({ de: t.de === "pessoa" ? "visitante" : "max", texto: t.texto })),
   })

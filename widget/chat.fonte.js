@@ -495,6 +495,58 @@
     }
   })
 
+  // ─── MAX puxando a equipe pelo nome (incentivo, papo, "acorda!") ─────────
+  // Só brincadeira de colega: nada é registrado nem enviado a ninguém. No máximo
+  // uma aparição a cada ~20-25 min (vale entre páginas), nunca digitando, com
+  // janela aberta ou com o mascote silenciado/desligado.
+  var nomeEquipe = "", ultimoMovimento = Date.now(), timerCena = null
+  var FALAS_EQUIPE = {
+    incentivo: [
+      "Ô {nome}! Bora bater essa meta hoje? Eu tô contigo! 💪",
+      "{nome}, você tá mandando bem demais hoje! Continua assim que eu tô de olho... no bom sentido 😄",
+      "Ei {nome}, cliente bem atendido volta e indica. Bora caprichar no próximo? ✨",
+      "{nome}, me ajuda a bater a minha meta também? A gente forma uma dupla imbatível 🙏",
+      "Psiu, {nome}! Um cliente que sumiu pode estar só esperando um 'oi'. Que tal retomar um hoje? 😉",
+    ],
+    papo: [
+      "{nome}, já tomou água hoje? Robô não bebe, mas eu cuido de você 💧",
+      "{nome}, alonga esse pescoço aí rapidinho! Eu espero 🙆",
+      "Ô {nome}, conta pra mim: qual foi a melhor venda da semana? 🏆",
+      "{nome}, se travar em alguma dúvida de produto, é só me chamar. Sei tudinho da S8000 😎",
+    ],
+    acordar: [
+      "Ei {nome}, acorda! 😴➡️😃 Tô aqui, bora pra próxima?",
+      "{nome}?? Alôôô! Tudo bem por aí? Tô sentindo falta de você 😄",
+      "Toc toc, {nome}! Café? ☕ Eu seguro as pontas enquanto você pega.",
+    ],
+  }
+  function sortear(lista) { return lista[Math.floor(Math.random() * lista.length)] }
+  function podeCenaEquipe() {
+    var prefs = {}
+    try { prefs = JSON.parse(localStorage.getItem("mascote_prefs") || "{}") } catch (e) {}
+    if (prefs.desligado === true || Number(prefs.silenciarAte || 0) > Date.now()) return false
+    if (document.hidden || aberto || entrada || document.querySelector("[data-mascote], [role=dialog], [role=alertdialog]")) return false
+    var ativo = document.activeElement
+    if (ativo && (ativo.tagName === "TEXTAREA" || ativo.tagName === "INPUT" || ativo.isContentEditable)) return false
+    return Date.now() - Number(ler("frtMaxEquipeUltima") || 0) > 20 * 60000
+  }
+  function agendarCenaEquipe(ms) {
+    clearTimeout(timerCena)
+    timerCena = setTimeout(function () {
+      if (podeCenaEquipe() && nomeEquipe) {
+        var parado = Date.now() - ultimoMovimento > 8 * 60000
+        var tipo = parado ? "acordar" : Math.random() < 0.6 ? "incentivo" : "papo"
+        var fig = tipo === "acordar" ? "saudacao" : tipo === "incentivo" ? (Math.random() < 0.5 ? "ajudaComMeta" : "joinha") : "agradecimento"
+        guardar("frtMaxEquipeUltima", String(Date.now()))
+        pular()
+        mostrarEntrada(sortear(FALAS_EQUIPE[tipo]).replace(/\{nome\}/g, nomeEquipe), fig, [tipo === "acordar" ? "Tô aqui! 😄" : "Bora!", "Agora não"])
+        var esta = entrada
+        setTimeout(function () { if (entrada === esta) tirarEntrada() }, 20000)
+      }
+      agendarCenaEquipe((20 + Math.random() * 5) * 60000)
+    }, ms)
+  }
+
   // Modo equipe: sem botão de WhatsApp, sem convite de venda; some quando o MAX das
   // cobranças/brincadeiras está em cena ou quando a pessoa desligou o mascote.
   function prepararEquipe(d) {
@@ -505,11 +557,14 @@
     tit.lastChild.textContent = "Seu parceiro na FRT · online"
     lancador.style.bottom = "84px"; lancador.style.right = "6px"
     botaoMax.style.width = "96px"; botaoMax.style.height = "96px"
+    nomeEquipe = (d && d.nome) || ""
+    agendarCenaEquipe(3 * 60000)
+    ;["mousemove", "keydown", "touchstart"].forEach(function (ev) { document.addEventListener(ev, function () { ultimoMovimento = Date.now() }, { passive: true }) })
     setInterval(function () {
       var prefs = {}
       try { prefs = JSON.parse(localStorage.getItem("mascote_prefs") || "{}") } catch (e) {}
       var esconder = prefs.desligado === true || !!document.querySelector("[data-mascote]")
-      if (!aberto) lancador.style.display = esconder ? "none" : "flex"
+      if (!aberto && !entrada) lancador.style.display = esconder ? "none" : "flex"
     }, 1000)
   }
 
