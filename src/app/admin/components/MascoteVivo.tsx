@@ -463,9 +463,9 @@ export default function MascoteVivo() {
       const limite = teste || OCIOSO_MS
       if (Date.now() - ultimaAtividade < limite) return
       if (!teste && Date.now() - lerNum(K.ultima) < ENTRE_CENAS_MS) return
-      if (!podeAparecer()) return
-      gravar(K.ultima, Date.now())
-      brincar()
+      // Brincadeiras/papo automáticos agora são do MAX do canto (widget em modo equipe,
+      // com o setor de cada um): aqui fica só a cobrança de retornos (acima) e o
+      // "Chamar agora" do menu. Um MAX só na tela.
     }
 
     const brincar = () => {
