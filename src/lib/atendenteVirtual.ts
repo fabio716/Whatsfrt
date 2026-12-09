@@ -527,13 +527,12 @@ async function avisarSoTexto(
   return true
 }
 
-// Manda o mascote (vídeo curto acenando) com o texto como legenda. Se o vídeo
-// não for, tenta a figura parada. null = não deu (quem chamou manda só o
-// texto). O arquivo fica na pasta de mídias; o nome fica no Redis pra não
+// Manda o MAX (arte oficial, acenando) com o texto como legenda. null = não deu
+// (quem chamou manda só o texto). O arquivo fica na pasta de mídias; o nome fica no Redis pra não
 // gravar de novo a cada conversa. Uma mensagem só — sem aumentar o volume.
+// O boneco antigo (vídeo e PNG) saiu: agora é o MAX do pacote oficial.
 const MASCOTES = [
-  { arquivo: "mascote-ola.mp4", mimetype: "video/mp4", chave: "av:mascote:arquivo:v3:video" },
-  { arquivo: "mascote-frt.png", mimetype: "image/png", chave: "av:mascote:arquivo:v3:png" },
+  { arquivo: "max/max-ola.jpg", mimetype: "image/jpeg", chave: "av:mascote:arquivo:v4:max" },
 ]
 async function enviarComMascote(whatsappId: string, legenda: string) {
   for (const m of MASCOTES) {
@@ -542,7 +541,7 @@ async function enviarComMascote(whatsappId: string, legenda: string) {
       let arquivo = await redis.get(m.chave)
       let mediaUrl = arquivo ? `/api/media/${arquivo}` : ""
       if (!arquivo || !isSafeFilename(arquivo)) {
-        const salvo = await saveMediaBuffer(dados, m.mimetype, m.arquivo)
+        const salvo = await saveMediaBuffer(dados, m.mimetype, path.basename(m.arquivo))
         arquivo = salvo.filename
         mediaUrl = salvo.mediaUrl
         await redis.set(m.chave, arquivo)

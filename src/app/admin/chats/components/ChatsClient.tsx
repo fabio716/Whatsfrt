@@ -2241,8 +2241,8 @@ export default function ChatsClient({
                           {msg.viaAtendente && (
                             <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-[#002d6b]">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src="/mascote-frt.png" alt="" className="h-5 w-5 rounded-md" />
-                              Atendente virtual
+                              <img src="/max/static/01-aceno.webp" alt="" className="h-5 w-5 object-contain" />
+                              MAX
                             </div>
                           )}
                           {hasReaction && (
