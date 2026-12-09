@@ -153,7 +153,11 @@ async function baseDeConhecimento(): Promise<{ precos: string; assistencia: stri
 // só os que a loja confirma que valem agora.
 export async function cuponsLiberados(ofertas: string): Promise<{ codigos: string[]; situacao: string }> {
   if (!ofertas) return { codigos: [], situacao: "" }
-  const escritos = [...new Set((ofertas.toUpperCase().match(/\b[A-Z0-9][A-Z0-9_-]{3,24}\b/g) ?? []))]
+  // Código de cupom = palavra escrita em MAIÚSCULAS (como na loja), que não seja palavra comum nem nome de produto.
+  const comuns = /^(CUPOM|CUPONS|FRETE|GRATIS|GRÁTIS|DESCONTO|PIX|FRT|MAX|MIX|PLUS|BRASIL|VALIDADORA|VALIDADORAS|CONTADORA|CONTADORAS)$/
+  const produtos = (await baseDeConhecimento()).precos.toUpperCase()
+  const escritos = [...new Set((ofertas.match(/\b[A-Z0-9][A-Z0-9_-]{3,24}\b/g) ?? []))]
+    .filter((c) => /[A-Z]/.test(c) && !comuns.test(c) && !produtos.includes(c) && !/^S?\d+$/.test(c))
   if (!orbitaLigada()) return { codigos: escritos, situacao: "" }
   const loja = await cuponsDaLoja()
   if (!loja) return { codigos: escritos, situacao: "" }
