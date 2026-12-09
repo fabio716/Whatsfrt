@@ -34,9 +34,20 @@ export async function conversaEquipe(userId: string): Promise<TurnoEquipe[]> {
   } catch { return [] }
 }
 
-export async function primeiroNome(userId: string): Promise<string> {
-  const u = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } })
-  return (u?.name ?? "").trim().split(/\s+/)[0] || "colega"
+// Grupo de trabalho da pessoa (pelo setor do cadastro): o MAX fala do trabalho DELA.
+export type GrupoEquipe = "vendas" | "assistencia" | "financeiro" | "expedicao" | "gestao"
+export function grupoDoSetor(setor: string | null | undefined): GrupoEquipe {
+  if (!setor) return "vendas"
+  if (["SUPORTE", "SECRETARIA_ASSISTENCIA", "TECNICOS_ASSISTENCIA"].includes(setor)) return "assistencia"
+  if (["FINANCEIRO", "COBRANCA"].includes(setor)) return "financeiro"
+  if (setor === "EXPEDICAO") return "expedicao"
+  if (["GERENCIA", "RH", "TI"].includes(setor)) return "gestao"
+  return "vendas"
+}
+
+export async function quemE(userId: string): Promise<{ nome: string; grupo: GrupoEquipe }> {
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, department: true } })
+  return { nome: (u?.name ?? "").trim().split(/\s+/)[0] || "colega", grupo: grupoDoSetor(u?.department) }
 }
 
 const REGRAS_EQUIPE = `AGORA VOCÊ É O MESMO MAX DO SITE DA FRT, conversando com um COLEGA DA EQUIPE dentro do FRTWhats (na janelinha de conversa, com voz).
@@ -45,6 +56,12 @@ O que muda em relação às regras acima:
 - Ajude a equipe a VENDER e a ATENDER: explique diferenças entre modelos, qual indicar para cada caso, como orientar o cliente num problema (passo a passo da base), e escreva mensagens prontas para o colega copiar e mandar ao cliente quando pedirem (aí pode passar do limite de tamanho: até ~8 linhas).
 - As OFERTAS DO MAX abaixo são as que o MAX usa no site e no WhatsApp — conte para a equipe se perguntarem.
 - Retornos: use a lista da pessoa no contexto; cobre com leveza se houver atrasado.
+- RESPEITE O SETOR da pessoa (no contexto) e fale do trabalho DELA:
+  • VENDAS / COMERCIAL / ATENDIMENTO / PÓS-VENDAS: meta, fechamento, retomar cliente sumido, ofertas.
+  • SUPORTE / ASSISTÊNCIA (técnicos e secretaria): equipamento do cliente voltando a funcionar, paciência e acolhimento, passo a passo da base, organização das ordens de serviço. NADA de meta de vendas nem pressão de venda.
+  • FINANCEIRO / COBRANÇA: organização, cordialidade com o cliente, boletos e prazos — sem meta de vendas.
+  • EXPEDIÇÃO: pedidos saindo certinhos e no prazo, embalagem caprichada.
+  • GERÊNCIA / RH / TI: visão do time, apoio e organização.
 - Fale sempre de si em primeira pessoa ("eu sou o MAX"); a pessoa é sua colega, nunca o MAX.
 
 FORMATO OBRIGATÓRIO da saída (exatamente estes 2 campos):

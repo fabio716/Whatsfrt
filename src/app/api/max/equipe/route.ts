@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireSession, isErrorResponse } from "@/lib/auth"
 import { checkRateLimit } from "@/lib/rateLimit"
-import { MAX_TEXTO_EQUIPE, conversaEquipe, primeiroNome, responderEquipe } from "@/lib/maxEquipe"
+import { MAX_TEXTO_EQUIPE, conversaEquipe, quemE, responderEquipe } from "@/lib/maxEquipe"
 import { prepararFala, vozLigada } from "@/lib/vozMax"
 
 export const dynamic = "force-dynamic"
@@ -10,10 +10,14 @@ export const dynamic = "force-dynamic"
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const auth = await requireSession(request)
   if (isErrorResponse(auth)) return auth
-  const [nome, conversa] = await Promise.all([primeiroNome(auth.id), conversaEquipe(auth.id)])
-  const saudacao = `Oi, ${nome}! 👋 Eu sou o MAX. Posso te ajudar com produto, preço, assistência, uma resposta pro cliente ou os seus retornos. Manda!`
+  const [{ nome, grupo }, conversa] = await Promise.all([quemE(auth.id), conversaEquipe(auth.id)])
+  const ajuda = grupo === "assistencia" ? "passo a passo de assistência, um modelo de equipamento, uma resposta pro cliente ou os seus retornos"
+    : grupo === "financeiro" ? "uma resposta cordial pro cliente, uma dúvida de produto ou os seus retornos"
+    : grupo === "expedicao" ? "uma dúvida de produto, uma resposta pro cliente ou os seus retornos"
+    : "produto, preço, ofertas, uma resposta pro cliente ou os seus retornos"
+  const saudacao = `Oi, ${nome}! 👋 Eu sou o MAX. Posso te ajudar com ${ajuda}. Manda!`
   return NextResponse.json({
-    ok: true, ligado: true, equipe: true, voz: vozLigada(), saudacao, nome,
+    ok: true, ligado: true, equipe: true, voz: vozLigada(), saudacao, nome, grupo,
     vozSaudacao: conversa.length ? null : await prepararFala(saudacao),
     conversa: conversa.map((t) => ({ de: t.de === "pessoa" ? "visitante" : "max", texto: t.texto })),
   })

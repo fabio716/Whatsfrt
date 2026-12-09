@@ -501,19 +501,44 @@
   // uma apari\u00e7\u00e3o a cada ~20-25 min (vale entre p\u00e1ginas), nunca digitando, com
   // janela aberta ou com o mascote silenciado/desligado.
   var nomeEquipe = "", ultimoMovimento = Date.now(), timerCena = null
-  var FALAS_EQUIPE = {
-    incentivo: [
+  var grupoEquipe = "vendas"
+  // Incentivo conforme o trabalho de cada um (setor do cadastro). Meta de vendas s\u00f3 para quem vende.
+  var INCENTIVO = {
+    vendas: [
       "\u00d4 {nome}! Bora bater essa meta hoje? Eu t\u00f4 contigo! \ud83d\udcaa",
-      "{nome}, voc\u00ea t\u00e1 mandando bem demais hoje! Continua assim que eu t\u00f4 de olho... no bom sentido \ud83d\ude04",
-      "Ei {nome}, cliente bem atendido volta e indica. Bora caprichar no pr\u00f3ximo? \u2728",
+      "{nome}, voc\u00ea t\u00e1 mandando bem demais hoje! Continua assim \ud83d\ude04",
       "{nome}, me ajuda a bater a minha meta tamb\u00e9m? A gente forma uma dupla imbat\u00edvel \ud83d\ude4f",
       "Psiu, {nome}! Um cliente que sumiu pode estar s\u00f3 esperando um 'oi'. Que tal retomar um hoje? \ud83d\ude09",
+      "{nome}, cliente bem atendido volta e indica. Bora caprichar no pr\u00f3ximo? \u2728",
     ],
+    assistencia: [
+      "{nome}, cada m\u00e1quina que volta a funcionar \u00e9 um cliente aliviado. Voc\u00ea \u00e9 a hero\u00edna do caixa parado! \ud83e\uddb8",
+      "\u00d4 {nome}! Paci\u00eancia de ouro com o cliente aflito \u2014 \u00e9 isso que faz a FRT ser lembrada \ud83d\udc99",
+      "{nome}, travou em algum passo da assist\u00eancia? Me chama que eu procuro no manual com voc\u00ea \ud83d\udd27",
+      "{nome}, obrigado por cuidar t\u00e3o bem dos equipamentos dos clientes. Sem voc\u00ea, nada conta! \ud83d\ude04",
+      "Psiu, {nome}! Alguma ordem de servi\u00e7o esperando retorno? Um 'oi, j\u00e1 estamos vendo' acalma o cliente \ud83d\ude09",
+    ],
+    financeiro: [
+      "{nome}, organiza\u00e7\u00e3o impec\u00e1vel! Com voc\u00ea as contas fecham certinho \ud83d\udcca",
+      "\u00d4 {nome}! Um 'por favor' e um 'obrigado' na cobran\u00e7a fazem milagre. Voc\u00ea manda bem nisso \ud83d\udc99",
+      "{nome}, precisa de uma mensagem cordial pra um cliente? Me chama que eu escrevo com voc\u00ea \u270d\ufe0f",
+    ],
+    expedicao: [
+      "{nome}, pedido bem embalado \u00e9 cliente feliz abrindo a caixa! \ud83d\udce6\u2728",
+      "\u00d4 {nome}! Cada pacote que sai certinho \u00e9 uma venda que vira elogio. Bora! \ud83d\ude9a",
+      "{nome}, voc\u00ea \u00e9 quem faz a FRT chegar no Brasil inteiro. Respeito! \ud83d\ude04",
+    ],
+    gestao: [
+      "{nome}, o time t\u00e1 rodando bonito hoje! Obrigado por segurar o leme \u2693",
+      "\u00d4 {nome}! Precisa de um resumo, uma mensagem ou uma ideia? T\u00f4 aqui \ud83d\ude09",
+    ],
+  }
+  var FALAS_EQUIPE = {
     papo: [
       "{nome}, j\u00e1 tomou \u00e1gua hoje? Rob\u00f4 n\u00e3o bebe, mas eu cuido de voc\u00ea \ud83d\udca7",
       "{nome}, alonga esse pesco\u00e7o a\u00ed rapidinho! Eu espero \ud83d\ude46",
-      "\u00d4 {nome}, conta pra mim: qual foi a melhor venda da semana? \ud83c\udfc6",
-      "{nome}, se travar em alguma d\u00favida de produto, \u00e9 s\u00f3 me chamar. Sei tudinho da S8000 \ud83d\ude0e",
+      "\u00d4 {nome}, conta pra mim: qual foi a melhor parte do seu dia at\u00e9 agora? \ud83c\udfc6",
+      "{nome}, se travar em alguma d\u00favida de produto, \u00e9 s\u00f3 me chamar. Sei tudinho dos equipamentos \ud83d\ude0e",
     ],
     acordar: [
       "Ei {nome}, acorda! \ud83d\ude34\u27a1\ufe0f\ud83d\ude03 T\u00f4 aqui, bora pra pr\u00f3xima?",
@@ -537,10 +562,13 @@
       if (podeCenaEquipe() && nomeEquipe) {
         var parado = Date.now() - ultimoMovimento > 8 * 60000
         var tipo = parado ? "acordar" : Math.random() < 0.6 ? "incentivo" : "papo"
-        var fig = tipo === "acordar" ? "saudacao" : tipo === "incentivo" ? (Math.random() < 0.5 ? "ajudaComMeta" : "joinha") : "agradecimento"
+        var lista = tipo === "incentivo" ? (INCENTIVO[grupoEquipe] || INCENTIVO.vendas) : FALAS_EQUIPE[tipo]
+        var fig = tipo === "acordar" ? "saudacao" : tipo === "papo" ? "agradecimento"
+          : grupoEquipe === "vendas" ? (Math.random() < 0.5 ? "ajudaComMeta" : "joinha")
+          : grupoEquipe === "assistencia" ? (Math.random() < 0.5 ? "atendimentoTecnico" : "agradecimento") : "joinha"
         guardar("frtMaxEquipeUltima", String(Date.now()))
         pular()
-        mostrarEntrada(sortear(FALAS_EQUIPE[tipo]).replace(/\{nome\}/g, nomeEquipe), fig, [tipo === "acordar" ? "T\u00f4 aqui! \ud83d\ude04" : "Bora!", "Agora n\u00e3o"])
+        mostrarEntrada(sortear(lista).replace(/\{nome\}/g, nomeEquipe), fig, [tipo === "acordar" ? "T\u00f4 aqui! \ud83d\ude04" : "Bora!", "Agora n\u00e3o"])
         var esta = entrada
         setTimeout(function () { if (entrada === esta) tirarEntrada() }, 20000)
       }
@@ -559,6 +587,7 @@
     lancador.style.bottom = "84px"; lancador.style.right = "6px"
     botaoMax.style.width = "96px"; botaoMax.style.height = "96px"
     nomeEquipe = (d && d.nome) || ""
+    grupoEquipe = (d && d.grupo) || "vendas"
     agendarCenaEquipe(3 * 60000)
     ;["mousemove", "keydown", "touchstart"].forEach(function (ev) { document.addEventListener(ev, function () { ultimoMovimento = Date.now() }, { passive: true }) })
     setInterval(function () {

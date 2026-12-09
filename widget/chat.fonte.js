@@ -500,19 +500,44 @@
   // uma aparição a cada ~20-25 min (vale entre páginas), nunca digitando, com
   // janela aberta ou com o mascote silenciado/desligado.
   var nomeEquipe = "", ultimoMovimento = Date.now(), timerCena = null
-  var FALAS_EQUIPE = {
-    incentivo: [
+  var grupoEquipe = "vendas"
+  // Incentivo conforme o trabalho de cada um (setor do cadastro). Meta de vendas só para quem vende.
+  var INCENTIVO = {
+    vendas: [
       "Ô {nome}! Bora bater essa meta hoje? Eu tô contigo! 💪",
-      "{nome}, você tá mandando bem demais hoje! Continua assim que eu tô de olho... no bom sentido 😄",
-      "Ei {nome}, cliente bem atendido volta e indica. Bora caprichar no próximo? ✨",
+      "{nome}, você tá mandando bem demais hoje! Continua assim 😄",
       "{nome}, me ajuda a bater a minha meta também? A gente forma uma dupla imbatível 🙏",
       "Psiu, {nome}! Um cliente que sumiu pode estar só esperando um 'oi'. Que tal retomar um hoje? 😉",
+      "{nome}, cliente bem atendido volta e indica. Bora caprichar no próximo? ✨",
     ],
+    assistencia: [
+      "{nome}, cada máquina que volta a funcionar é um cliente aliviado. Você é a heroína do caixa parado! 🦸",
+      "Ô {nome}! Paciência de ouro com o cliente aflito — é isso que faz a FRT ser lembrada 💙",
+      "{nome}, travou em algum passo da assistência? Me chama que eu procuro no manual com você 🔧",
+      "{nome}, obrigado por cuidar tão bem dos equipamentos dos clientes. Sem você, nada conta! 😄",
+      "Psiu, {nome}! Alguma ordem de serviço esperando retorno? Um 'oi, já estamos vendo' acalma o cliente 😉",
+    ],
+    financeiro: [
+      "{nome}, organização impecável! Com você as contas fecham certinho 📊",
+      "Ô {nome}! Um 'por favor' e um 'obrigado' na cobrança fazem milagre. Você manda bem nisso 💙",
+      "{nome}, precisa de uma mensagem cordial pra um cliente? Me chama que eu escrevo com você ✍️",
+    ],
+    expedicao: [
+      "{nome}, pedido bem embalado é cliente feliz abrindo a caixa! 📦✨",
+      "Ô {nome}! Cada pacote que sai certinho é uma venda que vira elogio. Bora! 🚚",
+      "{nome}, você é quem faz a FRT chegar no Brasil inteiro. Respeito! 😄",
+    ],
+    gestao: [
+      "{nome}, o time tá rodando bonito hoje! Obrigado por segurar o leme ⚓",
+      "Ô {nome}! Precisa de um resumo, uma mensagem ou uma ideia? Tô aqui 😉",
+    ],
+  }
+  var FALAS_EQUIPE = {
     papo: [
       "{nome}, já tomou água hoje? Robô não bebe, mas eu cuido de você 💧",
       "{nome}, alonga esse pescoço aí rapidinho! Eu espero 🙆",
-      "Ô {nome}, conta pra mim: qual foi a melhor venda da semana? 🏆",
-      "{nome}, se travar em alguma dúvida de produto, é só me chamar. Sei tudinho da S8000 😎",
+      "Ô {nome}, conta pra mim: qual foi a melhor parte do seu dia até agora? 🏆",
+      "{nome}, se travar em alguma dúvida de produto, é só me chamar. Sei tudinho dos equipamentos 😎",
     ],
     acordar: [
       "Ei {nome}, acorda! 😴➡️😃 Tô aqui, bora pra próxima?",
@@ -536,10 +561,13 @@
       if (podeCenaEquipe() && nomeEquipe) {
         var parado = Date.now() - ultimoMovimento > 8 * 60000
         var tipo = parado ? "acordar" : Math.random() < 0.6 ? "incentivo" : "papo"
-        var fig = tipo === "acordar" ? "saudacao" : tipo === "incentivo" ? (Math.random() < 0.5 ? "ajudaComMeta" : "joinha") : "agradecimento"
+        var lista = tipo === "incentivo" ? (INCENTIVO[grupoEquipe] || INCENTIVO.vendas) : FALAS_EQUIPE[tipo]
+        var fig = tipo === "acordar" ? "saudacao" : tipo === "papo" ? "agradecimento"
+          : grupoEquipe === "vendas" ? (Math.random() < 0.5 ? "ajudaComMeta" : "joinha")
+          : grupoEquipe === "assistencia" ? (Math.random() < 0.5 ? "atendimentoTecnico" : "agradecimento") : "joinha"
         guardar("frtMaxEquipeUltima", String(Date.now()))
         pular()
-        mostrarEntrada(sortear(FALAS_EQUIPE[tipo]).replace(/\{nome\}/g, nomeEquipe), fig, [tipo === "acordar" ? "Tô aqui! 😄" : "Bora!", "Agora não"])
+        mostrarEntrada(sortear(lista).replace(/\{nome\}/g, nomeEquipe), fig, [tipo === "acordar" ? "Tô aqui! 😄" : "Bora!", "Agora não"])
         var esta = entrada
         setTimeout(function () { if (entrada === esta) tirarEntrada() }, 20000)
       }
@@ -558,6 +586,7 @@
     lancador.style.bottom = "84px"; lancador.style.right = "6px"
     botaoMax.style.width = "96px"; botaoMax.style.height = "96px"
     nomeEquipe = (d && d.nome) || ""
+    grupoEquipe = (d && d.grupo) || "vendas"
     agendarCenaEquipe(3 * 60000)
     ;["mousemove", "keydown", "touchstart"].forEach(function (ev) { document.addEventListener(ev, function () { ultimoMovimento = Date.now() }, { passive: true }) })
     setInterval(function () {
