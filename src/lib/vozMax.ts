@@ -20,22 +20,51 @@ export function vozLigada(): boolean {
 }
 
 // Texto falado: sem links, sem emojis, sem "[...]", até ~300 caracteres terminando numa frase.
+// Número por extenso (pt-BR), até 999.999.999. A voz lê palavras sem tropeçar; algarismos não.
+const UNI = ["zero", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"]
+const DEZ = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"]
+const CEM = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos", "oitocentos", "novecentos"]
+function ate999(n: number): string {
+  if (n === 100) return "cem"
+  const c = Math.floor(n / 100), r = n % 100
+  const partes: string[] = []
+  if (c) partes.push(CEM[c])
+  if (r) partes.push(r < 20 ? UNI[r] : DEZ[Math.floor(r / 10)] + (r % 10 ? ` e ${UNI[r % 10]}` : ""))
+  return partes.join(" e ")
+}
+export function porExtenso(n: number): string {
+  if (!Number.isFinite(n) || n < 0 || n > 999_999_999) return String(n)
+  if (n < 1000) return n === 0 ? "zero" : ate999(n)
+  const milhoes = Math.floor(n / 1_000_000), milhares = Math.floor((n % 1_000_000) / 1000), resto = n % 1000
+  const partes: string[] = []
+  if (milhoes) partes.push(milhoes === 1 ? "um milhão" : `${ate999(milhoes)} milhões`)
+  if (milhares) partes.push(milhares === 1 ? "mil" : `${ate999(milhares)} mil`)
+  if (resto) partes.push(ate999(resto))
+  // "e" antes do último grupo quando ele é redondo ou menor que 100 ("mil e quinhentos", "dois mil e cinco").
+  if (partes.length > 1 && (resto < 100 || resto % 100 === 0)) return partes.slice(0, -1).join(" ") + " e " + partes[partes.length - 1]
+  return partes.join(" ")
+}
+const numero = (txt: string) => porExtenso(Number(txt.replace(/\./g, "")))
+
 // Escreve como se fala: a voz lê exatamente o que recebe ("10x" virava "10 plus").
 function comoSeFala(t: string): string {
   return t
     .replace(/R\$\s*([\d.]+),(\d{2})/g, (_, inteiro: string, cent: string) => {
-      const reais = inteiro.replace(/\./g, "")
-      return `${reais} ${reais === "1" ? "real" : "reais"}${cent !== "00" ? ` e ${Number(cent)} centavos` : ""}`
+      const reais = Number(inteiro.replace(/\./g, ""))
+      return `${porExtenso(reais)} ${reais === 1 ? "real" : "reais"}${cent !== "00" ? ` e ${porExtenso(Number(cent))} ${Number(cent) === 1 ? "centavo" : "centavos"}` : ""}`
     })
-    .replace(/R\$\s*([\d.]+)/g, (_, inteiro: string) => `${inteiro.replace(/\./g, "")} reais`)
-    .replace(/\b(\d+)\s*[xX]\b/g, "$1 vezes")
-    .replace(/(\d+(?:,\d+)?)\s*%/g, "$1 por cento")
+    .replace(/R\$\s*([\d.]+)/g, (_, inteiro: string) => `${numero(inteiro)} reais`)
+    .replace(/\b(\d+)\s*[xX]\b/g, (_, n: string) => `${numero(n)} vezes`)
+    .replace(/(\d+),(\d+)\s*%/g, (_, a: string, b: string) => `${numero(a)} vírgula ${numero(b)} por cento`)
+    .replace(/(\d+)\s*%/g, (_, n: string) => `${numero(n)} por cento`)
     .replace(/\bHT[\s-]?/g, "agá tê ")
     .replace(/\bS(\d{3,})/g, "S $1")
     .replace(/\bPix\b/gi, "píks")
     .replace(/\s*[—–]\s*/g, ", ")
     .replace(/\s*\+\s*/g, " e ")
     .replace(/\(([^)]*)\)/g, ", $1,")
+    .replace(/(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?/g, (m: string, n: string, dec?: string) =>
+      dec ? `${numero(n)} vírgula ${numero(dec)}` : n.length > 1 && n.startsWith("0") ? n.split("").map((d) => UNI[Number(d)]).join(" ") : numero(n))
 }
 
 export function textoParaFala(texto: string): string {
