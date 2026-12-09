@@ -32,6 +32,7 @@ import { situacaoDosCupons } from "@/lib/orbita"
 import { enviarFigurinhaSugerida, instrucaoParaIa, maxValePara } from "@/lib/max/figurinhas"
 import { avisoFixoDeFerias, datasDasFerias, feriasParaContato, type Ferias } from "@/lib/ferias"
 import { ASSISTENCIA_BASE, ID_ASSISTENCIA } from "@/lib/assistenciaBase"
+import { FATOS_PRODUTOS } from "@/lib/fatosProdutos"
 
 const MODEL = "claude-opus-5"
 
@@ -324,6 +325,7 @@ async function perguntarIa(dados: {
     fallbacks: "default",
     system: [
       { type: "text", text: REGRAS },
+      { type: "text", text: FATOS_PRODUTOS },
       {
         type: "text",
         text: dados.precos || "PREÇOS DO SITE: (lista indisponível no momento — não informe preço; ofereça o retorno da vendedora)",

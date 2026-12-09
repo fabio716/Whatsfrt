@@ -14,6 +14,7 @@ import { checkRateLimit } from "@/lib/rateLimit"
 import { ASSISTENCIA_BASE, ID_ASSISTENCIA } from "@/lib/assistenciaBase"
 import { cuponsDaLoja, cuponsCitados, orbitaLigada } from "@/lib/orbita"
 import { prepararFala } from "@/lib/vozMax"
+import { FATOS_PRODUTOS } from "@/lib/fatosProdutos"
 
 const MODEL = "claude-opus-5"
 const GUARDA_S = 7 * 24 * 3600
@@ -212,6 +213,7 @@ export async function responderVisitante(sessao: string, texto: string, pagina: 
       fallbacks: "default",
       system: [
         { type: "text", text: REGRAS },
+        { type: "text", text: FATOS_PRODUTOS },
         { type: "text", text: precos ? `PREÇOS DO SITE:\n${precos}` : "PREÇOS DO SITE: (lista indisponível agora — não informe preço; ofereça a equipe pelo WhatsApp)" },
         { type: "text", text: assistencia, cache_control: { type: "ephemeral" } },
       ],
