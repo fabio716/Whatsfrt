@@ -107,6 +107,8 @@ model User {
   // carteira. Tirar o setor também sumiria do menu, mas de quebra a removeria
   // da distribuição por setor — que raramente é o que se quer.
   uraMenuVisible Boolean  @default(true)
+  // E-mail só para os avisos (proposta pedida no site etc.). Vazio = usa o e-mail de login.
+  emailAvisos String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

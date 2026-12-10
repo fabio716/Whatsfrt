@@ -8,6 +8,7 @@ interface UserRow {
   id: string
   name: string
   email: string
+  emailAvisos?: string | null
   role: "ADMIN" | "AGENT"
   department: string | null
   isActive: boolean
@@ -100,7 +101,7 @@ export default function UsersPage() {
 
   // ─── Edit user state ────────────────────────────────────────────────────────
   const [editUser,      setEditUser]      = useState<UserRow | null>(null)
-  const [editForm,      setEditForm]      = useState<{ name: string; email: string; password: string; role: "ADMIN" | "AGENT"; department: string | null; uraMenuVisible: boolean }>({ name: "", email: "", password: "", role: "AGENT", department: "VENDAS", uraMenuVisible: true })
+  const [editForm,      setEditForm]      = useState<{ name: string; email: string; emailAvisos: string; password: string; role: "ADMIN" | "AGENT"; department: string | null; uraMenuVisible: boolean }>({ name: "", email: "", emailAvisos: "", password: "", role: "AGENT", department: "VENDAS", uraMenuVisible: true })
   const [editError,     setEditError]     = useState<string | null>(null)
   const [editSubmitting,setEditSubmitting] = useState(false)
   const [exporting,     setExporting]     = useState<string | null>(null)
@@ -167,7 +168,7 @@ export default function UsersPage() {
 
   const openEdit = (u: UserRow) => {
     setEditUser(u)
-    setEditForm({ name: u.name, email: u.email, password: "", role: u.role, department: u.department ?? "VENDAS", uraMenuVisible: u.uraMenuVisible })
+    setEditForm({ name: u.name, email: u.email, emailAvisos: u.emailAvisos ?? "", password: "", role: u.role, department: u.department ?? "VENDAS", uraMenuVisible: u.uraMenuVisible })
     setEditError(null)
   }
 
@@ -207,6 +208,7 @@ export default function UsersPage() {
       const body: Record<string, unknown> = {
         name: editForm.name,
         email: editForm.email,
+        emailAvisos: editForm.emailAvisos.trim() || null,
         role: editForm.role,
         department: editForm.department,
         uraMenuVisible: editForm.uraMenuVisible,
@@ -498,7 +500,8 @@ export default function UsersPage() {
                   </div>
                 </div>
                 <Field id="e-name"  label="Nome completo" required value={editForm.name}  onChange={(v) => patchEdit({ name: v })} placeholder="Maria da Silva" />
-                <Field id="e-email" label="E-mail" type="email" required value={editForm.email} onChange={(v) => patchEdit({ email: v })} placeholder="maria@empresa.com" />
+                <Field id="e-email" label="E-mail (login)" type="email" required value={editForm.email} onChange={(v) => patchEdit({ email: v })} placeholder="maria@empresa.com" />
+                <Field id="e-email-avisos" label="E-mail para avisos (opcional)" type="email" value={editForm.emailAvisos} onChange={(v) => patchEdit({ emailAvisos: v })} placeholder="Vazio = usa o e-mail do login" />
                 <Field id="e-pass"  label="Nova senha" type="password" value={editForm.password} onChange={(v) => patchEdit({ password: v })} placeholder="Deixe vazio para não alterar" />
                 <Field id="e-dept" label="Departamento">
                   <select id="e-dept" value={editForm.department ?? ""} onChange={(e) => patchEdit({ department: e.target.value })}

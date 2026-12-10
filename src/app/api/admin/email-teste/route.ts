@@ -9,9 +9,10 @@ export const dynamic = "force-dynamic"
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const auth = await requireAdmin(request)
   if (isErrorResponse(auth)) return auth
-  const eu = await prisma.user.findUnique({ where: { id: auth.id }, select: { email: true } })
+  const eu = await prisma.user.findUnique({ where: { id: auth.id }, select: { email: true, emailAvisos: true } })
   if (!eu?.email) return NextResponse.json({ erro: "Seu usuário está sem e-mail." }, { status: 400 })
-  const erro = await testarEmail(eu.email)
+  const para = eu.emailAvisos || eu.email
+  const erro = await testarEmail(para)
   if (erro) return NextResponse.json({ erro }, { status: 502 })
-  return NextResponse.json({ ok: true, para: eu.email })
+  return NextResponse.json({ ok: true, para })
 }

@@ -140,13 +140,13 @@ export async function registrarProposta(p: PedidoProposta, ip: string): Promise<
   void sendPushToUsers([vendedora], { title: "📝 Proposta pedida no site", body: `${p.nome} quer uma proposta especial.`, tag: `proposta-${contato.id}`, url: `/admin/chats?contact=${contato.id}` })
   // E-mail para a vendedora da vez e para os administradores (se o SMTP estiver configurado).
   const [dona, admins] = await Promise.all([
-    prisma.user.findUnique({ where: { id: vendedora }, select: { name: true, email: true } }),
-    prisma.user.findMany({ where: { role: "ADMIN", isActive: true }, select: { email: true } }),
+    prisma.user.findUnique({ where: { id: vendedora }, select: { name: true, email: true, emailAvisos: true } }),
+    prisma.user.findMany({ where: { role: "ADMIN", isActive: true }, select: { email: true, emailAvisos: true } }),
   ])
   const extra = (process.env.EMAIL_AVISOS_ADMIN ?? "").split(/[,;\s]+/).filter(Boolean)
   const site = process.env.APP_URL?.replace(/\/$/, "") || "https://frtwhats.com"
   void enviarEmail(
-    [dona?.email ?? "", ...admins.map((a) => a.email), ...extra],
+    [dona?.emailAvisos || dona?.email || "", ...admins.map((a) => a.emailAvisos || a.email), ...extra],
     `📝 Proposta pedida no site: ${p.nome}${p.empresa ? ` (${p.empresa})` : ""}`,
     `Olá! O MAX recebeu um pedido de PROPOSTA ESPECIAL no site.\n\n` +
     `Cliente: ${p.nome}${p.empresa ? `\nEmpresa: ${p.empresa}` : ""}\nWhatsApp: +${fone}${p.email ? `\nE-mail: ${p.email}` : ""}\n` +
