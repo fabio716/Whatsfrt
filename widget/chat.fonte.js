@@ -710,8 +710,10 @@
       if (podeCenaEquipe() && nomeEquipe) {
         var parado = Date.now() - ultimoMovimento > 8 * 60000
         var sorte = Math.random()
-        var tipo = calmoEquipe ? (sorte < 0.5 ? "respirar" : "calmo")
-          : parado ? "acordar" : sorte < 0.35 ? "animo" : sorte < 0.75 ? "incentivo" : "papo"
+        // Modo calmo: só carinho e reconhecimento (sem convite de respirar: ninguém se sente "escolhido").
+        // O convite de respirar é para TODOS, de vez em quando, junto das pausas (água, alongar).
+        var tipo = calmoEquipe ? "calmo"
+          : parado ? "acordar" : sorte < 0.33 ? "animo" : sorte < 0.70 ? "incentivo" : sorte < 0.85 ? "papo" : "respirar"
         var lista = tipo === "incentivo" ? (INCENTIVO[grupoEquipe] || INCENTIVO.vendas)
           : tipo === "animo" ? ANIMO.todos.concat(grupoEquipe === "vendas" ? ANIMO.vendas : [])
           : FALAS_EQUIPE[tipo]
@@ -722,8 +724,8 @@
         pular()
         if (tipo === "respirar" || tipo === "calmo") {
           var calma = tipo === "respirar"
-            ? ["Que tal 1 minutinho pra respirar comigo, {nome}? 🌿", "{nome}, uma pausa curtinha pra respirar? Eu guio você 🌿"]
-            : ["{nome}, passando só pra te desejar um dia leve 💙", "Você tá indo bem, {nome}. Um passo de cada vez 🌿", "{nome}, obrigado pelo seu cuidado com o trabalho. Faz diferença 💙"]
+            ? ["Pausa de 1 minutinho, {nome}? Respira comigo que o resto do dia rende mais 🌿", "{nome}, bora dar uma respirada rápida? Eu guio, é rapidinho 🌿", "Time inteiro tá na correria, {nome}! Que tal 1 minuto pra respirar comigo? 🌿"]
+            : ["{nome}, passando só pra te desejar um dia leve 💙", "Você tá indo bem, {nome}. Um passo de cada vez 🌿", "{nome}, obrigado pelo seu cuidado com o trabalho. Faz diferença 💙", "{nome}, você é uma das peças mais importantes deste time 💙", "{nome}, se ninguém te disse hoje: obrigado pelo seu esforço. Eu reparo 😊"]
           mostrarEntrada(sortear(calma).replace(/\{nome\}/g, nomeEquipe), "agradecimento", [tipo === "respirar" ? "Respirar com o MAX 🌿" : "Conversar 💙", "Agora não"])
           if (tipo === "respirar") {
             var simResp = entrada && entrada.querySelector(".sim")

@@ -711,8 +711,10 @@
       if (podeCenaEquipe() && nomeEquipe) {
         var parado = Date.now() - ultimoMovimento > 8 * 60000
         var sorte = Math.random()
-        var tipo = calmoEquipe ? (sorte < 0.5 ? "respirar" : "calmo")
-          : parado ? "acordar" : sorte < 0.35 ? "animo" : sorte < 0.75 ? "incentivo" : "papo"
+        // Modo calmo: s\u00f3 carinho e reconhecimento (sem convite de respirar: ningu\u00e9m se sente "escolhido").
+        // O convite de respirar \u00e9 para TODOS, de vez em quando, junto das pausas (\u00e1gua, alongar).
+        var tipo = calmoEquipe ? "calmo"
+          : parado ? "acordar" : sorte < 0.33 ? "animo" : sorte < 0.70 ? "incentivo" : sorte < 0.85 ? "papo" : "respirar"
         var lista = tipo === "incentivo" ? (INCENTIVO[grupoEquipe] || INCENTIVO.vendas)
           : tipo === "animo" ? ANIMO.todos.concat(grupoEquipe === "vendas" ? ANIMO.vendas : [])
           : FALAS_EQUIPE[tipo]
@@ -723,8 +725,8 @@
         pular()
         if (tipo === "respirar" || tipo === "calmo") {
           var calma = tipo === "respirar"
-            ? ["Que tal 1 minutinho pra respirar comigo, {nome}? \ud83c\udf3f", "{nome}, uma pausa curtinha pra respirar? Eu guio voc\u00ea \ud83c\udf3f"]
-            : ["{nome}, passando s\u00f3 pra te desejar um dia leve \ud83d\udc99", "Voc\u00ea t\u00e1 indo bem, {nome}. Um passo de cada vez \ud83c\udf3f", "{nome}, obrigado pelo seu cuidado com o trabalho. Faz diferen\u00e7a \ud83d\udc99"]
+            ? ["Pausa de 1 minutinho, {nome}? Respira comigo que o resto do dia rende mais \ud83c\udf3f", "{nome}, bora dar uma respirada r\u00e1pida? Eu guio, \u00e9 rapidinho \ud83c\udf3f", "Time inteiro t\u00e1 na correria, {nome}! Que tal 1 minuto pra respirar comigo? \ud83c\udf3f"]
+            : ["{nome}, passando s\u00f3 pra te desejar um dia leve \ud83d\udc99", "Voc\u00ea t\u00e1 indo bem, {nome}. Um passo de cada vez \ud83c\udf3f", "{nome}, obrigado pelo seu cuidado com o trabalho. Faz diferen\u00e7a \ud83d\udc99", "{nome}, voc\u00ea \u00e9 uma das pe\u00e7as mais importantes deste time \ud83d\udc99", "{nome}, se ningu\u00e9m te disse hoje: obrigado pelo seu esfor\u00e7o. Eu reparo \ud83d\ude0a"]
           mostrarEntrada(sortear(calma).replace(/\{nome\}/g, nomeEquipe), "agradecimento", [tipo === "respirar" ? "Respirar com o MAX \ud83c\udf3f" : "Conversar \ud83d\udc99", "Agora n\u00e3o"])
           if (tipo === "respirar") {
             var simResp = entrada && entrada.querySelector(".sim")
