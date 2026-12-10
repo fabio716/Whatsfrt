@@ -162,61 +162,9 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       {
         href: "/admin/max",
-        label: "Painel do MAX",
+        label: "MAX: site, WhatsApp e ofertas",
         roles: ["ADMIN"],
         icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">🤖</span>,
-      },
-      {
-        href: "/admin/max/site",
-        label: "Ofertas e promoções",
-        roles: ["ADMIN"],
-        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">🏷️</span>,
-      },
-      {
-        href: "/admin/max/rodizio",
-        label: "Rodízio do site",
-        roles: ["ADMIN"],
-        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">🔄</span>,
-      },
-      {
-        href: "/admin/conversas-site",
-        label: "Conversas do site",
-        roles: ["ADMIN"],
-        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">💬</span>,
-      },
-      {
-        href: "/admin/max/whatsapp",
-        label: "MAX no WhatsApp",
-        roles: ["ADMIN"],
-        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">📱</span>,
-      },
-      {
-        href: "/admin/max/ferias",
-        label: "Férias",
-        roles: ["ADMIN"],
-        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">🏖️</span>,
-      },
-      {
-        href: "/admin/max/assistencia",
-        label: "Assistência",
-        roles: ["ADMIN"],
-        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">🔧</span>,
-      },
-      {
-        href: "/admin/mascote",
-        label: "Treinar o MAX",
-        roles: ["ADMIN"],
-        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">🤖</span>,
-      },
-      {
-        href: "/admin/copiloto",
-        label: "Base de conhecimento",
-        roles: ["ADMIN"],
-        icon: (
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l1.7 4.6L18 9.3l-4.3 1.7L12 15.6l-1.7-4.6L6 9.3l4.3-1.7L12 3zM19 14l.85 2.3L22 17.2l-2.15.85L19 20.3l-.85-2.25L16 17.2l2.15-.9L19 14z" />
-          </svg>
-        ),
       },
     ],
   },
@@ -410,7 +358,13 @@ export default function AdminNav({
   }
 
   const gruposAbertos = useSyncExternalStore(assinarGrupos, lerGrupos, () => "").split("|").filter(Boolean)
-  const itemAtivo = (href: string) => { const p = href.split("?")[0]; return pathname === p || pathname.startsWith(`${p}/`) }
+  // Telas do MAX que ficam fora de /admin/max também acendem o item do MAX.
+  const DO_MAX = ["/admin/conversas-site", "/admin/mascote", "/admin/copiloto"]
+  const itemAtivo = (href: string) => {
+    const p = href.split("?")[0]
+    if (p === "/admin/max" && DO_MAX.some((m) => pathname.startsWith(m))) return true
+    return pathname === p || pathname.startsWith(`${p}/`)
+  }
 
   // Filtra cada grupo pelos itens visíveis ao role atual. Grupo vazio some.
   const visibleGroups = NAV_GROUPS
@@ -450,7 +404,7 @@ export default function AdminNav({
             <div className="space-y-0.5">
               {group.items.map((item) => {
                 const itemPath = item.href.split("?")[0]
-                const isActive = pathname === itemPath || pathname.startsWith(`${itemPath}/`)
+                const isActive = itemAtivo(item.href)
                 return (
                   <a
                     key={item.href}
