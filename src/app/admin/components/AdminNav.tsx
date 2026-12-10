@@ -19,13 +19,29 @@ interface NavItem {
   icon: React.ReactNode
 }
 
+// Grupos abertos do menu (lembrados no navegador). Servidor: nada aberto além do padrão.
+const CHAVE_GRUPOS = "nav_grupos_abertos"
+const EVENTO_GRUPOS = "nav:grupos"
+function lerGrupos(): string { try { return localStorage.getItem(CHAVE_GRUPOS) ?? "" } catch { return "" } }
+function assinarGrupos(cb: () => void): () => void {
+  window.addEventListener(EVENTO_GRUPOS, cb); window.addEventListener("storage", cb)
+  return () => { window.removeEventListener(EVENTO_GRUPOS, cb); window.removeEventListener("storage", cb) }
+}
+function alternarGrupo(titulo: string): void {
+  const atual = lerGrupos().split("|").filter(Boolean)
+  const novo = atual.includes(titulo) ? atual.filter((t) => t !== titulo) : [...atual, titulo]
+  try { localStorage.setItem(CHAVE_GRUPOS, novo.join("|")) } catch { /* ok */ }
+  window.dispatchEvent(new Event(EVENTO_GRUPOS))
+}
+
 interface NavGroup {
   title: string
   items: NavItem[]
 }
 
-// Agrupamos por função pra reduzir carga cognitiva. Antes eram 13 items
-// num flat list; agora 3 grupos com 3-4 items cada.
+// Agrupamos por assunto (Atendimento, Equipe, MAX, Vendas e marketing, Relatórios,
+// Configuração). Os grupos recolhem: só fica aberto o da tela atual e o Atendimento,
+// e o que a pessoa abrir fica lembrado.
 const NAV_GROUPS: NavGroup[] = [
   {
     title: "Atendimento",
@@ -61,16 +77,6 @@ const NAV_GROUPS: NavGroup[] = [
         ),
       },
       {
-        href: "/admin/clientes",
-        label: "Clientes",
-        roles: ["AGENT"],
-        icon: (
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-          </svg>
-        ),
-      },
-      {
         href: "/admin/mensagens?novo=1",
         label: "Falar com Equipe",
         roles: ["ADMIN"],
@@ -81,46 +87,25 @@ const NAV_GROUPS: NavGroup[] = [
         ),
       },
       {
+        href: "/admin/clientes",
+        label: "Clientes",
+        roles: ["AGENT"],
+        icon: (
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+          </svg>
+        ),
+      },
+    ],
+  },
+  {
+    title: "Equipe",
+    items: [
+      {
         href: "/admin/visao",
         label: "Central de agentes",
         roles: ["ADMIN"],
         icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">🛰️</span>,
-      },
-      {
-        href: "/admin/avisos",
-        label: "Avisos",
-        roles: ["ADMIN", "AGENT"],
-        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">📢</span>,
-      },
-      {
-        href: "/admin/tarefas",
-        label: "Tarefas",
-        roles: ["ADMIN", "AGENT"],
-        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">📝</span>,
-      },
-      {
-        href: "/admin/gerente",
-        label: "Gerente virtual",
-        roles: ["ADMIN"],
-        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">🧑‍💼</span>,
-      },
-      {
-        href: "/admin/conversas-site",
-        label: "Conversas do site",
-        roles: ["ADMIN"],
-        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">💬</span>,
-      },
-      {
-        href: "/admin/modelos",
-        label: "Modelos de mensagem",
-        roles: ["ADMIN"],
-        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">📋</span>,
-      },
-      {
-        href: "/admin/mascote",
-        label: "Treinar o MAX",
-        roles: ["ADMIN"],
-        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">🤖</span>,
       },
       {
         href: "/admin/equipe-ao-vivo",
@@ -143,6 +128,12 @@ const NAV_GROUPS: NavGroup[] = [
         ),
       },
       {
+        href: "/admin/gerente",
+        label: "Gerente virtual",
+        roles: ["ADMIN"],
+        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">🧑‍💼</span>,
+      },
+      {
         href: "/admin/avaliacoes",
         label: "Avaliações",
         roles: ["ADMIN"],
@@ -152,10 +143,136 @@ const NAV_GROUPS: NavGroup[] = [
           </svg>
         ),
       },
+      {
+        href: "/admin/avisos",
+        label: "Avisos",
+        roles: ["ADMIN", "AGENT"],
+        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">📢</span>,
+      },
+      {
+        href: "/admin/tarefas",
+        label: "Tarefas",
+        roles: ["ADMIN", "AGENT"],
+        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">📝</span>,
+      },
     ],
   },
   {
-    title: "Dados",
+    title: "🤖 MAX",
+    items: [
+      {
+        href: "/admin/max",
+        label: "Painel do MAX",
+        roles: ["ADMIN"],
+        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">🤖</span>,
+      },
+      {
+        href: "/admin/max/site",
+        label: "Ofertas e promoções",
+        roles: ["ADMIN"],
+        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">🏷️</span>,
+      },
+      {
+        href: "/admin/max/rodizio",
+        label: "Rodízio do site",
+        roles: ["ADMIN"],
+        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">🔄</span>,
+      },
+      {
+        href: "/admin/conversas-site",
+        label: "Conversas do site",
+        roles: ["ADMIN"],
+        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">💬</span>,
+      },
+      {
+        href: "/admin/max/whatsapp",
+        label: "MAX no WhatsApp",
+        roles: ["ADMIN"],
+        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">📱</span>,
+      },
+      {
+        href: "/admin/max/ferias",
+        label: "Férias",
+        roles: ["ADMIN"],
+        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">🏖️</span>,
+      },
+      {
+        href: "/admin/max/assistencia",
+        label: "Assistência",
+        roles: ["ADMIN"],
+        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">🔧</span>,
+      },
+      {
+        href: "/admin/mascote",
+        label: "Treinar o MAX",
+        roles: ["ADMIN"],
+        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">🤖</span>,
+      },
+      {
+        href: "/admin/copiloto",
+        label: "Base de conhecimento",
+        roles: ["ADMIN"],
+        icon: (
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l1.7 4.6L18 9.3l-4.3 1.7L12 15.6l-1.7-4.6L6 9.3l4.3-1.7L12 3zM19 14l.85 2.3L22 17.2l-2.15.85L19 20.3l-.85-2.25L16 17.2l2.15-.9L19 14z" />
+          </svg>
+        ),
+      },
+    ],
+  },
+  {
+    title: "Vendas e marketing",
+    items: [
+      {
+        href: "/admin/transmissao",
+        label: "Transmissão",
+        roles: ["ADMIN", "AGENT"],
+        icon: (
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
+          </svg>
+        ),
+      },
+      {
+        href: "/admin/modelos",
+        label: "Modelos de mensagem",
+        roles: ["ADMIN"],
+        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">📋</span>,
+      },
+      {
+        href: "/admin/respostas-rapidas",
+        label: "Respostas Rápidas",
+        roles: ["ADMIN"],
+        icon: (
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        ),
+      },
+      {
+        href: "/admin/contatos",
+        label: "Contatos",
+        roles: ["ADMIN", "AGENT"],
+        icon: (
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+          </svg>
+        ),
+      },
+      {
+        href: "/admin/importar",
+        label: "Adicionar contato",
+        roles: ["ADMIN", "AGENT"],
+        icon: (
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12L8 8m4-4l4 4" />
+          </svg>
+        ),
+      },
+    ],
+  },
+  {
+    title: "Relatórios",
     items: [
       {
         href: "/admin/relatorio",
@@ -181,32 +298,12 @@ const NAV_GROUPS: NavGroup[] = [
         ),
       },
       {
-        href: "/admin/contatos",
-        label: "Contatos",
-        roles: ["ADMIN", "AGENT"],
-        icon: (
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-          </svg>
-        ),
-      },
-      {
         href: "/admin/metrics",
         label: "Métricas",
         roles: ["ADMIN"],
         icon: (
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-          </svg>
-        ),
-      },
-      {
-        href: "/admin/transmissao",
-        label: "Transmissão",
-        roles: ["ADMIN", "AGENT"],
-        icon: (
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
           </svg>
         ),
       },
@@ -236,12 +333,12 @@ const NAV_GROUPS: NavGroup[] = [
         ),
       },
       {
-        href: "/admin/copiloto",
-        label: "Copiloto (IA)",
+        href: "/admin/connect",
+        label: "Conexão WhatsApp",
         roles: ["ADMIN"],
         icon: (
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l1.7 4.6L18 9.3l-4.3 1.7L12 15.6l-1.7-4.6L6 9.3l4.3-1.7L12 3zM19 14l.85 2.3L22 17.2l-2.15.85L19 20.3l-.85-2.25L16 17.2l2.15-.9L19 14z" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
           </svg>
         ),
       },
@@ -253,36 +350,6 @@ const NAV_GROUPS: NavGroup[] = [
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
             <circle cx="12" cy="12" r="9" strokeDasharray="4 3" />
             <circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" />
-          </svg>
-        ),
-      },
-      {
-        href: "/admin/respostas-rapidas",
-        label: "Respostas Rápidas",
-        roles: ["ADMIN"],
-        icon: (
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
-          </svg>
-        ),
-      },
-      {
-        href: "/admin/connect",
-        label: "Conexão WhatsApp",
-        roles: ["ADMIN"],
-        icon: (
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-          </svg>
-        ),
-      },
-      {
-        href: "/admin/importar",
-        label: "Adicionar contato",
-        roles: ["ADMIN", "AGENT"],
-        icon: (
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12L8 8m4-4l4 4" />
           </svg>
         ),
       },
@@ -342,6 +409,9 @@ export default function AdminNav({
     router.push("/login")
   }
 
+  const gruposAbertos = useSyncExternalStore(assinarGrupos, lerGrupos, () => "").split("|").filter(Boolean)
+  const itemAtivo = (href: string) => { const p = href.split("?")[0]; return pathname === p || pathname.startsWith(`${p}/`) }
+
   // Filtra cada grupo pelos itens visíveis ao role atual. Grupo vazio some.
   const visibleGroups = NAV_GROUPS
     .map((g) => ({ ...g, items: g.items.filter((i) => i.roles.includes(userRole)) }))
@@ -361,11 +431,22 @@ export default function AdminNav({
 
       {/* Nav groups */}
       <div className="flex-1 overflow-y-auto px-2 py-3">
-        {visibleGroups.map((group, gi) => (
-          <div key={group.title} className={gi > 0 ? "mt-5" : ""}>
-            <p className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-              {group.title}
-            </p>
+        {visibleGroups.map((group, gi) => {
+          // Aberto: Atendimento, o grupo da tela atual, ou o que a pessoa abriu.
+          const temAtivo = group.items.some((i) => itemAtivo(i.href))
+          const aberto = group.title === "Atendimento" || temAtivo || gruposAbertos.includes(group.title)
+          return (
+          <div key={group.title} className={gi > 0 ? "mt-3" : ""}>
+            <button
+              type="button"
+              onClick={() => { if (!temAtivo && group.title !== "Atendimento") alternarGrupo(group.title) }}
+              aria-expanded={aberto}
+              className="flex w-full items-center justify-between rounded-md px-3 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wider text-zinc-400 hover:text-zinc-600"
+            >
+              <span>{group.title}</span>
+              {group.title !== "Atendimento" && !temAtivo && <span aria-hidden className="text-[11px]">{aberto ? "▾" : "▸"}</span>}
+            </button>
+            {aberto && (
             <div className="space-y-0.5">
               {group.items.map((item) => {
                 const itemPath = item.href.split("?")[0]
@@ -392,8 +473,10 @@ export default function AdminNav({
                 )
               })}
             </div>
+            )}
           </div>
-        ))}
+          )
+        })}
       </div>
 
       {/* Footer — preferências de aviso + logout */}

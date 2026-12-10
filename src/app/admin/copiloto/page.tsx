@@ -1,12 +1,6 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import AtendenteVirtualPainel from "./AtendenteVirtualPainel"
-import FeriasPainel from "./FeriasPainel"
-import AssistenciaPainel from "./AssistenciaPainel"
-import MaxPainel from "./MaxPainel"
-import SiteOfertasPainel from "./SiteOfertasPainel"
-import RodizioSitePainel from "./RodizioSitePainel"
 
 // ─── Copiloto — Base de Conhecimento (admin) ─────────────────────────────────
 // Texto livre que alimenta a IA nas sugestões de resposta. Escreva como se
@@ -81,7 +75,7 @@ export default function CopilotoPage() {
   return (
     <main className="min-h-full bg-zinc-50 font-sans">
       <header className="border-b border-zinc-200 bg-white px-4 py-5 md:px-8">
-        <h1 className="text-xl font-semibold text-zinc-900 md:text-2xl">🧠 Copiloto — Base de Conhecimento</h1>
+        <h1 className="text-xl font-semibold text-zinc-900 md:text-2xl">🧠 Base de conhecimento</h1>
         <p className="mt-0.5 max-w-2xl text-[12.5px] text-zinc-500">
           Tudo que a IA sabe sobre a FRT vem daqui. Escreva como se estivesse treinando uma vendedora nova —
           quanto melhor o conteúdo, melhores as sugestões de resposta no chat.
@@ -94,12 +88,9 @@ export default function CopilotoPage() {
       </header>
 
       <div className="mx-auto max-w-3xl px-4 py-6 md:px-8">
-        <AtendenteVirtualPainel />
-        <MaxPainel />
-        <SiteOfertasPainel />
-        <RodizioSitePainel />
-        <FeriasPainel />
-        <AssistenciaPainel />
+        <p className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[12.5px] text-emerald-800">
+          🤖 As configurações do MAX (ofertas, rodízio, WhatsApp, férias e assistência) agora ficam no <a href="/admin/max" className="font-semibold underline">Painel do MAX</a>.
+        </p>
         {loading ? (
           <p className="py-8 text-center text-[13px] text-zinc-400">Carregando…</p>
         ) : (

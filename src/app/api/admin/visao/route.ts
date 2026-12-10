@@ -119,7 +119,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       `Noite: ${cfgAv.ativoNoite ? "ligado" : "desligado"} · Almoço: ${cfgAv.ativoAlmoco ? "ligado" : "desligado"}.`,
     ],
     proximo: avRetornos > 0 ? "Garanta que a equipe retorne esses clientes." : "Sem pendências minhas.",
-    link: "/admin/copiloto",
+    link: "/admin/max/whatsapp",
   }
 
   const ausentes = await idsAusentes()

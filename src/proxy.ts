@@ -22,6 +22,7 @@ function getSecret(): Uint8Array {
 const ADMIN_ONLY_PREFIXES = [
   "/admin/metrics",
   "/admin/conversas-site",
+  "/admin/max",
   "/admin/users",
   "/admin/ura",
   "/admin/ura-motor",
