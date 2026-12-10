@@ -356,7 +356,7 @@
   // Mostra a resposta do MAX (com figurinha, cupom, cora\u00e7\u00f5es e WhatsApp).
   function mostrarResposta(d) {
     tirarAdereco()
-    if (d.resumo) { resumo = d.resumo; atualizarLinks() }
+    resumo = d.resumo || ""; atualizarLinks() // sempre o resumo da \u00faltima resposta (nunca um antigo)
     if (d.figurinha) addFig(d.figurinha); else if (aberto && temPalco()) poseNoPalco("04-joinha-piscando")
     addMsg("max", d.resposta)
     if (d.cupom) addCupom(d.cupom)

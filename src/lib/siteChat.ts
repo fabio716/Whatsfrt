@@ -119,7 +119,7 @@ RESPOSTA: <o texto para o visitante; pode ter várias linhas>
 FIGURINHA: <um dos ids permitidos, ou NENHUMA>
 CUPOM: <o código do cupom que você está oferecendo NESTA resposta, exatamente como está nas OFERTAS, ou NENHUM>
 WHATSAPP: <SIM se for hora de oferecer a equipe pelo WhatsApp, senão NAO>
-RESUMO: <uma linha: o que o visitante quer, para a equipe já saber ao abrir o WhatsApp (sem dados pessoais)>
+RESUMO: <uma linha SEMPRE ATUALIZADA com o estado de AGORA: o que o visitante quer + o que foi decidido por último (modelo indicado, voltagem, quantidade…). Se algo mudou (ex.: era 110V e virou 220V), o resumo mostra só o atual. Sem dados pessoais>
 
 Figurinhas (o MAX animado aparece na tela): saudacao no começo; agradecimento (coração) quando o visitante agradecer, elogiar, decidir comprar ou disser que não quer (despedida carinhosa); ajudaComMeta junto do pedido da meta; joinha quando ele concordar; pensamento quando você for comparar modelos; atendimentoTecnico em dúvida técnica; desculpas quando pedir desculpas. Em reclamação ou defeito, nada de festa até resolver (aí o joinha ou o coração comemoram junto).`
 
@@ -215,14 +215,14 @@ export async function responderVisitante(sessao: string, texto: string, pagina: 
     if (r.stop_reason !== "refusal") {
       const bruto = r.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("").trim()
       saida = lerSaidaSite(bruto, podeFigurinha ? permitidas : [], liberados.codigos)
-      // Falou de cupom com um código que não está liberado: troca por um convite à equipe
-      // (nunca promete desconto que a loja não dá).
-      if (saida && /cupo/i.test(saida.resposta)) {
-        const codigos = (saida.resposta.match(/\b[A-Z][A-Z0-9_-]{3,24}\b/g) ?? []).filter((c) => /\d/.test(c) || c.length >= 5)
-        const comuns = /^(FRT|MAX|PIX|MIX|PLUS|WHATSAPP|BRASIL|CNPJ|CPF|SEDEX|CORREIOS)$/
-        const precosMai = precos.toUpperCase() // nome de produto (HT-09, S8000…) não é cupom
-        if (codigos.some((c) => !comuns.test(c) && !liberados.codigos.includes(c) && !precosMai.includes(c))) {
-          saida = { ...saida, resposta: "Deixa eu ver a melhor condição pra você com a equipe! Chama no WhatsApp que eles fecham contigo agora. 😉", cupom: null, whatsapp: true }
+      // Citou um CÓDIGO de cupom (logo depois de "cupom"/"código", em maiúsculas) que não
+      // está liberado: o MAX nunca promete desconto que a loja não dá. Palavras comuns
+      // ("CUPOM", "PIX"...) e nomes de produto não contam.
+      if (saida) {
+        const citados = [...saida.resposta.matchAll(/(?:[Cc]upom|[Cc][óo]digo)\s*(?:de\s+desconto\s*)?[:"“'«]?\s*([A-Z0-9][A-Z0-9_-]{3,24})\b/g)].map((m) => m[1])
+        const precosMai = precos.toUpperCase()
+        if (citados.some((c) => /\d|^[A-Z]{4,}$/.test(c) && !liberados.codigos.includes(c) && !precosMai.includes(c))) {
+          saida = { ...saida, resposta: "Cupom eu não tenho pra te passar agora 😕 mas no site o Pix já sai mais em conta! Quer que eu te ajude a escolher o modelo certinho?", cupom: null }
         }
       }
     }
