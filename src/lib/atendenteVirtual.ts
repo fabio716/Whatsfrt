@@ -177,6 +177,22 @@ export function estaNaListaDeTeste(whatsappId: string, lista: string): boolean {
 
 // ─── Rodízio das vendedoras ─────────────────────────────────────────────────
 // Cliente novo: a primeira é a Priscila, depois segue pelas outras, em ordem.
+// Só para mostrar (painel do admin): a ordem do rodízio agora e quem é a próxima. Não avança o rodízio.
+export async function filaDoRodizio(): Promise<{ fila: { id: string; name: string; ausente: boolean }[]; proximaId: string | null }> {
+  const todas = await prisma.user.findMany({ where: { role: "AGENT", isActive: true, department: "VENDAS" }, select: { id: true, name: true }, orderBy: { name: "asc" } })
+  const ausentes = await idsAusentes()
+  const ehPriscila = (n: string) => n.trim().toLowerCase().startsWith("priscila")
+  const ordem = [...todas.filter((v) => ehPriscila(v.name)), ...todas.filter((v) => !ehPriscila(v.name))]
+  const presentes = ordem.filter((v) => !ausentes.has(v.id))
+  const valendo = presentes.length > 0 ? presentes : ordem
+  const cfg = await prisma.atendenteVirtualConfig.findUnique({ where: { id: "main" }, select: { ultimoRodizioUserId: true } })
+  const pos = valendo.findIndex((v) => v.id === cfg?.ultimoRodizioUserId)
+  return {
+    fila: ordem.map((v) => ({ ...v, ausente: ausentes.has(v.id) })),
+    proximaId: valendo.length ? valendo[(pos + 1) % valendo.length].id : null,
+  }
+}
+
 export async function proximaVendedora(): Promise<string | null> {
   const todas = await prisma.user.findMany({
     where: { role: "AGENT", isActive: true, department: "VENDAS" },

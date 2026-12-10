@@ -6,6 +6,7 @@ import FeriasPainel from "./FeriasPainel"
 import AssistenciaPainel from "./AssistenciaPainel"
 import MaxPainel from "./MaxPainel"
 import SiteOfertasPainel from "./SiteOfertasPainel"
+import RodizioSitePainel from "./RodizioSitePainel"
 
 // ─── Copiloto — Base de Conhecimento (admin) ─────────────────────────────────
 // Texto livre que alimenta a IA nas sugestões de resposta. Escreva como se
@@ -96,6 +97,7 @@ export default function CopilotoPage() {
         <AtendenteVirtualPainel />
         <MaxPainel />
         <SiteOfertasPainel />
+        <RodizioSitePainel />
         <FeriasPainel />
         <AssistenciaPainel />
         {loading ? (
