@@ -44,3 +44,15 @@ export async function enviarEmail(para: string[], assunto: string, texto: string
     return false
   }
 }
+
+// Teste do painel: confere o login no servidor e envia um e-mail. null = deu certo; senão, o motivo.
+export async function testarEmail(para: string): Promise<string | null> {
+  if (!emailConfigurado()) return "O e-mail (SMTP) não está configurado no servidor."
+  try {
+    await smtp().verify()
+  } catch (err) {
+    return `O servidor de e-mail recusou o login: ${err instanceof Error ? err.message : String(err)}`
+  }
+  const ok = await enviarEmail([para], "✅ Teste de e-mail do FRTWhats", "Se você recebeu este e-mail, os avisos de proposta do site (MAX) estão funcionando.")
+  return ok ? null : "O login funcionou, mas o envio falhou. Veja o registro do servidor."
+}

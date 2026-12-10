@@ -47,6 +47,18 @@ export default function SiteOfertasPainel() {
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState("")
   const [ok, setOk] = useState("")
+  const [testeEmail, setTesteEmail] = useState("")
+  const [testando, setTestando] = useState(false)
+
+  async function testarEmail() {
+    setTestando(true); setTesteEmail("")
+    try {
+      const r = await fetch("/api/admin/email-teste", { method: "POST" })
+      const d = (await r.json().catch(() => ({}))) as { erro?: string; para?: string }
+      setTesteEmail(r.ok ? `✅ E-mail de teste enviado para ${d.para}. Confira a caixa de entrada (e o spam).` : `⚠️ ${d.erro ?? "Não foi possível enviar."}`)
+    } catch { setTesteEmail("⚠️ Falha de conexão.") }
+    finally { setTestando(false) }
+  }
 
   useEffect(() => {
     void (async () => {
@@ -115,7 +127,12 @@ export default function SiteOfertasPainel() {
       <p className="mt-2 text-[11.5px] text-zinc-500">Crie o cupom na loja antes de ligar aqui.{st.updatedAt ? ` Salvo em ${new Date(st.updatedAt).toLocaleString("pt-BR")}${st.updatedBy ? ` por ${st.updatedBy}` : ""}.` : ""}</p>
       {erro && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-[13px] text-red-700">{erro}</p>}
       {ok && <p role="status" className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-[13px] text-emerald-700">{ok}</p>}
-      <button onClick={() => void salvar()} disabled={salvando} className="mt-3 rounded-lg bg-emerald-600 px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-60">{salvando ? "Salvando…" : "Salvar ofertas"}</button>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button onClick={() => void salvar()} disabled={salvando} className="rounded-lg bg-emerald-600 px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-60">{salvando ? "Salvando…" : "Salvar ofertas"}</button>
+        <button onClick={() => void testarEmail()} disabled={testando} className="rounded-lg border border-zinc-300 px-4 py-2 text-[13px] font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-60">{testando ? "Enviando…" : "📧 Enviar e-mail de teste"}</button>
+      </div>
+      {testeEmail && <p role="status" className="mt-2 text-[12.5px] text-zinc-700">{testeEmail}</p>}
+      <p className="mt-1 text-[11.5px] text-zinc-500">Pedidos de proposta do site também chegam por e-mail para a vendedora da vez e para os administradores.</p>
     </section>
   )
 }
