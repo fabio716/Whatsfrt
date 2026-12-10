@@ -54,8 +54,10 @@ export default function SiteOfertasPainel() {
     setTestando(true); setTesteEmail("")
     try {
       const r = await fetch("/api/admin/email-teste", { method: "POST" })
-      const d = (await r.json().catch(() => ({}))) as { erro?: string; para?: string }
-      setTesteEmail(r.ok ? `✅ E-mail de teste enviado para ${d.para}. Confira a caixa de entrada (e o spam).` : `⚠️ ${d.erro ?? "Não foi possível enviar."}`)
+      const d = (await r.json().catch(() => ({}))) as { erro?: string; error?: string; para?: string }
+      setTesteEmail(r.ok
+        ? `✅ E-mail de teste enviado para ${d.para}. Confira a caixa de entrada (e o spam).`
+        : `⚠️ ${d.erro ?? d.error ?? (r.status === 504 || r.status === 502 ? "O servidor de e-mail demorou demais para responder." : "Não foi possível enviar.")} (código ${r.status})`)
     } catch { setTesteEmail("⚠️ Falha de conexão.") }
     finally { setTestando(false) }
   }

@@ -18,7 +18,10 @@ function smtp(): nodemailer.Transporter {
       port: porta,
       secure: porta === 465,
       auth: { user: process.env.SMTP_USER!.trim(), pass: process.env.SMTP_PASS! },
+      // Tempo máximo em cada etapa: nada fica pendurado (o painel espera a resposta).
       connectionTimeout: 15_000,
+      greetingTimeout: 15_000,
+      socketTimeout: 20_000,
     })
   }
   return transporte
@@ -50,8 +53,12 @@ export async function testarEmail(para: string): Promise<string | null> {
   if (!emailConfigurado()) return "O e-mail (SMTP) não está configurado no servidor."
   try {
     await smtp().verify()
+    console.log(`[EMAIL] login no SMTP ok (${process.env.SMTP_HOST})`)
   } catch (err) {
-    return `O servidor de e-mail recusou o login: ${err instanceof Error ? err.message : String(err)}`
+    const msg = err instanceof Error ? err.message : String(err)
+    console.error(`[EMAIL] login no SMTP falhou (${process.env.SMTP_HOST}):`, msg)
+    transporte = null // próxima tentativa recria a conexão (ex.: depois de trocar o servidor)
+    return `O servidor de e-mail (${process.env.SMTP_HOST}) recusou ou não respondeu: ${msg}`
   }
   const ok = await enviarEmail([para], "✅ Teste de e-mail do FRTWhats", "Se você recebeu este e-mail, os avisos de proposta do site (MAX) estão funcionando.")
   return ok ? null : "O login funcionou, mas o envio falhou. Veja o registro do servidor."
