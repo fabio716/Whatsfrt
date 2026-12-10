@@ -40,12 +40,13 @@ const DEPT_CFG: Record<string, { label: string; cls: string }> = {
   POS_VENDAS:             { label: "Pós-Vendas",            cls: "bg-lime-50 text-lime-700 ring-lime-200" },
   SECRETARIA_ASSISTENCIA: { label: "Secretária Assistência", cls: "bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-200" },
   TECNICOS_ASSISTENCIA:   { label: "Técnicos Assistência",  cls: "bg-slate-100 text-slate-700 ring-slate-200" },
+  ADMINISTRATIVO:         { label: "Administrativo",        cls: "bg-indigo-50 text-indigo-700 ring-indigo-200" },
 }
 
 // Departamentos exibidos nos dropdowns (ordem curada)
 const DEPT_OPTIONS = [
   "VENDAS", "SUPORTE", "FINANCEIRO", "EXPEDICAO", "POS_VENDAS",
-  "SECRETARIA_ASSISTENCIA", "TECNICOS_ASSISTENCIA", "GERENCIA",
+  "SECRETARIA_ASSISTENCIA", "TECNICOS_ASSISTENCIA", "ADMINISTRATIVO", "GERENCIA",
 ] as const
 
 // ─── Sub-components ────────────────────────────────────────────────────────────
