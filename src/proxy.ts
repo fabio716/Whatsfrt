@@ -21,6 +21,7 @@ function getSecret(): Uint8Array {
 // admin-only via gate interno das respectivas rotas).
 const ADMIN_ONLY_PREFIXES = [
   "/admin/metrics",
+  "/admin/conversas-site",
   "/admin/users",
   "/admin/ura",
   "/admin/ura-motor",

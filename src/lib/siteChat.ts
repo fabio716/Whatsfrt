@@ -18,7 +18,7 @@ import { ACOLHIMENTO_MAX, PERSONA_MAX, VENDA_MAX, blocoFerias, blocoOfertas, mar
 import { equipeAtendendoAgora } from "@/lib/atendenteVirtual"
 
 const MODEL = "claude-opus-5"
-const GUARDA_S = 7 * 24 * 3600
+const GUARDA_S = 30 * 24 * 3600 // 30 dias: o administrador acompanha em "Conversas do site"
 const MAX_TURNOS = 30 // mensagens guardadas por conversa (as mais recentes)
 export const MAX_TEXTO = 500
 const POR_VISITANTE_DIA = 40
@@ -31,7 +31,7 @@ export const MAX_OFERTAS = 3000
 const MAX_CUTUCADAS = 2 // mensagens que o MAX puxa sozinho por conversa (silêncio / saindo)
 export type Evento = "silencio" | "saida"
 
-export interface Turno { de: "visitante" | "max"; texto: string; em: number }
+export interface Turno { de: "visitante" | "max"; texto: string; em: number; pagina?: string; cupom?: string; proposta?: boolean }
 export interface RespostaSite { resposta: string; figurinha: string | null; whatsapp: boolean; resumo: string; cupom: string | null; proposta?: boolean; voz?: string | null }
 
 export function siteChatLigado(): boolean {
@@ -175,7 +175,7 @@ export async function responderVisitante(sessao: string, texto: string, pagina: 
   const turnos = await lerConversa(sessao)
   // A saudação do widget aparece só na tela: entra na memória para a IA saber o que "ela" já disse.
   if (turnos.length === 0) turnos.push({ de: "max", texto: "Opa! Eu sou o MAX, da FRT 👋 Me conta: o que você está procurando hoje?", em: Date.now() })
-  if (!evento) turnos.push({ de: "visitante", texto, em: Date.now() })
+  if (!evento) turnos.push({ de: "visitante", texto, em: Date.now(), ...(pagina ? { pagina: pagina.slice(0, 300) } : {}) })
   const { precos, assistencia } = await baseDeConhecimento()
   const [liberados, equipe, ferias] = await Promise.all([ofertasDoMax(`site:${sessao}`), equipeAtendendoAgora(), blocoFerias()])
   const jaPediuMeta = turnos.some((t) => t.de === "max" && /meta/i.test(t.texto))
@@ -237,7 +237,32 @@ export async function responderVisitante(sessao: string, texto: string, pagina: 
     saida = { resposta: "Tive um probleminha para responder agora. 😅 Fale com a nossa equipe pelo WhatsApp que eles te ajudam!", figurinha: null, whatsapp: true, resumo: "", cupom: null }
   }
   if (saida.cupom && liberados.fecharAgora && saida.cupom === liberados.fecharAgora) await marcarFecharAgora(`site:${sessao}`)
-  turnos.push({ de: "max", texto: (saida.figurinha ? "[figurinha] " : "") + saida.resposta, em: Date.now() })
+  turnos.push({ de: "max", texto: (saida.figurinha ? "[figurinha] " : "") + saida.resposta, em: Date.now(), ...(saida.cupom ? { cupom: saida.cupom } : {}), ...(saida.proposta ? { proposta: true } : {}) })
   await gravarConversa(sessao, turnos)
   return { ...saida, voz: await prepararFala(saida.resposta) }
+}
+
+// ─── Painel "Conversas do site" (admin) ─────────────────────────────────────
+export interface ResumoConversa { id: string; inicio: number; fim: number; perguntas: number; primeira: string; pagina: string; cupom: string; proposta: boolean }
+
+export async function listarConversas(limite = 300): Promise<ResumoConversa[]> {
+  const chaves = (await redis.keys("site:conv:*")).slice(0, 2000)
+  const lista: ResumoConversa[] = []
+  for (const k of chaves) {
+    try {
+      const t = JSON.parse((await redis.get(k)) ?? "[]") as Turno[]
+      const vis = t.filter((x) => x.de === "visitante")
+      if (!Array.isArray(t) || vis.length === 0) continue
+      lista.push({
+        id: k.slice("site:conv:".length),
+        inicio: t[0].em, fim: t[t.length - 1].em,
+        perguntas: vis.length,
+        primeira: vis[0].texto.slice(0, 160),
+        pagina: [...vis].reverse().find((x) => x.pagina)?.pagina ?? "",
+        cupom: t.find((x) => x.cupom)?.cupom ?? "",
+        proposta: t.some((x) => x.proposta),
+      })
+    } catch { /* conversa ilegível: pula */ }
+  }
+  return lista.sort((a, b) => b.fim - a.fim).slice(0, limite)
 }

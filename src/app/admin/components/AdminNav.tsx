@@ -105,6 +105,12 @@ const NAV_GROUPS: NavGroup[] = [
         icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">🧑‍💼</span>,
       },
       {
+        href: "/admin/conversas-site",
+        label: "Conversas do site",
+        roles: ["ADMIN"],
+        icon: <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">💬</span>,
+      },
+      {
         href: "/admin/modelos",
         label: "Modelos de mensagem",
         roles: ["ADMIN"],
