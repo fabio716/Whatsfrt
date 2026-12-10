@@ -7,10 +7,14 @@
 // ═══════════════════════════════════════════════════════════════════════════
 export interface OfertaCupom { ativo: boolean; codigo: string; desconto: string; produtos: string; validade: string }
 export interface OfertaFrete { ativo: boolean; condicao: string; codigo: string }
-export interface OfertasSite { cupom: OfertaCupom; frete: OfertaFrete; fecharAgora: OfertaCupom; observacoes: string }
+// Promoção por categoria (o administrador "programa" o MAX): desconto ou frete grátis numa
+// categoria/produtos, com condição, cupom opcional (vazio = automático no carrinho) e validade.
+export interface Promocao { ativo: boolean; tipo: "desconto" | "frete"; categoria: string; desconto: string; condicao: string; codigo: string; validade: string }
+export const MAX_PROMOCOES = 20
+export interface OfertasSite { cupom: OfertaCupom; frete: OfertaFrete; fecharAgora: OfertaCupom; promocoes: Promocao[]; observacoes: string }
 
 const vazioCupom = (): OfertaCupom => ({ ativo: false, codigo: "", desconto: "", produtos: "", validade: "" })
-export const OFERTAS_VAZIAS = (): OfertasSite => ({ cupom: vazioCupom(), frete: { ativo: false, condicao: "", codigo: "" }, fecharAgora: vazioCupom(), observacoes: "" })
+export const OFERTAS_VAZIAS = (): OfertasSite => ({ cupom: vazioCupom(), frete: { ativo: false, condicao: "", codigo: "" }, fecharAgora: vazioCupom(), promocoes: [], observacoes: "" })
 
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\r\n?/g, "\n").trim().slice(0, max) : "")
 const codigo = (v: unknown) => txt(v, 30).toUpperCase().replace(/[^A-Z0-9_-]/g, "")
@@ -31,6 +35,14 @@ export function lerOfertas(bruto: string | null | undefined): OfertasSite {
       cupom: lerCupom(o.cupom),
       frete: { ativo: f.ativo === true, condicao: txt(f.condicao, 200), codigo: codigo(f.codigo) },
       fecharAgora: lerCupom(o.fecharAgora),
+      promocoes: (Array.isArray(o.promocoes) ? o.promocoes : []).slice(0, MAX_PROMOCOES).map((x) => {
+        const p = (x && typeof x === "object" ? x : {}) as Record<string, unknown>
+        return {
+          ativo: p.ativo === true, tipo: p.tipo === "frete" ? "frete" as const : "desconto" as const,
+          categoria: txt(p.categoria, 120), desconto: txt(p.desconto, 60), condicao: txt(p.condicao, 160),
+          codigo: codigo(p.codigo), validade: data(p.validade),
+        }
+      }),
       observacoes: txt(o.observacoes, 1000),
     }
   } catch {
@@ -47,6 +59,12 @@ export function conferirOfertas(o: OfertasSite): string | null {
   }
   if (o.cupom.ativo && o.fecharAgora.ativo && o.cupom.codigo === o.fecharAgora.codigo) return "O cupom da oferta para fechar agora precisa ser diferente do cupom normal."
   if (o.frete.ativo && !o.frete.condicao) return "Frete grátis: escreva a condição (ex.: em toda a loja, ou acima de R$ 1.000)."
+  for (const [i, p] of o.promocoes.entries()) {
+    if (!p.ativo) continue
+    if (!p.categoria) return `Promoção ${i + 1}: informe a categoria ou os produtos.`
+    if (p.tipo === "desconto" && !p.desconto) return `Promoção ${i + 1}: informe o desconto (ex.: 10% ou R$ 100).`
+    if (p.codigo && p.codigo.length < 4) return `Promoção ${i + 1}: o código do cupom precisa ter pelo menos 4 caracteres (ou deixe vazio se for automático).`
+  }
   return null
 }
 
@@ -72,6 +90,14 @@ export function ofertasParaIa(o: OfertasSite, fecharAgoraUsada: boolean, agora: 
     else {
       linhas.push(`3) OFERTA PARA FECHAR AGORA (a carta final, exclusiva e única para este cliente): CUPOM ${o.fecharAgora.codigo}: ${o.fecharAgora.desconto} de desconto${o.fecharAgora.produtos ? ` em: ${o.fecharAgora.produtos}` : ""}${o.fecharAgora.validade ? ` (válido até ${dataBr(o.fecharAgora.validade)})` : ""}. Só use DEPOIS das outras cartas, quando ele estiver quase desistindo; apresente como condição especial "só pra você, só agora".`)
       codigos.push(o.fecharAgora.codigo)
+    }
+  }
+  const promos = o.promocoes.filter((p) => p.ativo && !vencido(p.validade, agora))
+  if (promos.length) {
+    linhas.push("PROMOÇÕES POR CATEGORIA (ofereça a da CATEGORIA do produto que o cliente quer; uma carta de cada vez, como as outras ofertas):")
+    for (const p of promos) {
+      linhas.push(`- ${p.tipo === "frete" ? "FRETE GRÁTIS" : `${p.desconto} DE DESCONTO`} em ${p.categoria}${p.condicao ? ` (${p.condicao})` : ""}${p.codigo ? ` — cupom ${p.codigo}` : " — automático no carrinho (sem cupom)"}${p.validade ? `, válido até ${dataBr(p.validade)}` : ""}.`)
+      if (p.codigo) codigos.push(p.codigo)
     }
   }
   if (o.observacoes) linhas.push(`OBSERVAÇÕES DA FRT: ${o.observacoes}`)

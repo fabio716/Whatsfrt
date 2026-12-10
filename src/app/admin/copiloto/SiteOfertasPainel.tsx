@@ -7,7 +7,12 @@ import { useEffect, useState } from "react"
 // Com a API da loja ligada, cada cupom é conferido na loja.
 
 interface Cupom { ativo: boolean; codigo: string; desconto: string; produtos: string; validade: string }
-interface Ofertas { cupom: Cupom; frete: { ativo: boolean; condicao: string; codigo: string }; fecharAgora: Cupom; observacoes: string }
+interface Promocao { ativo: boolean; tipo: "desconto" | "frete"; categoria: string; desconto: string; condicao: string; codigo: string; validade: string }
+interface Ofertas { cupom: Cupom; frete: { ativo: boolean; condicao: string; codigo: string }; fecharAgora: Cupom; promocoes: Promocao[]; observacoes: string }
+
+// Sugestões de categoria (pode escrever qualquer outra).
+const CATEGORIAS = ["Contadoras de cédulas", "Contadoras mistas (MIX)", "Validadora S8000", "Detectores de notas falsas", "Fragmentadoras", "Contadoras de moedas", "Peças e acessórios", "Toda a loja"]
+const NOVA_PROMOCAO = (): Promocao => ({ ativo: true, tipo: "desconto", categoria: "", desconto: "", condicao: "", codigo: "", validade: "" })
 interface Estado { ofertas: Ofertas; updatedAt: string | null; updatedBy: string | null; ligado: boolean; situacao: string; equipeOnline: boolean }
 
 const campo = "mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-[13.5px] font-normal"
@@ -119,6 +124,37 @@ export default function SiteOfertasPainel() {
         <Chave ligado={o.fecharAgora.ativo} onChange={(v) => setO({ ...o, fecharAgora: { ...o.fecharAgora, ativo: v } })} rotulo="3. MAX tem oferta para fechar agora" />
         <p className="mt-1 text-[12px] text-zinc-500">A última carta: só quando o cliente está quase desistindo, como condição &quot;só pra você, só agora&quot;. <strong>Cada cliente recebe uma vez só</strong> (não se repete com ele).</p>
         <CamposCupom c={o.fecharAgora} set={(c) => setO({ ...o, fecharAgora: c })} exemploCodigo="MAX10AGORA" exemploDesconto="10%" />
+      </div>
+
+      <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-3">
+        <p className="text-[14px] font-semibold text-zinc-800">🏷️ Promoções por categoria</p>
+        <p className="mt-1 text-[12px] text-zinc-500">O MAX oferece a promoção da categoria do produto que o cliente está olhando. Sem cupom = já aplicada no carrinho. Crie a promoção na loja antes.</p>
+        <datalist id="max-categorias">{CATEGORIAS.map((c) => <option key={c} value={c} />)}</datalist>
+        <div className="mt-2 space-y-2">
+          {(o.promocoes ?? []).map((p, i) => {
+            const mudar = (parte: Partial<Promocao>) => setO({ ...o, promocoes: o.promocoes.map((x, j) => (j === i ? { ...x, ...parte } : x)) })
+            return (
+              <div key={i} className={`grid gap-2 rounded-lg border bg-white p-2.5 sm:grid-cols-12 ${p.ativo ? "border-zinc-200" : "border-zinc-100 opacity-60"}`}>
+                <label className="flex items-center gap-1.5 text-[12px] font-semibold text-zinc-700 sm:col-span-2">
+                  <input type="checkbox" checked={p.ativo} onChange={(e) => mudar({ ativo: e.target.checked })} className="h-4 w-4 accent-emerald-600" /> Ligada
+                </label>
+                <select value={p.tipo} onChange={(e) => mudar({ tipo: e.target.value as Promocao["tipo"] })} className="rounded-lg border border-zinc-300 px-2 py-1.5 text-[13px] sm:col-span-3" aria-label="Tipo">
+                  <option value="desconto">💸 Desconto</option>
+                  <option value="frete">🚚 Frete grátis</option>
+                </select>
+                <input list="max-categorias" value={p.categoria} onChange={(e) => mudar({ categoria: e.target.value })} maxLength={120} placeholder="Categoria ou produtos" className="rounded-lg border border-zinc-300 px-2 py-1.5 text-[13px] sm:col-span-7" aria-label="Categoria" />
+                {p.tipo === "desconto" && <input value={p.desconto} onChange={(e) => mudar({ desconto: e.target.value })} maxLength={60} placeholder="Desconto (ex.: 10%)" className="rounded-lg border border-zinc-300 px-2 py-1.5 text-[13px] sm:col-span-3" aria-label="Desconto" />}
+                <input value={p.condicao} onChange={(e) => mudar({ condicao: e.target.value })} maxLength={160} placeholder="Condição (ex.: acima de R$ 1.000, só no Pix)" className={`rounded-lg border border-zinc-300 px-2 py-1.5 text-[13px] ${p.tipo === "desconto" ? "sm:col-span-4" : "sm:col-span-7"}`} aria-label="Condição" />
+                <input value={p.codigo} onChange={(e) => mudar({ codigo: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "") })} maxLength={30} placeholder="Cupom (vazio = automático)" className="rounded-lg border border-zinc-300 px-2 py-1.5 font-mono text-[13px] uppercase sm:col-span-3" aria-label="Cupom" />
+                <input type="date" value={p.validade} onChange={(e) => mudar({ validade: e.target.value })} className="rounded-lg border border-zinc-300 px-2 py-1.5 text-[13px] sm:col-span-2" aria-label="Válido até" />
+                <button type="button" onClick={() => setO({ ...o, promocoes: o.promocoes.filter((_, j) => j !== i) })} className="rounded-lg px-2 py-1.5 text-[12px] font-semibold text-red-600 hover:bg-red-50 sm:col-span-12 sm:justify-self-end">Remover</button>
+              </div>
+            )
+          })}
+        </div>
+        {(o.promocoes ?? []).length < 20 && (
+          <button type="button" onClick={() => setO({ ...o, promocoes: [...(o.promocoes ?? []), NOVA_PROMOCAO()] })} className="mt-2 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-emerald-700 hover:bg-emerald-50">+ Adicionar promoção</button>
+        )}
       </div>
 
       <label className="mt-3 block text-[12.5px] font-semibold text-zinc-700">Observações para o MAX <span className="font-normal text-zinc-400">(opcional)</span>
