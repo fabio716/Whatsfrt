@@ -7,6 +7,7 @@ import { redis } from "@/lib/redis"
 import { prisma } from "@/lib/prisma"
 import { cuponsDaLoja, orbitaLigada } from "@/lib/orbita"
 import { lerOfertas, ofertasParaIa, type OfertasSite } from "@/lib/siteOfertas"
+import { datasDasFerias, feriasAtuais } from "@/lib/ferias"
 
 export const ID_OFERTAS_MAX = "max_site_ofertas"
 
@@ -77,4 +78,18 @@ export function blocoOfertas(of: { texto: string; codigos: string[]; situacao: s
   return `OFERTAS DO MAX (as únicas que você pode oferecer):\n${of.texto || "(nenhuma cadastrada — não ofereça cupom, desconto nem frete grátis)"}\n` +
     (of.situacao ? `SITUAÇÃO DOS CUPONS NA LOJA (conferida agora):\n${of.situacao}\n` : "") +
     `CÓDIGOS DE CUPOM QUE VOCÊ PODE ENTREGAR: ${of.codigos.join(", ") || "NENHUM"}\n`
+}
+
+// Férias coletivas em curso (valendo para todos, fora do modo teste): o MAX é a loja inteira.
+// Vazio = não é férias.
+export async function blocoFerias(agora: Date = new Date()): Promise<string> {
+  const f = await feriasAtuais(agora)
+  if (!f || f.teste) return ""
+  const d = datasDasFerias(f)
+  return `FÉRIAS COLETIVAS DA FRT: de ${d.de} a ${d.ate}. A equipe volta ${d.volta}. Durante as férias VOCÊ é a loja inteira: não há vendedoras nem técnicos atendendo.
+- O SITE CONTINUA VENDENDO: feche a compra pelo link do produto. A EXPEDIÇÃO está parada: todo pedido feito agora é ENVIADO A PARTIR DE ${d.volta}. Diga isso com naturalidade sempre que falar de compra, prazo ou entrega (nunca prometa envio antes).
+- URGÊNCIA VERDADEIRA: as OFERTAS DO MAX de férias valem só no período (confira a validade de cada uma). Use isso como argumento: "comprando agora você garante a condição de férias, e ele sai logo na volta".
+- Quem precisar de pessoa (proposta para empresa, revenda, negociação fora das ofertas): ofereça a PROPOSTA ESPECIAL (formulário) — a equipe responde a partir de ${d.volta}. Não prometa retorno antes.
+- Assistência: faça o passo a passo da base com todo o cuidado; se não resolver, tranquilize e diga que a equipe técnica cuida a partir de ${d.volta} (pelo WhatsApp da central).
+- Clima de festas: deseje boas festas com carinho quando fizer sentido (Feliz Natal até 25/12; Feliz Ano Novo depois), sem exagerar.`
 }

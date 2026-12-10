@@ -14,7 +14,7 @@ import { checkRateLimit } from "@/lib/rateLimit"
 import { ASSISTENCIA_BASE, ID_ASSISTENCIA } from "@/lib/assistenciaBase"
 import { prepararFala } from "@/lib/vozMax"
 import { FATOS_PRODUTOS } from "@/lib/fatosProdutos"
-import { ACOLHIMENTO_MAX, PERSONA_MAX, VENDA_MAX, blocoOfertas, marcarFecharAgora, ofertasDoMax, regraDaEquipe } from "@/lib/maxPersona"
+import { ACOLHIMENTO_MAX, PERSONA_MAX, VENDA_MAX, blocoFerias, blocoOfertas, marcarFecharAgora, ofertasDoMax, regraDaEquipe } from "@/lib/maxPersona"
 import { equipeAtendendoAgora } from "@/lib/atendenteVirtual"
 
 const MODEL = "claude-opus-5"
@@ -177,7 +177,7 @@ export async function responderVisitante(sessao: string, texto: string, pagina: 
   if (turnos.length === 0) turnos.push({ de: "max", texto: "Opa! Eu sou o MAX, da FRT 👋 Me conta: o que você está procurando hoje?", em: Date.now() })
   if (!evento) turnos.push({ de: "visitante", texto, em: Date.now() })
   const { precos, assistencia } = await baseDeConhecimento()
-  const [liberados, equipe] = await Promise.all([ofertasDoMax(`site:${sessao}`), equipeAtendendoAgora()])
+  const [liberados, equipe, ferias] = await Promise.all([ofertasDoMax(`site:${sessao}`), equipeAtendendoAgora(), blocoFerias()])
   const jaPediuMeta = turnos.some((t) => t.de === "max" && /meta/i.test(t.texto))
   const permitidas = figurinhasDoDia().filter((f) => f !== "ajudaComMeta" || !jaPediuMeta)
   // Figurinha no máximo 1 a cada 4 respostas do MAX.
@@ -206,7 +206,7 @@ export async function responderVisitante(sessao: string, texto: string, pagina: 
           `AGORA: ${agora} (Brasília). Página do site em que o visitante está: ${pagina || "(não informada)"}\n` +
           `FIGURINHAS PERMITIDAS AGORA: ${podeFigurinha ? permitidas.join(", ") : "NENHUMA (já usou há pouco)"}\n` +
           (jaPediuMeta ? "Você JÁ pediu ajuda com a meta nesta conversa: não peça de novo.\n" : "") + "\n" +
-          blocoOfertas(liberados) + `${regraDaEquipe(equipe.online, equipe.volta)}\n\n` +
+          blocoOfertas(liberados) + `${regraDaEquipe(equipe.online, equipe.volta)}\n\n` + (ferias ? `${ferias}\n\n` : "") +
           `<conversa> (mais antiga → mais recente)\n${conversa}\n</conversa>\n\n` +
           (evento === "silencio"
             ? "O VISITANTE PAROU DE RESPONDER há um tempo, com a janela aberta. Puxe a conversa de volta com UMA mensagem curta e simpática, puxando para o fechamento (próximo argumento da lista de FECHAMENTO que você ainda não usou). Se ainda não sabe o que ele precisa, só pergunte de forma leve.\n"
