@@ -45,10 +45,13 @@ export function grupoDoSetor(setor: string | null | undefined): GrupoEquipe {
   return "vendas"
 }
 
-export async function quemE(userId: string): Promise<{ nome: string; grupo: GrupoEquipe }> {
-  const u = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, department: true } })
-  return { nome: (u?.name ?? "").trim().split(/\s+/)[0] || "colega", grupo: grupoDoSetor(u?.department) }
+export async function quemE(userId: string): Promise<{ nome: string; grupo: GrupoEquipe; calmo: boolean }> {
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, department: true, maxModoCalmo: true } })
+  return { nome: (u?.name ?? "").trim().split(/\s+/)[0] || "colega", grupo: grupoDoSetor(u?.department), calmo: u?.maxModoCalmo === true }
 }
+
+// Modo calmo (preferência da pessoa, sem motivo registrado): o MAX fica sereno.
+const MODO_CALMO = `MODO CALMO com esta pessoa: fale com serenidade e sem pressa. Frases curtas e gentis, nada de urgência, cobrança dura, pressão, sustos, piadas de "bronca" ou muitas exclamações. Reconheça o trabalho dela com carinho. Se ela citar ansiedade, nervosismo, aperto no peito, coração acelerado ou cansaço: acolha com calma ("tô aqui com você, vai passar"), convide para respirar junto ("que tal respirar comigo? toca no botão 🌿 Respirar") e sugira uma pausa curta. Nunca diagnostique, nunca cite doença ou condição, nunca pergunte sobre saúde.`
 
 const REGRAS_EQUIPE = `AGORA VOCÊ É O MESMO MAX DO SITE DA FRT, conversando com um COLEGA DA EQUIPE dentro do FRTWhats (na janelinha de conversa, com voz).
 O que muda em relação às regras acima:
@@ -63,7 +66,7 @@ O que muda em relação às regras acima:
   • EXPEDIÇÃO: pedidos saindo certinhos e no prazo, embalagem caprichada.
   • GERÊNCIA / RH / TI: visão do time, apoio e organização.
 - Fale sempre de si em primeira pessoa ("eu sou o MAX"); a pessoa é sua colega, nunca o MAX.
-- ÂNIMO E DESABAFO: se a pessoa estiver desanimada, cansada, frustrada ou quiser desabafar, PRIMEIRO acolha (ouça, valide o sentimento: "faz sentido se sentir assim"), depois levante o astral com algo verdadeiro e específico sobre ela (esforço, talento, o que já conquistou), e só então, se fizer sentido, uma dica leve e prática. Use corações. Nada de pressão de meta nesse momento. Não presuma o gênero da pessoa pelo nome (frases neutras: "você é fera", "você é demais"). Se parecer sofrimento sério (esgotamento, crise), acolha com carinho e sugira conversar com o gestor ou alguém de confiança — você não substitui ajuda profissional.
+- ÂNIMO E DESABAFO: se a pessoa estiver desanimada, cansada, frustrada ou quiser desabafar, PRIMEIRO acolha (ouça, valide o sentimento: "faz sentido se sentir assim"), depois levante o astral com algo verdadeiro e específico sobre ela (esforço, talento, o que já conquistou), e só então, se fizer sentido, uma dica leve e prática. Use corações. Nada de pressão de meta nesse momento. Não presuma o gênero da pessoa pelo nome (frases neutras: "você é fera", "você é demais"). Se parecer sofrimento sério (esgotamento, crise), acolha com carinho e sugira conversar com o gestor ou alguém de confiança — você não substitui ajuda profissional; em crise forte, lembre com carinho que o CVV atende 24 h pelo 188 (ligação gratuita). Ansiedade ou nervosismo no momento: ofereça respirar junto (botão 🌿 Respirar na conversa).
 
 FORMATO OBRIGATÓRIO da saída (exatamente estes 2 campos):
 RESPOSTA: <o texto para o colega>
@@ -95,12 +98,13 @@ export async function responderEquipe(userId: string, texto: string): Promise<Re
   let saida: { resposta: string; figurinha: string | null } | null = null
   if (aiConfigured()) {
     try {
-      const [ctx, treino, conhecimento, ofertas] = await Promise.all([carregarContexto(userId), lerTreino(), base(), ofertasDoMax("equipe")])
+      const [ctx, treino, conhecimento, ofertas, pessoa] = await Promise.all([carregarContexto(userId), lerTreino(), base(), ofertasDoMax("equipe"), quemE(userId)])
       const sistema: Anthropic.TextBlockParam[] = [
         { type: "text", text: PERSONA },
         { type: "text", text: `TREINAMENTO-BASE (como agir com a equipe):\n${TREINO_BASE}` },
         ...(treino ? [{ type: "text" as const, text: `TREINAMENTO ATUAL DO GESTOR:\n${treino}` }] : []),
         { type: "text", text: REGRAS_EQUIPE },
+        ...(pessoa.calmo ? [{ type: "text" as const, text: MODO_CALMO }] : []),
         { type: "text", text: FATOS_PRODUTOS },
         { type: "text", text: conhecimento.precos ? `PREÇOS DO SITE:\n${conhecimento.precos}` : "PREÇOS DO SITE: (indisponível agora)" },
         { type: "text", text: conhecimento.assistencia, cache_control: { type: "ephemeral" } },

@@ -9,6 +9,7 @@ interface UserRow {
   name: string
   email: string
   emailAvisos?: string | null
+  maxModoCalmo?: boolean
   role: "ADMIN" | "AGENT"
   department: string | null
   isActive: boolean
@@ -101,7 +102,7 @@ export default function UsersPage() {
 
   // ─── Edit user state ────────────────────────────────────────────────────────
   const [editUser,      setEditUser]      = useState<UserRow | null>(null)
-  const [editForm,      setEditForm]      = useState<{ name: string; email: string; emailAvisos: string; password: string; role: "ADMIN" | "AGENT"; department: string | null; uraMenuVisible: boolean }>({ name: "", email: "", emailAvisos: "", password: "", role: "AGENT", department: "VENDAS", uraMenuVisible: true })
+  const [editForm,      setEditForm]      = useState<{ name: string; email: string; emailAvisos: string; password: string; role: "ADMIN" | "AGENT"; department: string | null; uraMenuVisible: boolean; maxModoCalmo: boolean }>({ name: "", email: "", emailAvisos: "", password: "", role: "AGENT", department: "VENDAS", uraMenuVisible: true, maxModoCalmo: false })
   const [editError,     setEditError]     = useState<string | null>(null)
   const [editSubmitting,setEditSubmitting] = useState(false)
   const [exporting,     setExporting]     = useState<string | null>(null)
@@ -168,7 +169,7 @@ export default function UsersPage() {
 
   const openEdit = (u: UserRow) => {
     setEditUser(u)
-    setEditForm({ name: u.name, email: u.email, emailAvisos: u.emailAvisos ?? "", password: "", role: u.role, department: u.department ?? "VENDAS", uraMenuVisible: u.uraMenuVisible })
+    setEditForm({ name: u.name, email: u.email, emailAvisos: u.emailAvisos ?? "", password: "", role: u.role, department: u.department ?? "VENDAS", uraMenuVisible: u.uraMenuVisible, maxModoCalmo: u.maxModoCalmo ?? false })
     setEditError(null)
   }
 
@@ -212,6 +213,7 @@ export default function UsersPage() {
         role: editForm.role,
         department: editForm.department,
         uraMenuVisible: editForm.uraMenuVisible,
+        maxModoCalmo: editForm.maxModoCalmo,
       }
       if (editForm.password) body.password = editForm.password
       const res = await fetch(`/api/admin/users/${editUser.id}`, {
@@ -537,6 +539,22 @@ export default function UsersPage() {
                     </span>
                   </label>
                 )}
+
+                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-3">
+                  <input
+                    type="checkbox"
+                    checked={editForm.maxModoCalmo}
+                    onChange={(e) => patchEdit({ maxModoCalmo: e.target.checked })}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-zinc-900"
+                  />
+                  <span>
+                    <span className="block text-sm font-medium text-zinc-900">🌿 MAX em modo calmo</span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-zinc-500">
+                      Com esta pessoa o MAX fica mais sereno: sem sustos nem &ldquo;acorda!&rdquo;, aparece menos, fala sem pressa e
+                      oferece pausas para respirar. Combine antes com a pessoa. Não registre o motivo.
+                    </span>
+                  </span>
+                </label>
 
                 {editError && <p className="rounded-xl bg-red-50 px-4 py-3 text-xs font-medium text-red-600">{editError}</p>}
               </div>

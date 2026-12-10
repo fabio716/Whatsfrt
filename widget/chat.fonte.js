@@ -19,7 +19,7 @@
   // Modo equipe: o mesmo MAX dentro do FRTWhats, para os funcionários (sem venda, sem WhatsApp).
   var EQUIPE = !!(script && (script.getAttribute("data-modo") === "equipe" || /[?&]modo=equipe\b/.test(script.src)))
   if (EQUIPE) API = SERVIDOR + "/api/max/equipe"
-  var saudacaoEquipe = "", vozSaudacaoEquipe = null
+  var saudacaoEquipe = "", vozSaudacaoEquipe = null, calmoEquipe = false
   var COR = "#0b5cad"
   var VERDE = "#25D366"
   var SILENCIO_MS = 40000 // visitante parado depois da resposta do MAX → o MAX puxa a conversa
@@ -133,6 +133,13 @@
     ".form .bts{display:flex;gap:6px}.form .bts button{flex:1;border:0;border-radius:16px;padding:9px;font-weight:700;font-size:13px;cursor:pointer}" +
     ".form .ok{background:" + COR + ";color:#fff}.form .ok:disabled{opacity:.45;cursor:default}.form .nao{background:#eef1f5;color:#555}" +
     ".form .erro{color:#b91c1c;font-size:12px}" +
+    ".respira{align-self:stretch;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:14px;padding:14px;display:flex;flex-direction:column;align-items:center;gap:10px;animation:surge .3s ease}" +
+    ".respira .bola{width:70px;height:70px;border-radius:50%;background:radial-gradient(circle,#6ee7b7,#10b981);transition:transform 4s ease-in-out;transform:scale(.6)}" +
+    ".respira .txt{font-size:15px;font-weight:700;color:#065f46}" +
+    ".respira .sub{font-size:12px;color:#047857}" +
+    ".respira button{border:0;background:#fff;color:#065f46;border-radius:14px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer}" +
+    ".entrada.suave{animation:aparece 1.2s ease}" +
+    "@keyframes aparece{from{opacity:0}to{opacity:1}}" +
     ".rodape{background:#fff;border-top:1px solid #e3e6ea;padding:8px}" +
     ".linha{display:flex;gap:8px}" +
     ".linha textarea{flex:1;resize:none;border:1px solid #cfd5dc;border-radius:20px;padding:9px 14px;font-size:14px;height:40px;max-height:96px;outline:none}" +
@@ -214,7 +221,7 @@
   function mostrarEntrada(texto, figura, botoes, aoAbrirDiz) {
     if (aberto) return
     tirarEntrada()
-    entrada = el("div", "entrada")
+    entrada = el("div", calmoEquipe ? "entrada suave" : "entrada")
     var fala = el("div", "fala"); fala.style.position = "relative"
     comLinks(fala, texto)
     var x = el("button", "x", "×"); x.setAttribute("aria-label", "Fechar"); x.addEventListener("click", tirarEntrada)
@@ -357,6 +364,27 @@
     msgs.appendChild(f); rolar()
   }
 
+  // ─── Respirar com o MAX (equipe): 4 ciclos de inspira 4 s, segura 4 s, solta 4 s ──
+  var respirando = null
+  function respirar() {
+    if (respirando) return
+    if (!aberto) abrir()
+    var card = el("div", "respira"), bola = el("div", "bola"), txt = el("div", "txt", "Vamos juntos 🌿"), sub = el("div", "sub", "Ombros soltos, olhos podem fechar.")
+    var parar = el("button", null, "Parar")
+    card.appendChild(bola); card.appendChild(txt); card.appendChild(sub); card.appendChild(parar)
+    msgs.appendChild(card); rolar()
+    var passos = [["Inspira pelo nariz…", 1], ["Segura…", 1], ["Solta devagar pela boca…", .6]], i = 0, ciclos = 0
+    function fim(texto) { clearInterval(respirando); respirando = null; card.remove(); addFig("agradecimento"); addMsg("max", texto) }
+    parar.addEventListener("click", function () { fim("Tudo bem 💙 Quando quiser, a gente respira de novo.") })
+    function passo() {
+      if (ciclos >= 4) { fim("Muito bem 💚 Fica um pouquinho nessa calma. Tô aqui se precisar."); return }
+      txt.textContent = passos[i][0]; bola.style.transform = "scale(" + passos[i][1] + ")"
+      i = (i + 1) % 3; if (i === 0) ciclos++
+      sub.textContent = "Ciclo " + Math.min(ciclos + 1, 4) + " de 4"
+    }
+    passo(); respirando = setInterval(passo, 4000)
+  }
+
   function atualizarLinks() { botaoWa.href = linkWhats(resumo); equipe.href = linkWhats(resumo) }
   // ─── Reação ao que o visitante acabou de pedir (sem IA: instantânea) ──────
   var REACOES = [
@@ -405,7 +433,9 @@
     var rot = el("em", null, r.rotulo); rot.style.cssText = "font-size:12px;color:#6b7280;margin-left:6px;font-style:normal"; d.appendChild(rot)
     msgs.appendChild(d); rolar(); return d
   }
-  function pular() { botaoMax.classList.remove("pula"); void botaoMax.offsetWidth; botaoMax.classList.add("pula") }
+  function pular() {
+    if (calmoEquipe) return // modo calmo: nada de pulos
+    botaoMax.classList.remove("pula"); void botaoMax.offsetWidth; botaoMax.classList.add("pula") }
   function selar(n) { naoLidas = n; selo.textContent = String(n); selo.style.display = n ? "flex" : "none" }
 
   // Mostra a resposta do MAX (com figurinha, cupom, corações e WhatsApp).
@@ -672,7 +702,7 @@
     if (document.hidden || aberto || entrada || janelaNaTela("[data-mascote], [role=dialog], [role=alertdialog], [aria-modal=true]")) return false
     var ativo = document.activeElement
     if (ativo && (ativo.tagName === "TEXTAREA" || ativo.tagName === "INPUT" || ativo.isContentEditable)) return false
-    return Date.now() - Number(ler("frtMaxEquipeUltima") || 0) > 20 * 60000
+    return Date.now() - Number(ler("frtMaxEquipeUltima") || 0) > (calmoEquipe ? 45 : 20) * 60000
   }
   function agendarCenaEquipe(ms) {
     clearTimeout(timerCena)
@@ -680,7 +710,8 @@
       if (podeCenaEquipe() && nomeEquipe) {
         var parado = Date.now() - ultimoMovimento > 8 * 60000
         var sorte = Math.random()
-        var tipo = parado ? "acordar" : sorte < 0.35 ? "animo" : sorte < 0.75 ? "incentivo" : "papo"
+        var tipo = calmoEquipe ? (sorte < 0.5 ? "respirar" : "calmo")
+          : parado ? "acordar" : sorte < 0.35 ? "animo" : sorte < 0.75 ? "incentivo" : "papo"
         var lista = tipo === "incentivo" ? (INCENTIVO[grupoEquipe] || INCENTIVO.vendas)
           : tipo === "animo" ? ANIMO.todos.concat(grupoEquipe === "vendas" ? ANIMO.vendas : [])
           : FALAS_EQUIPE[tipo]
@@ -689,7 +720,16 @@
           : grupoEquipe === "assistencia" ? (Math.random() < 0.5 ? "atendimentoTecnico" : "agradecimento") : "joinha"
         guardar("frtMaxEquipeUltima", String(Date.now()))
         pular()
-        if (tipo === "animo") {
+        if (tipo === "respirar" || tipo === "calmo") {
+          var calma = tipo === "respirar"
+            ? ["Que tal 1 minutinho pra respirar comigo, {nome}? 🌿", "{nome}, uma pausa curtinha pra respirar? Eu guio você 🌿"]
+            : ["{nome}, passando só pra te desejar um dia leve 💙", "Você tá indo bem, {nome}. Um passo de cada vez 🌿", "{nome}, obrigado pelo seu cuidado com o trabalho. Faz diferença 💙"]
+          mostrarEntrada(sortear(calma).replace(/\{nome\}/g, nomeEquipe), "agradecimento", [tipo === "respirar" ? "Respirar com o MAX 🌿" : "Conversar 💙", "Agora não"])
+          if (tipo === "respirar") {
+            var simResp = entrada && entrada.querySelector(".sim")
+            if (simResp) simResp.addEventListener("click", function () { setTimeout(respirar, 400) })
+          }
+        } else if (tipo === "animo") {
           mostrarEntrada(sortear(lista).replace(/\{nome\}/g, nomeEquipe), fig, ["Desabafar com o MAX ❤️", "Agora não"],
             "Tô aqui pra te ouvir, " + nomeEquipe + " 💙 Como tá sendo o seu dia? Pode falar à vontade, fica só entre a gente.")
           coracoesNaEntrada()
@@ -699,7 +739,7 @@
         var esta = entrada
         setTimeout(function () { if (entrada === esta) tirarEntrada() }, 20000)
       }
-      agendarCenaEquipe((20 + Math.random() * 5) * 60000)
+      agendarCenaEquipe(calmoEquipe ? (45 + Math.random() * 15) * 60000 : (20 + Math.random() * 5) * 60000)
     }, ms)
   }
 
@@ -709,13 +749,17 @@
     saudacaoEquipe = (d && d.saudacao) || ""
     vozSaudacaoEquipe = (d && d.vozSaudacao) || null
     botaoWa.style.display = "none"; equipe.style.display = "none"; linkProposta.style.display = "none"
+    calmoEquipe = !!(d && d.calmo)
+    var btResp = el("a", "equipe", "🌿 Respirar com o MAX (1 minutinho)"); btResp.href = "#"; btResp.style.color = "#047857"
+    btResp.addEventListener("click", function (e) { e.preventDefault(); respirar() })
+    rodape.insertBefore(btResp, aviso)
     aviso.textContent = "Só você vê esta conversa. O MAX usa inteligência artificial: confira antes de passar ao cliente."
     tit.lastChild.textContent = "Seu parceiro na FRT · online"
     if (!ler("frtMaxPosEquipe")) { lancador.style.bottom = "84px"; lancador.style.right = "6px" }
     botaoMax.style.width = "96px"; botaoMax.style.height = "96px"
     nomeEquipe = (d && d.nome) || ""
     grupoEquipe = (d && d.grupo) || "vendas"
-    agendarCenaEquipe(3 * 60000)
+    agendarCenaEquipe((d && d.calmo ? 10 : 3) * 60000)
     ;["mousemove", "keydown", "touchstart"].forEach(function (ev) { document.addEventListener(ev, function () { ultimoMovimento = Date.now() }, { passive: true }) })
     setInterval(function () {
       var prefs = {}

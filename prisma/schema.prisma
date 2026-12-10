@@ -109,6 +109,9 @@ model User {
   uraMenuVisible Boolean  @default(true)
   // E-mail só para os avisos (proposta pedida no site etc.). Vazio = usa o e-mail de login.
   emailAvisos String?
+  // MAX mais sereno com esta pessoa (sem sustos, menos aparições, pausas para respirar).
+  // Preferência de convivência: NUNCA guardar motivo nem dado de saúde.
+  maxModoCalmo Boolean @default(false)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

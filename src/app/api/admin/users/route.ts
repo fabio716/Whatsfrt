@@ -11,7 +11,7 @@ export async function requireAdmin(request: NextRequest) {
 }
 
 const USER_SELECT = {
-  id: true, name: true, email: true, emailAvisos: true,
+  id: true, name: true, email: true, emailAvisos: true, maxModoCalmo: true,
   role: true, department: true, isActive: true, dailyMessageLimit: true, uraMenuVisible: true, photoUrl: true, createdAt: true,
 } as const
 

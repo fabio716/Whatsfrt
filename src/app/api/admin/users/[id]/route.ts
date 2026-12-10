@@ -21,6 +21,7 @@ export async function PUT(
     role?: string
     dailyMessageLimit?: number
     emailAvisos?: string | null
+    maxModoCalmo?: boolean
   }
 
   const existing = await prisma.user.findUnique({ where: { id } })
@@ -42,6 +43,7 @@ export async function PUT(
   }
   if ("department" in body) data.department = body.department ?? null
   if (typeof body.uraMenuVisible === "boolean") data.uraMenuVisible = body.uraMenuVisible
+  if (typeof body.maxModoCalmo === "boolean") data.maxModoCalmo = body.maxModoCalmo
   if ("emailAvisos" in body) {
     const e = (body.emailAvisos ?? "").toLowerCase().trim()
     if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return NextResponse.json({ error: "E-mail para avisos inválido" }, { status: 400 })
@@ -55,7 +57,7 @@ export async function PUT(
   const updated = await prisma.user.update({
     where: { id },
     data,
-    select: { id: true, name: true, email: true, emailAvisos: true, role: true, department: true, isActive: true, dailyMessageLimit: true, uraMenuVisible: true, createdAt: true },
+    select: { id: true, name: true, email: true, emailAvisos: true, maxModoCalmo: true, role: true, department: true, isActive: true, dailyMessageLimit: true, uraMenuVisible: true, createdAt: true },
   })
   // Perfil/nome novos valem na hora, sem esperar o cache da sessão expirar.
   await esquecerUsuario(id)
