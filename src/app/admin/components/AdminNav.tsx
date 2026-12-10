@@ -19,6 +19,11 @@ interface NavItem {
   icon: React.ReactNode
 }
 
+// Ícone de cada grupo do menu.
+const ICONE_GRUPO: Record<string, string> = {
+  "Atendimento": "💬", "Equipe": "👥", "MAX": "🤖", "Vendas e marketing": "📣", "Relatórios": "📊", "Configuração": "⚙️",
+}
+
 // Grupos abertos do menu (lembrados no navegador). Servidor: nada aberto além do padrão.
 const CHAVE_GRUPOS = "nav_grupos_abertos"
 const EVENTO_GRUPOS = "nav:grupos"
@@ -158,7 +163,7 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    title: "🤖 MAX",
+    title: "MAX",
     items: [
       {
         href: "/admin/max",
@@ -390,18 +395,21 @@ export default function AdminNav({
           const temAtivo = group.items.some((i) => itemAtivo(i.href))
           const aberto = group.title === "Atendimento" || temAtivo || gruposAbertos.includes(group.title)
           return (
-          <div key={group.title} className={gi > 0 ? "mt-3" : ""}>
+          <div key={group.title} className={gi > 0 ? "mt-1.5" : ""}>
             <button
               type="button"
               onClick={() => { if (!temAtivo && group.title !== "Atendimento") alternarGrupo(group.title) }}
               aria-expanded={aberto}
-              className="flex w-full items-center justify-between rounded-md px-3 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wider text-zinc-400 hover:text-zinc-600"
+              className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-[14px] font-semibold transition-colors ${
+                aberto ? "bg-zinc-100 text-zinc-900" : "text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900"
+              }`}
             >
-              <span>{group.title}</span>
-              {group.title !== "Atendimento" && !temAtivo && <span aria-hidden className="text-[11px]">{aberto ? "▾" : "▸"}</span>}
+              <span aria-hidden className="flex h-5 w-5 items-center justify-center text-[16px] leading-none">{ICONE_GRUPO[group.title] ?? "•"}</span>
+              <span className="flex-1">{group.title}</span>
+              {group.title !== "Atendimento" && !temAtivo && <span aria-hidden className="text-[12px] text-zinc-400">{aberto ? "▾" : "▸"}</span>}
             </button>
             {aberto && (
-            <div className="space-y-0.5">
+            <div className="ml-5 mt-1 space-y-0.5 border-l-2 border-zinc-100 pl-2">
               {group.items.map((item) => {
                 const itemPath = item.href.split("?")[0]
                 const isActive = itemAtivo(item.href)
