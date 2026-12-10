@@ -148,15 +148,16 @@ function formatar(d: Date): string {
 
 // Equipe atendendo agora? (horário comercial da URA e férias coletivas). Usado pelo MAX
 // no site: equipe fora = ele fecha a venda no site, sem mandar para o time de vendas.
-export async function equipeAtendendoAgora(agora: Date = new Date()): Promise<{ online: boolean; volta: string }> {
+export async function equipeAtendendoAgora(agora: Date = new Date()): Promise<{ online: boolean; volta: string; inicio: Date | null }> {
   const ura = await getUraConfigCached()
   const dias = ura.businessHours as DiaExpediente[]
   const ferias = await feriasAtuais(agora)
   const feriasValendo = ferias && !ferias.teste // em modo teste, as férias valem só para os números de teste
-  if (feriasValendo) return { online: false, volta: proximaJanela(ferias.volta, dias)?.texto ?? "" }
-  if (dias.length === 0) return { online: true, volta: "" }
-  if (dentroDoExpediente(agora, dias)) return { online: true, volta: "" }
-  return { online: false, volta: proximaJanela(agora, dias)?.texto ?? "" }
+  if (feriasValendo) { const j = proximaJanela(ferias.volta, dias); return { online: false, volta: j?.texto ?? "", inicio: j?.inicio ?? ferias.volta } }
+  if (dias.length === 0) return { online: true, volta: "", inicio: null }
+  if (dentroDoExpediente(agora, dias)) return { online: true, volta: "", inicio: null }
+  const j = proximaJanela(agora, dias)
+  return { online: false, volta: j?.texto ?? "", inicio: j?.inicio ?? null }
 }
 
 // ─── Configuração ───────────────────────────────────────────────────────────

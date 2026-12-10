@@ -14,10 +14,13 @@ import { assignAgent } from "@/lib/serviceTracking"
 import { broadcastToUsers } from "@/lib/sse-emitter"
 import { sendPushToUsers } from "@/lib/push"
 import { sendTextOk } from "@/lib/whatsapp"
-import { proximaVendedora } from "@/lib/atendenteVirtual"
+import { equipeAtendendoAgora, proximaVendedora } from "@/lib/atendenteVirtual"
+import { findOrCreateContact } from "@/lib/contactLookup"
+import { enviarEmail } from "@/lib/email"
 
 export const MARCA_LEAD = "🔥 CLIENTE DO SITE"
 export const ESPERA_LEAD_MIN = 5
+export const MARCA_PROPOSTA = "📝 PROPOSTA PEDIDA NO SITE"
 
 export function ehLeadDoSite(texto: string): boolean {
   return /vim do site da frt/i.test(texto)
@@ -99,4 +102,59 @@ export async function escalarLeadsParados(): Promise<void> {
     select: { id: true, userId: true }, take: 10,
   })
   for (const p of parados) await transferirRetorno(p.id, p.userId, "sem_resposta").catch(() => null)
+}
+
+// ─── Proposta pedida no site (formulário opcional, com consentimento) ───────
+export interface PedidoProposta { nome: string; telefone: string; email: string; empresa: string; resumo: string }
+
+// Telefone BR → "55DDDNUMERO". null = inválido.
+export function telefoneBr(bruto: string): string | null {
+  let d = bruto.replace(/\D/g, "")
+  if (d.length === 10 || d.length === 11) d = "55" + d
+  return /^55\d{10,11}$/.test(d) ? d : null
+}
+
+// Grava o cliente (com o consentimento nas notas) e entrega o pedido para a próxima
+// vendedora do rodízio. No horário: tela travada agora. Fora: agenda para a volta.
+export async function registrarProposta(p: PedidoProposta, ip: string): Promise<{ vendedora: string | null }> {
+  const fone = telefoneBr(p.telefone)
+  if (!fone) throw new Error("telefone")
+  const contato = await findOrCreateContact(`${fone}@s.whatsapp.net`, { fallbackName: p.nome })
+  const quando = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })
+  const linha = `[${quando}] Pediu PROPOSTA no site (MAX). Nome: ${p.nome}${p.email ? ` · E-mail: ${p.email}` : ""}${p.empresa ? ` · Empresa: ${p.empresa}` : ""}. Interesse: ${p.resumo || "—"}. CONSENTIU ser contatado por WhatsApp/e-mail para esta proposta (formulário do site, IP ${ip.slice(0, 45)}).`
+  const atual = await prisma.contact.findUnique({ where: { id: contato.id }, select: { notes: true, empresa: true, name: true } })
+  await prisma.contact.update({
+    where: { id: contato.id },
+    data: {
+      notes: `${atual?.notes ? `${atual.notes}\n` : ""}${linha}`.slice(-20_000),
+      ...(p.empresa && !atual?.empresa ? { empresa: p.empresa } : {}),
+      // Nome que o próprio cliente digitou vale mais que o telefone formatado.
+      ...(atual && (/^\+?\d[\d\s-]+$/.test(atual.name) || atual.name.includes("@")) ? { name: p.nome } : {}),
+    },
+  })
+  const vendedora = await proximaVendedora()
+  if (!vendedora) return { vendedora: null }
+  const equipe = await equipeAtendendoAgora()
+  const nota = `${MARCA_PROPOSTA} — ${p.nome}${p.empresa ? ` (${p.empresa})` : ""} quer uma proposta especial. Interesse: ${p.resumo || "ver notas do cliente"}. Contato: WhatsApp +${fone}${p.email ? ` · e-mail ${p.email}` : ""}. Envie a proposta por e-mail ou WhatsApp.`
+  await prisma.contactReminder.create({ data: { contactId: contato.id, userId: vendedora, dueAt: equipe.online || !equipe.inicio ? new Date() : equipe.inicio, note: nota } })
+  void sendPushToUsers([vendedora], { title: "📝 Proposta pedida no site", body: `${p.nome} quer uma proposta especial.`, tag: `proposta-${contato.id}`, url: `/admin/chats?contact=${contato.id}` })
+  // E-mail para a vendedora da vez e para os administradores (se o SMTP estiver configurado).
+  const [dona, admins] = await Promise.all([
+    prisma.user.findUnique({ where: { id: vendedora }, select: { name: true, email: true } }),
+    prisma.user.findMany({ where: { role: "ADMIN", isActive: true }, select: { email: true } }),
+  ])
+  const extra = (process.env.EMAIL_AVISOS_ADMIN ?? "").split(/[,;\s]+/).filter(Boolean)
+  const site = process.env.APP_URL?.replace(/\/$/, "") || "https://frtwhats.com"
+  void enviarEmail(
+    [dona?.email ?? "", ...admins.map((a) => a.email), ...extra],
+    `📝 Proposta pedida no site: ${p.nome}${p.empresa ? ` (${p.empresa})` : ""}`,
+    `Olá! O MAX recebeu um pedido de PROPOSTA ESPECIAL no site.\n\n` +
+    `Cliente: ${p.nome}${p.empresa ? `\nEmpresa: ${p.empresa}` : ""}\nWhatsApp: +${fone}${p.email ? `\nE-mail: ${p.email}` : ""}\n` +
+    `Interesse: ${p.resumo || "—"}\n\n` +
+    `Vendedora da vez (rodízio): ${dona?.name ?? "—"}\n` +
+    `${equipe.online ? "Atender AGORA." : `Equipe fora: retorno agendado para ${equipe.volta || "a volta da equipe"}.`}\n\n` +
+    `Abrir no FRTWhats: ${site}/admin/chats?contact=${contato.id}\n\n` +
+    `O cliente autorizou o contato por WhatsApp/e-mail para esta proposta (formulário do site).`,
+  )
+  return { vendedora }
 }

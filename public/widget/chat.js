@@ -125,6 +125,15 @@
     ".acao svg{width:18px;height:18px;fill:#fff}" +
     ".coracao{position:absolute;bottom:20px;font-size:22px;pointer-events:none;animation:sobe 1.8s ease-out forwards}" +
     "@keyframes sobe{from{opacity:1;transform:translateY(0) scale(.6)}to{opacity:0;transform:translateY(-260px) scale(1.3)}}" +
+    ".form{align-self:stretch;background:#fff;border:2px solid " + COR + ";border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:7px;animation:surge .3s ease}" +
+    ".form b{font-size:14px;color:" + COR + "}" +
+    ".form input[type=text],.form input[type=tel],.form input[type=email]{border:1px solid #cfd5dc;border-radius:10px;padding:8px 10px;font-size:13.5px;outline:none}" +
+    ".form input:focus{border-color:" + COR + "}" +
+    ".form label{display:flex;gap:7px;align-items:flex-start;font-size:11.5px;color:#4b5563;line-height:1.35}" +
+    ".form label a{color:" + COR + "}" +
+    ".form .bts{display:flex;gap:6px}.form .bts button{flex:1;border:0;border-radius:16px;padding:9px;font-weight:700;font-size:13px;cursor:pointer}" +
+    ".form .ok{background:" + COR + ";color:#fff}.form .ok:disabled{opacity:.45;cursor:default}.form .nao{background:#eef1f5;color:#555}" +
+    ".form .erro{color:#b91c1c;font-size:12px}" +
     ".rodape{background:#fff;border-top:1px solid #e3e6ea;padding:8px}" +
     ".linha{display:flex;gap:8px}" +
     ".linha textarea{flex:1;resize:none;border:1px solid #cfd5dc;border-radius:20px;padding:9px 14px;font-size:14px;height:40px;max-height:96px;outline:none}" +
@@ -242,11 +251,14 @@
   linha.appendChild(campo); linha.appendChild(enviar)
   var equipe = el("a", "equipe", "Prefere falar com a equipe? Chamar no WhatsApp")
   equipe.target = "_blank"; equipe.rel = "noopener"; equipe.href = linkWhats("")
+  var linkProposta = el("a", "equipe", "\ud83d\udcdd Prefere receber uma proposta? Deixe seu contato")
+  linkProposta.href = "#"; linkProposta.style.color = COR
+  linkProposta.addEventListener("click", function (e) { e.preventDefault(); addFormProposta() })
   var aviso = el("div", "aviso")
   aviso.appendChild(document.createTextNode("O MAX usa intelig\u00eancia artificial. N\u00e3o envie cart\u00e3o, senha ou CPF. "))
   var priv = el("a", null, "Privacidade"); priv.href = SERVIDOR + "/privacidade"; priv.target = "_blank"; priv.rel = "noopener"
   aviso.appendChild(priv)
-  rodape.appendChild(linha); rodape.appendChild(equipe); rodape.appendChild(aviso)
+  rodape.appendChild(linha); rodape.appendChild(equipe); rodape.appendChild(linkProposta); rodape.appendChild(aviso)
   janela.appendChild(topo); janela.appendChild(msgs); janela.appendChild(rodape)
 
   var palco = el("div", "palco"); palco.style.display = "none"
@@ -302,6 +314,49 @@
     var a = el("a", "acao"); a.innerHTML = ICONE_WA; a.appendChild(document.createTextNode(" Falar com a equipe no WhatsApp"))
     a.href = linkWhats(resumo); a.target = "_blank"; a.rel = "noopener"; msgs.appendChild(a); rolar()
   }
+  // \u2500\u2500\u2500 Proposta especial: formul\u00e1rio OPCIONAL, com consentimento (LGPD) \u2500\u2500\u2500\u2500\u2500
+  // Nada \u00e9 pedido na conversa: s\u00f3 aqui, se o visitante quiser. "N\u00e3o, obrigado" sempre dispon\u00edvel.
+  function addFormProposta() {
+    if (EQUIPE || ler("frtMaxProposta") === "enviada" || msgs.querySelector(".form")) return
+    var f = el("div", "form")
+    f.appendChild(el("b", null, "\ud83d\udcdd Proposta especial pra voc\u00ea"))
+    f.appendChild(el("span", null, "Deixe seu contato e a equipe da FRT prepara uma proposta caprichada. \u00c9 opcional!"))
+    function campoForm(tipo, ph, max) { var i = el("input"); i.type = tipo; i.placeholder = ph; i.maxLength = max; f.appendChild(i); return i }
+    var nome = campoForm("text", "Seu nome *", 80)
+    var fone = campoForm("tel", "WhatsApp com DDD *", 20)
+    var email = campoForm("email", "E-mail (opcional)", 120)
+    var empresa = campoForm("text", "Empresa (opcional)", 120)
+    var rot = el("label"); var ck = el("input"); ck.type = "checkbox"
+    rot.appendChild(ck)
+    var t = el("span"); t.appendChild(document.createTextNode("Autorizo a FRT a me contatar por WhatsApp e/ou e-mail para enviar esta proposta. Posso pedir para apagar meus dados quando quiser. "))
+    var pl = el("a", null, "Privacidade"); pl.href = SERVIDOR + "/privacidade"; pl.target = "_blank"; pl.rel = "noopener"; t.appendChild(pl)
+    rot.appendChild(t); f.appendChild(rot)
+    var erro = el("div", "erro"); f.appendChild(erro)
+    var bts = el("div", "bts"); var ok = el("button", "ok", "Quero a proposta"); var nao = el("button", "nao", "N\u00e3o, obrigado")
+    ok.disabled = true
+    ck.addEventListener("change", function () { ok.disabled = !ck.checked })
+    bts.appendChild(nao); bts.appendChild(ok); f.appendChild(bts)
+    nao.addEventListener("click", function () { f.remove(); addMsg("max", "Tranquilo! \ud83d\ude0a Sigo por aqui com voc\u00ea. No que mais posso ajudar?") })
+    ok.addEventListener("click", function () {
+      erro.textContent = ""
+      if (nome.value.trim().length < 2) { erro.textContent = "Informe seu nome."; return }
+      if (fone.value.replace(/\D/g, "").length < 10) { erro.textContent = "Informe o WhatsApp com DDD."; return }
+      ok.disabled = true; ok.textContent = "Enviando\u2026"
+      fetch(SERVIDOR + "/api/site/lead", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nome: nome.value, telefone: fone.value, email: email.value, empresa: empresa.value, resumo: resumo, consentimento: ck.checked }),
+      }).then(function (r) { return r.json() }).then(function (d) {
+        if (!d || !d.ok) { erro.textContent = (d && d.erro) || "N\u00e3o consegui enviar agora."; ok.disabled = false; ok.textContent = "Quero a proposta"; return }
+        guardar("frtMaxProposta", "enviada")
+        f.remove()
+        addFig("agradecimento")
+        addMsg("max", "Prontinho, " + nome.value.trim().split(/\s+/)[0] + "! \ud83c\udf89 J\u00e1 passei tudo pra equipe: eles v\u00e3o preparar sua proposta especial e te chamar em breve. Obrigado pela confian\u00e7a!")
+        coracoes()
+      }).catch(function () { erro.textContent = "Sem conex\u00e3o. Tente de novo."; ok.disabled = false; ok.textContent = "Quero a proposta" })
+    })
+    msgs.appendChild(f); rolar()
+  }
+
   function atualizarLinks() { botaoWa.href = linkWhats(resumo); equipe.href = linkWhats(resumo) }
   // \u2500\u2500\u2500 Rea\u00e7\u00e3o ao que o visitante acabou de pedir (sem IA: instant\u00e2nea) \u2500\u2500\u2500\u2500\u2500\u2500
   var REACOES = [
@@ -362,6 +417,7 @@
     if (d.cupom) addCupom(d.cupom)
     if (d.figurinha === "agradecimento" || d.figurinha === "ajudaComMeta") coracoes()
     if (d.whatsapp) addAcao()
+    if (d.proposta) addFormProposta()
     falar(d.voz)
     if (!aberto) {
       selar(naoLidas + 1); pular()
@@ -613,7 +669,7 @@
   function prepararEquipe(d) {
     saudacaoEquipe = (d && d.saudacao) || ""
     vozSaudacaoEquipe = (d && d.vozSaudacao) || null
-    botaoWa.style.display = "none"; equipe.style.display = "none"
+    botaoWa.style.display = "none"; equipe.style.display = "none"; linkProposta.style.display = "none"
     aviso.textContent = "S\u00f3 voc\u00ea v\u00ea esta conversa. O MAX usa intelig\u00eancia artificial: confira antes de passar ao cliente."
     tit.lastChild.textContent = "Seu parceiro na FRT \u00b7 online"
     if (!ler("frtMaxPosEquipe")) { lancador.style.bottom = "84px"; lancador.style.right = "6px" }

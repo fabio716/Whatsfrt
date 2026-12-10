@@ -21,6 +21,7 @@ interface Pendente {
 
 const CHECAR_A_CADA_MS = 20_000 // cliente do site não pode esperar
 const MARCA_LEAD = "🔥 CLIENTE DO SITE"
+const MARCA_PROPOSTA = "📝 PROPOSTA PEDIDA NO SITE"
 
 export default function RetornosObrigatorio() {
   const [pendentes, setPendentes] = useState<Pendente[]>([])
@@ -103,6 +104,7 @@ export default function RetornosObrigatorio() {
   if (pendentes.length === 0) return null
   const temAtraso = pendentes.some((p) => p.atrasado)
   const temLead = pendentes.some((p) => p.note.startsWith(MARCA_LEAD))
+  const temProposta = !temLead && pendentes.some((p) => p.note.startsWith(MARCA_PROPOSTA))
 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="alertdialog" aria-modal="true" aria-labelledby="retornos-titulo">
@@ -117,6 +119,8 @@ export default function RetornosObrigatorio() {
               <h2 id="retornos-titulo" className="mt-0.5 text-[17px] font-semibold leading-snug text-zinc-900">
                 {temLead
                   ? "🔥 Cliente do site para atender AGORA — ele quer comprar!"
+                  : temProposta
+                  ? "📝 Cliente pediu uma proposta especial no site!"
                   : temAtraso
                   ? "Tem cliente esperando seu retorno!"
                   : pendentes.length === 1 ? "Você tem 1 retorno para fazer" : `Você tem ${pendentes.length} retornos para fazer`}
@@ -124,6 +128,8 @@ export default function RetornosObrigatorio() {
               <p className="mt-1 text-[12.5px] leading-relaxed text-zinc-600">
                 {temLead
                   ? "Ele conversou comigo no site e chamou no WhatsApp. Vai atender agora ou posso transferir para outra vendedora? Sem resposta em 5 minutos, eu passo para a próxima."
+                  : temProposta
+                  ? "Ele deixou o contato (com autorização) para receber uma proposta. Prepare e envie por e-mail ou WhatsApp. Vai cuidar dessa proposta ou posso transferir para outra vendedora?"
                   : temAtraso
                   ? "O horário combinado passou e o retorno não foi concluído. Faça agora e conclua em Retornos."
                   : "Enquanto a equipe estava fora eu conversei com estes clientes e combinei o retorno. Vai atender no horário ou posso transferir para outra vendedora?"}
