@@ -149,6 +149,11 @@
     ".linha button:disabled{opacity:.5;cursor:default}" +
     ".aviso{font-size:10.5px;color:#9aa0a6;margin-top:6px;text-align:center}.aviso a{color:#9aa0a6}" +
     ".equipe{display:block;text-align:center;margin-top:6px;font-size:12px;color:#128C7E;text-decoration:none;font-weight:600}" +
+    // Dois bot\u00f5es grandes e claros no rodap\u00e9 do site: falar com a equipe / receber proposta.
+    ".acoes{display:flex;gap:8px;margin-top:8px}" +
+    ".bt{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;padding:10px 8px;font-size:13.5px;font-weight:700;text-decoration:none;cursor:pointer;line-height:1.2;text-align:center}" +
+    ".bt.zap{background:" + VERDE + ";color:#fff}.bt.zap svg{width:18px;height:18px;fill:#fff;flex-shrink:0}" +
+    ".bt.prop{background:#fff;color:" + COR + ";border:2px solid " + COR + "}" +
     // Palco: com a conversa aberta, o MAX fica EM P\u00c9 ao lado da janela (corpo inteiro),
     // respirando, pensando enquanto responde e balan\u00e7ando enquanto fala.
     ".palco{position:fixed;right:404px;bottom:16px;width:240px;height:240px;pointer-events:none;animation:entra .7s cubic-bezier(.2,1.4,.4,1)}" +
@@ -257,16 +262,17 @@
   var campo = el("textarea"); campo.placeholder = "Digite sua mensagem..."; campo.maxLength = 500; campo.rows = 1
   var enviar = el("button", null, "\u27a4"); enviar.setAttribute("aria-label", "Enviar")
   linha.appendChild(campo); linha.appendChild(enviar)
-  var equipe = el("a", "equipe", "Prefere falar com a equipe? Chamar no WhatsApp")
+  var equipe = el("a", "bt zap"); equipe.innerHTML = ICONE_WA; equipe.appendChild(document.createTextNode("Falar com a equipe"))
   equipe.target = "_blank"; equipe.rel = "noopener"; equipe.href = linkWhats("")
-  var linkProposta = el("a", "equipe", "\ud83d\udcdd Prefere receber uma proposta? Deixe seu contato")
-  linkProposta.href = "#"; linkProposta.style.color = COR
+  var linkProposta = el("a", "bt prop", "\ud83d\udcdd Quero uma proposta")
+  linkProposta.href = "#"
   linkProposta.addEventListener("click", function (e) { e.preventDefault(); addFormProposta() })
   var aviso = el("div", "aviso")
   aviso.appendChild(document.createTextNode("O MAX usa intelig\u00eancia artificial. N\u00e3o envie cart\u00e3o, senha ou CPF. "))
   var priv = el("a", null, "Privacidade"); priv.href = SERVIDOR + "/privacidade"; priv.target = "_blank"; priv.rel = "noopener"
   aviso.appendChild(priv)
-  rodape.appendChild(linha); rodape.appendChild(equipe); rodape.appendChild(linkProposta); rodape.appendChild(aviso)
+  var acoes = el("div", "acoes"); acoes.appendChild(equipe); acoes.appendChild(linkProposta)
+  rodape.appendChild(linha); rodape.appendChild(acoes); rodape.appendChild(aviso)
   janela.appendChild(topo); janela.appendChild(msgs); janela.appendChild(rodape)
 
   var palco = el("div", "palco"); palco.style.display = "none"
@@ -752,7 +758,7 @@
   function prepararEquipe(d) {
     saudacaoEquipe = (d && d.saudacao) || ""
     vozSaudacaoEquipe = (d && d.vozSaudacao) || null
-    botaoWa.style.display = "none"; equipe.style.display = "none"; linkProposta.style.display = "none"
+    botaoWa.style.display = "none"; acoes.style.display = "none"
     calmoEquipe = !!(d && d.calmo)
     // Modo calmo: nada de som de repente (voz come\u00e7a desligada; ela liga no \ud83d\udd0a se quiser) e
     // os outros avisos do sistema (cobran\u00e7a do MAX antigo, aviso de retorno) ficam suaves.
