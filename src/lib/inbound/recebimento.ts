@@ -11,6 +11,7 @@ import { broadcast, broadcastSystemEvent } from "@/lib/sse-emitter"
 import { saveMediaBuffer } from "@/lib/mediaStorage"
 import { safeFetchBuffer } from "@/lib/safeFetch"
 import { enqueueInbound } from "@/lib/reliability/queue"
+import { distribuirLeadDoSite, ehLeadDoSite } from "@/lib/leadSite"
 import { abandonRating, applyRating, encerrarPesquisa, parseRating, responderPesquisa, sessaoEmPesquisa, PERGUNTA_TEMPO } from "@/lib/serviceTracking"
 import { ehDespedida } from "@/lib/despedida"
 import { sendTextOk } from "@/lib/whatsapp"
@@ -640,6 +641,13 @@ export async function handleReceived(p: ZapiTextPayload): Promise<void> {
       await abandonRating(contact.id)
       contact = { ...contact, chatStatus: ChatStatus.IDLE, assignedUserId: null }
     }
+  }
+
+  // 5b-0 — Cliente do SITE (veio pelo MAX) no horário: SEMPRE rodízio, mesmo sendo da
+  // carteira de alguém (a carteira não segura o cliente do site). Tela da vendedora trava.
+  if (contact.assignedUserId !== null && ehLeadDoSite(messageText)) {
+    const exp = await BusinessHoursValidator.check()
+    if (exp.isOpen && !exp.isLunchTime && !(await feriasParaContato(contact.whatsappId)) && (await distribuirLeadDoSite(contact, messageText))) return
   }
 
   // 5b — Contato com agente atribuído: marca IN_SERVICE

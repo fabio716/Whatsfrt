@@ -4,6 +4,7 @@
 // próxima vendedora do rodízio, que recebe a TELA TRAVADA ("atender agora").
 // Ela atende ou transfere para outra vendedora. Sem resposta em 5 min, o
 // sistema passa sozinho para a próxima (o cliente quer comprar: não pode esfriar).
+// Sempre rodízio: a carteira não segura o cliente do site.
 // Fora do horário quem conversa é o atendente virtual (MAX), que agenda o retorno
 // no rodízio; a vendedora vê a agenda ao abrir e pode transferir.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -50,21 +51,16 @@ async function entregar(contactId: string, vendedoraId: string, anterior: string
 }
 
 // Chegou a primeira mensagem do site, no horário: distribui. true = tratado (a URA não entra).
-export async function distribuirLeadDoSite(contato: { id: string; whatsappId: string }, texto: string): Promise<boolean> {
+// Sempre rodízio, mesmo para cliente de carteira (a vendedora anterior perde a conversa).
+export async function distribuirLeadDoSite(contato: { id: string; whatsappId: string; assignedUserId?: string | null }, texto: string): Promise<boolean> {
   const vendedora = await proximaVendedora()
   if (!vendedora) return false
+  const anterior = contato.assignedUserId && contato.assignedUserId !== vendedora ? contato.assignedUserId : null
   const resumo = texto.replace(/^.*?conversei com o MAX\)\.?\s*/i, "").trim().slice(0, 300)
-  await entregar(contato.id, vendedora, null, `${MARCA_LEAD} — quer comprar, atender AGORA.${resumo ? ` ${resumo}` : ""}`)
+  await entregar(contato.id, vendedora, anterior, `${MARCA_LEAD} — quer comprar, atender AGORA.${resumo ? ` ${resumo}` : ""}`)
   const nome = (await prisma.user.findUnique({ where: { id: vendedora }, select: { name: true } }))?.name.split(/\s+/)[0]
   await sendTextOk(contato.whatsappId, `Oi! 😊 Recebi seu contato do site.${nome ? ` A ${nome}` : " Nossa equipe"} já vai te atender por aqui!`)
   return true
-}
-
-// Cliente do site que já é da carteira de uma vendedora: a tela dela trava (sem rodízio).
-export async function avisarDonaDoLead(contactId: string, vendedoraId: string, texto: string): Promise<void> {
-  const resumo = texto.replace(/^.*?conversei com o MAX\)\.?\s*/i, "").trim().slice(0, 300)
-  await prisma.contactReminder.create({ data: { contactId, userId: vendedoraId, dueAt: new Date(), note: `${MARCA_LEAD} — cliente da sua carteira quer comprar, atender AGORA.${resumo ? ` ${resumo}` : ""}` } })
-  void sendPushToUsers([vendedoraId], { title: "🔥 Cliente do site para atender AGORA", body: "Um cliente da sua carteira veio do site e quer comprar.", tag: `lead-${contactId}`, url: `/admin/chats?contact=${contactId}` })
 }
 
 // Passa o retorno/cliente para outra vendedora (a pessoa pediu, ou não respondeu a tempo).

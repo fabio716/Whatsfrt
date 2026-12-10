@@ -13,7 +13,7 @@ import { broadcast } from "@/lib/sse-emitter"
 import { sendText as sendWhatsAppText } from "@/lib/whatsapp"
 import { getUraConfigCached } from "@/lib/ura"
 import { isBusinessHour } from "@/lib/businessHours"
-import { avisarDonaDoLead, distribuirLeadDoSite, ehLeadDoSite } from "@/lib/leadSite"
+import { distribuirLeadDoSite, ehLeadDoSite } from "@/lib/leadSite"
 import { markWaitingForAgent, assignAgent } from "@/lib/serviceTracking"
 import { BusinessHoursValidator } from "@/lib/ura/businessHours"
 import { tentarAtendenteVirtual, avisarFerias } from "@/lib/atendenteVirtual"
@@ -77,30 +77,21 @@ export async function handleInboundForUra(
   })
   if (!contact) return
 
-  // Tem agente? URA não faz nada. (Cliente do site que já tem vendedora: a tela DELA
-  // trava com "atender agora", no horário — a carteira é respeitada.)
-  if (contact.assignedUserId !== null) {
-    if (ehLeadDoSite(inboundText)) {
-      const cfgLead = await getUraConfigCached()
-      if ((cfgLead.isActive ? isBusinessHour(cfgLead) : "OPEN") === "OPEN") await avisarDonaDoLead(contact.id, contact.assignedUserId, inboundText)
-    }
-    return
-  }
-
-  if (contact.whatsappId.endsWith("@g.us")) return
-  const digits = contact.whatsappId.replace("@s.whatsapp.net", "")
-  if (digits.length > 13) return
-
-  // Cliente do SITE (veio pelo MAX) no horário de atendimento: sem menu da URA, vai
-  // direto para a próxima vendedora do rodízio, com a tela dela travada ("atender agora").
-  if (
-    ehLeadDoSite(inboundText) &&
-    (contact.chatStatus === ChatStatus.IDLE || contact.chatStatus === ChatStatus.IN_URA || contact.chatStatus === ChatStatus.WAITING_AGENT)
-  ) {
+  // Cliente do SITE (veio pelo MAX) no horário de atendimento: SEMPRE rodízio — a carteira
+  // não segura o cliente do site. Sem menu da URA: vai para a próxima vendedora, com a
+  // tela dela travada ("atender agora").
+  if (ehLeadDoSite(inboundText) && !contact.whatsappId.endsWith("@g.us")) {
     const cfgLead = await getUraConfigCached()
     const aberto = (cfgLead.isActive ? isBusinessHour(cfgLead) : "OPEN") === "OPEN"
     if (aberto && !(await feriasParaContato(contact.whatsappId)) && (await distribuirLeadDoSite(contact, inboundText))) return
   }
+
+  // Tem agente? URA não faz nada.
+  if (contact.assignedUserId !== null) return
+
+  if (contact.whatsappId.endsWith("@g.us")) return
+  const digits = contact.whatsappId.replace("@s.whatsapp.net", "")
+  if (digits.length > 13) return
 
   // FÉRIAS COLETIVAS: não há equipe nem fila para escolher. O assistente virtual conversa
   // (informa as férias, a volta e o envio dos pedidos, e agenda o retorno); se ele não puder,
