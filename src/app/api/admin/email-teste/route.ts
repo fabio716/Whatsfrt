@@ -13,6 +13,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!eu?.email) return NextResponse.json({ erro: "Seu usuário está sem e-mail." }, { status: 400 })
   const para = eu.emailAvisos || eu.email
   const erro = await testarEmail(para)
-  if (erro) return NextResponse.json({ erro }, { status: 502 })
+  // 422 (e não 502): o nginx troca respostas 5xx pela página dele e a tela perdia o motivo.
+  if (erro) return NextResponse.json({ erro }, { status: 422 })
   return NextResponse.json({ ok: true, para })
 }
