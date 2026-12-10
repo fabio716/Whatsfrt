@@ -1,0 +1,106 @@
+// ═══════════════════════════════════════════════════════════════════════════
+// Cliente que veio do SITE pelo MAX ("Vim do site da FRT (conversei com o MAX)").
+// No horário de atendimento ele NÃO passa pelo menu da URA: vai direto para a
+// próxima vendedora do rodízio, que recebe a TELA TRAVADA ("atender agora").
+// Ela atende ou transfere para outra vendedora. Sem resposta em 5 min, o
+// sistema passa sozinho para a próxima (o cliente quer comprar: não pode esfriar).
+// Fora do horário quem conversa é o atendente virtual (MAX), que agenda o retorno
+// no rodízio; a vendedora vê a agenda ao abrir e pode transferir.
+// ═══════════════════════════════════════════════════════════════════════════
+import { prisma } from "@/lib/prisma"
+import { redis } from "@/lib/redis"
+import { assignAgent } from "@/lib/serviceTracking"
+import { broadcastToUsers } from "@/lib/sse-emitter"
+import { sendPushToUsers } from "@/lib/push"
+import { sendTextOk } from "@/lib/whatsapp"
+import { proximaVendedora } from "@/lib/atendenteVirtual"
+
+export const MARCA_LEAD = "🔥 CLIENTE DO SITE"
+export const ESPERA_LEAD_MIN = 5
+
+export function ehLeadDoSite(texto: string): boolean {
+  return /vim do site da frt/i.test(texto)
+}
+
+// Próxima vendedora do rodízio que não seja quem está recusando/sem resposta.
+export async function outraVendedora(excluir: string): Promise<string | null> {
+  for (let i = 0; i < 8; i++) {
+    const id = await proximaVendedora()
+    if (!id) return null
+    if (id !== excluir) return id
+  }
+  return null
+}
+
+async function entregar(contactId: string, vendedoraId: string, anterior: string | null, nota: string): Promise<void> {
+  await assignAgent(contactId, vendedoraId)
+  const contato = await prisma.contact.findUnique({ where: { id: contactId }, select: { name: true } })
+  // Lembrete "agora" sem ciência → a tela da vendedora trava (RetornosObrigatorio).
+  await prisma.contactReminder.create({ data: { contactId, userId: vendedoraId, dueAt: new Date(), note: nota } })
+  broadcastToUsers([vendedoraId, ...(anterior ? [anterior] : [])], {
+    type: "contact_transfer",
+    data: { contactId, contactName: contato?.name ?? "Cliente", toUserId: vendedoraId, fromUserId: anterior, byName: "MAX" },
+  })
+  void sendPushToUsers([vendedoraId], {
+    title: "🔥 Cliente do site para atender AGORA",
+    body: `${contato?.name ?? "Cliente"} veio do site e quer comprar.`,
+    tag: `lead-${contactId}`,
+    url: `/admin/chats?contact=${contactId}`,
+  })
+}
+
+// Chegou a primeira mensagem do site, no horário: distribui. true = tratado (a URA não entra).
+export async function distribuirLeadDoSite(contato: { id: string; whatsappId: string }, texto: string): Promise<boolean> {
+  const vendedora = await proximaVendedora()
+  if (!vendedora) return false
+  const resumo = texto.replace(/^.*?conversei com o MAX\)\.?\s*/i, "").trim().slice(0, 300)
+  await entregar(contato.id, vendedora, null, `${MARCA_LEAD} — quer comprar, atender AGORA.${resumo ? ` ${resumo}` : ""}`)
+  const nome = (await prisma.user.findUnique({ where: { id: vendedora }, select: { name: true } }))?.name.split(/\s+/)[0]
+  await sendTextOk(contato.whatsappId, `Oi! 😊 Recebi seu contato do site.${nome ? ` A ${nome}` : " Nossa equipe"} já vai te atender por aqui!`)
+  return true
+}
+
+// Cliente do site que já é da carteira de uma vendedora: a tela dela trava (sem rodízio).
+export async function avisarDonaDoLead(contactId: string, vendedoraId: string, texto: string): Promise<void> {
+  const resumo = texto.replace(/^.*?conversei com o MAX\)\.?\s*/i, "").trim().slice(0, 300)
+  await prisma.contactReminder.create({ data: { contactId, userId: vendedoraId, dueAt: new Date(), note: `${MARCA_LEAD} — cliente da sua carteira quer comprar, atender AGORA.${resumo ? ` ${resumo}` : ""}` } })
+  void sendPushToUsers([vendedoraId], { title: "🔥 Cliente do site para atender AGORA", body: "Um cliente da sua carteira veio do site e quer comprar.", tag: `lead-${contactId}`, url: `/admin/chats?contact=${contactId}` })
+}
+
+// Passa o retorno/cliente para outra vendedora (a pessoa pediu, ou não respondeu a tempo).
+export async function transferirRetorno(reminderId: string, deQuem: string, motivo: "pedido" | "sem_resposta"): Promise<string | null> {
+  const r = await prisma.contactReminder.findFirst({
+    where: { id: reminderId, userId: deQuem, doneAt: null },
+    select: { id: true, contactId: true, note: true, dueAt: true, contact: { select: { assignedUserId: true } } },
+  })
+  if (!r) return null
+  const nova = await outraVendedora(deQuem)
+  if (!nova) return null
+  const quem = (await prisma.user.findUnique({ where: { id: deQuem }, select: { name: true } }))?.name.split(/\s+/)[0] ?? "colega"
+  await prisma.contactReminder.update({
+    where: { id: r.id },
+    data: { doneAt: new Date(), relato: motivo === "pedido" ? `Transferido por ${quem} para outra vendedora.` : `Sem resposta de ${quem} em ${ESPERA_LEAD_MIN} min: passou para a próxima do rodízio.` },
+  })
+  const agora = r.note.startsWith(MARCA_LEAD)
+  if (agora || r.contact.assignedUserId === deQuem) {
+    await entregar(r.contactId, nova, deQuem, r.note)
+  } else {
+    // Retorno agendado (fora do horário): só troca a dona do agendamento.
+    await prisma.contactReminder.create({ data: { contactId: r.contactId, userId: nova, dueAt: r.dueAt, note: r.note } })
+    void sendPushToUsers([nova], { title: "Retorno transferido para você", body: `${quem} passou um retorno agendado para você.`, tag: `retorno-${r.contactId}`, url: `/admin/chats?contact=${r.contactId}` })
+  }
+  return nova
+}
+
+// Cliente do site esperando há mais de 5 min sem a vendedora confirmar: próxima do rodízio.
+export async function escalarLeadsParados(): Promise<void> {
+  const trava = await redis.incr("lead-site:escalar")
+  if (trava === 1) await redis.expire("lead-site:escalar", 30)
+  if (trava > 1) return
+  const limite = new Date(Date.now() - ESPERA_LEAD_MIN * 60_000)
+  const parados = await prisma.contactReminder.findMany({
+    where: { doneAt: null, cienteAt: null, note: { startsWith: MARCA_LEAD }, createdAt: { lt: limite } },
+    select: { id: true, userId: true }, take: 10,
+  })
+  for (const p of parados) await transferirRetorno(p.id, p.userId, "sem_resposta").catch(() => null)
+}

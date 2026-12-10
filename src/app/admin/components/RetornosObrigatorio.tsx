@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
 import { quandoTexto } from "../chats/components/Lembretes"
 import Mascote from "@/components/ui/Mascote"
 
@@ -18,7 +19,8 @@ interface Pendente {
   atrasado?: boolean
 }
 
-const CHECAR_A_CADA_MS = 60_000
+const CHECAR_A_CADA_MS = 20_000 // cliente do site não pode esperar
+const MARCA_LEAD = "🔥 CLIENTE DO SITE"
 
 export default function RetornosObrigatorio() {
   const [pendentes, setPendentes] = useState<Pendente[]>([])
@@ -26,6 +28,8 @@ export default function RetornosObrigatorio() {
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState("")
   const [agora, setAgora] = useState(0)
+  const [transferindo, setTransferindo] = useState<string | null>(null)
+  const router = useRouter()
 
   const carregar = useCallback(async () => {
     try {
@@ -68,8 +72,11 @@ export default function RetornosObrigatorio() {
         setErro("Não foi possível registrar. Confira a internet e tente de novo.")
         return
       }
+      const lead = pendentes.find((p) => p.note.startsWith(MARCA_LEAD))
       setPendentes([])
       setConfirmou(false)
+      // Cliente do site: já abre a conversa dele para atender agora.
+      if (lead) router.push(`/admin/chats?contact=${lead.contact.id}`)
     } catch {
       setErro("Sem conexão. Tente de novo.")
     } finally {
@@ -77,28 +84,49 @@ export default function RetornosObrigatorio() {
     }
   }
 
+  // "Posso transferir para outra vendedora?" → a próxima do rodízio recebe.
+  const transferir = async (id: string) => {
+    if (transferindo) return
+    setTransferindo(id); setErro("")
+    try {
+      const res = await fetch("/api/reminders/transferir", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) })
+      const d = (await res.json().catch(() => ({}))) as { erro?: string }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível transferir."); return }
+      setPendentes((l) => l.filter((p) => p.id !== id))
+    } catch {
+      setErro("Sem conexão. Tente de novo.")
+    } finally {
+      setTransferindo(null)
+    }
+  }
+
   if (pendentes.length === 0) return null
   const temAtraso = pendentes.some((p) => p.atrasado)
+  const temLead = pendentes.some((p) => p.note.startsWith(MARCA_LEAD))
 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="alertdialog" aria-modal="true" aria-labelledby="retornos-titulo">
       <div className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
         <div className="border-b border-zinc-100 px-5 py-4">
           <div className="flex items-start gap-3">
-            <Mascote className="h-16 w-16 shrink-0 rounded-2xl" title="Atendente virtual da FRT" humor={temAtraso ? "surpreso" : "feliz"} />
+            <Mascote className="h-16 w-16 shrink-0 rounded-2xl" title="MAX, da FRT" humor={temLead ? "comemorando" : temAtraso ? "surpreso" : "feliz"} />
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[#002d6b]">
-                Atendente virtual · aviso obrigatório
+                MAX · aviso obrigatório
               </p>
               <h2 id="retornos-titulo" className="mt-0.5 text-[17px] font-semibold leading-snug text-zinc-900">
-                {temAtraso
+                {temLead
+                  ? "🔥 Cliente do site para atender AGORA — ele quer comprar!"
+                  : temAtraso
                   ? "Tem cliente esperando seu retorno!"
                   : pendentes.length === 1 ? "Você tem 1 retorno para fazer" : `Você tem ${pendentes.length} retornos para fazer`}
               </h2>
               <p className="mt-1 text-[12.5px] leading-relaxed text-zinc-600">
-                {temAtraso
+                {temLead
+                  ? "Ele conversou comigo no site e chamou no WhatsApp. Vai atender agora ou posso transferir para outra vendedora? Sem resposta em 5 minutos, eu passo para a próxima."
+                  : temAtraso
                   ? "O horário combinado passou e o retorno não foi concluído. Faça agora e conclua em Retornos."
-                  : "Enquanto a equipe estava fora eu conversei com estes clientes e combinei o retorno. Confirma que você viu?"}
+                  : "Enquanto a equipe estava fora eu conversei com estes clientes e combinei o retorno. Vai atender no horário ou posso transferir para outra vendedora?"}
               </p>
             </div>
           </div>
@@ -122,6 +150,14 @@ export default function RetornosObrigatorio() {
                 </span>
               </div>
               {p.note && <p className="mt-1 text-[12.5px] leading-relaxed text-zinc-600">{p.note}</p>}
+              <button
+                type="button"
+                onClick={() => void transferir(p.id)}
+                disabled={transferindo !== null}
+                className="mt-2 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-[12px] font-semibold text-zinc-700 hover:bg-zinc-100 disabled:opacity-50"
+              >
+                {transferindo === p.id ? "Transferindo…" : "↪ Transferir para outra vendedora"}
+              </button>
             </li>
           ))}
         </ul>
@@ -135,7 +171,7 @@ export default function RetornosObrigatorio() {
               className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600"
             />
             <span className="text-[13px] font-medium leading-relaxed text-zinc-800">
-              {temAtraso ? "Estou ciente do atraso e vou fazer o retorno agora." : "Estou ciente dos retornos acima e vou entrar em contato no horário combinado."}
+              {temLead ? "Vou atender este cliente agora." : temAtraso ? "Estou ciente do atraso e vou fazer o retorno agora." : "Estou ciente dos retornos acima e vou entrar em contato no horário combinado."}
             </span>
           </label>
           {erro && <p role="alert" className="mt-2 text-[12px] font-medium text-red-600">⚠️ {erro}</p>}
@@ -145,7 +181,7 @@ export default function RetornosObrigatorio() {
             disabled={!confirmou || enviando}
             className="mt-3 w-full rounded-xl bg-[#002d6b] px-4 py-2.5 text-[13.5px] font-semibold text-white hover:bg-[#0b3f8a] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {enviando ? "Registrando…" : "Estou ciente"}
+            {enviando ? "Registrando…" : temLead ? "Vou atender agora" : "Vou atender no horário"}
           </button>
         </div>
       </div>

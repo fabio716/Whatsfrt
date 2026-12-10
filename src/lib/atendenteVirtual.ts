@@ -176,7 +176,7 @@ export function estaNaListaDeTeste(whatsappId: string, lista: string): boolean {
 
 // ─── Rodízio das vendedoras ─────────────────────────────────────────────────
 // Cliente novo: a primeira é a Priscila, depois segue pelas outras, em ordem.
-async function proximaVendedora(): Promise<string | null> {
+export async function proximaVendedora(): Promise<string | null> {
   const todas = await prisma.user.findMany({
     where: { role: "AGENT", isActive: true, department: "VENDAS" },
     select: { id: true, name: true },

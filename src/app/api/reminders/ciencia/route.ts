@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireSession, isErrorResponse } from "@/lib/auth"
 import { atendimentosHumanos } from "@/lib/retornoAtendido"
+import { escalarLeadsParados } from "@/lib/leadSite"
 
 export const dynamic = "force-dynamic"
 
@@ -14,6 +15,9 @@ export const dynamic = "force-dynamic"
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const auth = await requireSession(request)
   if (isErrorResponse(auth)) return auth
+  // Cliente do site sem resposta há 5 min passa para a próxima vendedora (roda a cada
+  // consulta de qualquer pessoa logada; trava de 30 s no Redis evita repetição).
+  await escalarLeadsParados().catch(() => null)
 
   const lista = await prisma.contactReminder.findMany({
     where: { userId: auth.id, doneAt: null, cienteAt: null, contact: { deletedAt: null } },
