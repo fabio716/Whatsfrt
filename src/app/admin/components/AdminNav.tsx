@@ -348,6 +348,7 @@ export default function AdminNav({
 }>) {
   const pathname = usePathname()
   const router = useRouter()
+  const [showMax, setShowMax] = useState(false)
   const [showPrefs, setShowPrefs] = useState(false)
 
   // Liga/desliga o mascote vivo (preferência de cada pessoa, neste navegador).
@@ -441,96 +442,82 @@ export default function AdminNav({
         })}
       </div>
 
-      {/* Footer — preferências de aviso + logout */}
+      {/* Rodapé: "Ausente" em destaque e, embaixo, uma linha só com Avisos · MAX · Novidades · Sair */}
       <div className="border-t border-zinc-100 px-2 py-3">
-        {prefs && onPrefsChange && (
-          <>
-            {showPrefs && (
-              <div className="mb-2 rounded-xl border border-zinc-200 bg-zinc-50 p-2.5">
-                <p className="mb-1.5 px-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                  Avisar sobre
-                </p>
-                {([
-                  ["internal", "💬 Mensagens da equipe"],
-                  ["clients", "🟢 Mensagens de clientes"],
-                  ["sound", "🔊 Som de aviso"],
-                ] as const).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => onPrefsChange({ [key]: !prefs[key] })}
-                    className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left text-[12px] text-zinc-600 hover:bg-white"
-                  >
-                    <span className="flex-1">{label}</span>
-                    <span className={`relative h-4 w-7 flex-shrink-0 rounded-full transition-colors ${prefs[key] ? "bg-emerald-500" : "bg-zinc-300"}`}>
-                      <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${prefs[key] ? "left-3.5" : "left-0.5"}`} />
-                    </span>
-                  </button>
-                ))}
-                <p className="mt-1 px-1 text-[10px] leading-snug text-zinc-400">
-                  Vale só neste computador/navegador.
-                </p>
-              </div>
-            )}
+        <AusenciaControle />
+
+        {showPrefs && prefs && onPrefsChange && (
+          <div className="mb-2 rounded-xl border border-zinc-200 bg-zinc-50 p-2.5">
+            <p className="mb-1.5 px-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Avisar sobre</p>
+            {([
+              ["internal", "💬 Mensagens da equipe"],
+              ["clients", "🟢 Mensagens de clientes"],
+              ["sound", "🔊 Som de aviso"],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => onPrefsChange({ [key]: !prefs[key] })}
+                className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left text-[12px] text-zinc-600 hover:bg-white"
+              >
+                <span className="flex-1">{label}</span>
+                <span className={`relative h-4 w-7 flex-shrink-0 rounded-full transition-colors ${prefs[key] ? "bg-emerald-500" : "bg-zinc-300"}`}>
+                  <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${prefs[key] ? "left-3.5" : "left-0.5"}`} />
+                </span>
+              </button>
+            ))}
+            <p className="mt-1 px-1 text-[10px] leading-snug text-zinc-400">Vale só neste computador/navegador.</p>
+          </div>
+        )}
+
+        {showMax && (
+          <div className="mb-2 rounded-xl border border-zinc-200 bg-zinc-50 p-2.5">
             <button
               type="button"
-              onClick={() => setShowPrefs((v) => !v)}
-              className="mb-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-zinc-500 transition-colors hover:bg-zinc-50 hover:text-zinc-800"
+              role="switch"
+              aria-checked={!mascoteDesligado}
+              onClick={() => gravarPrefs({ ...lerPrefs(), desligado: !mascoteDesligado })}
+              className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left text-[12.5px] text-zinc-700 hover:bg-white"
             >
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0a3 3 0 11-6 0" />
-              </svg>
-              <span className="flex-1 text-left">Notificações</span>
-              <span className="text-[10px] text-zinc-400">{showPrefs ? "▾" : "▸"}</span>
+              <span className="flex-1">🤖 MAX na minha tela</span>
+              <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${mascoteDesligado ? "bg-zinc-200 text-zinc-600" : "bg-emerald-500 text-white"}`}>
+                {mascoteDesligado ? "DESLIGADO" : "LIGADO"}
+              </span>
             </button>
-          </>
+            {!mascoteDesligado && userRole === "ADMIN" && (
+              <button
+                type="button"
+                onClick={() => { setShowMax(false); window.dispatchEvent(new Event(EVENTO_CHAMAR)) }}
+                className="mt-0.5 w-full rounded-lg px-1.5 py-1.5 text-left text-[12.5px] font-semibold text-emerald-700 hover:bg-emerald-50"
+              >
+                ▶ Chamar o MAX agora
+              </button>
+            )}
+          </div>
         )}
-        <button
-          type="button"
-          role="switch"
-          aria-checked={!mascoteDesligado}
-          onClick={() => gravarPrefs({ ...lerPrefs(), desligado: !mascoteDesligado })}
-          className="mb-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-zinc-500 transition-colors hover:bg-zinc-50 hover:text-zinc-800"
-        >
-          <span aria-hidden className="flex h-4 w-4 items-center justify-center text-[13px] leading-none">🤖</span>
-          <span className="flex-1 text-left">MAX</span>
-          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${mascoteDesligado ? "bg-zinc-200 text-zinc-600" : "bg-emerald-500 text-white"}`}>
-            {mascoteDesligado ? "DESLIGADO" : "LIGADO"}
-          </span>
-        </button>
-        {!mascoteDesligado && userRole === "ADMIN" && (
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new Event(EVENTO_CHAMAR))}
-            className="mb-1 ml-9 rounded-md px-2 py-1 text-[11.5px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-50"
-          >
-            ▶ Chamar agora
+
+        <div className="mt-1 grid grid-cols-4 gap-1">
+          {prefs && onPrefsChange && (
+            <button type="button" onClick={() => { setShowPrefs((v) => !v); setShowMax(false) }} aria-expanded={showPrefs}
+              className={`flex flex-col items-center gap-0.5 rounded-lg py-2 text-[10.5px] font-semibold transition-colors ${showPrefs ? "bg-zinc-100 text-zinc-900" : "text-zinc-500 hover:bg-zinc-50 hover:text-zinc-800"}`}>
+              <span aria-hidden className="text-[16px] leading-none">🔔</span>Avisos
+            </button>
+          )}
+          <button type="button" onClick={() => { setShowMax((v) => !v); setShowPrefs(false) }} aria-expanded={showMax}
+            className={`relative flex flex-col items-center gap-0.5 rounded-lg py-2 text-[10.5px] font-semibold transition-colors ${showMax ? "bg-zinc-100 text-zinc-900" : "text-zinc-500 hover:bg-zinc-50 hover:text-zinc-800"}`}>
+            <span aria-hidden className="text-[16px] leading-none">🤖</span>MAX
+            <span aria-hidden className={`absolute right-3 top-1.5 h-2 w-2 rounded-full ${mascoteDesligado ? "bg-zinc-300" : "bg-emerald-500"}`} />
           </button>
-        )}
-        <AusenciaControle />
-        <button
-          type="button"
-          onClick={() => window.dispatchEvent(new Event(EVENTO_ABRIR_NOVIDADES))}
-          className="mb-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-zinc-500 transition-colors hover:bg-zinc-50 hover:text-zinc-800"
-        >
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l1.9 4.6L19 8.2l-3.8 3.4 1.1 5L12 14.1 7.7 16.6l1.1-5L5 8.2l5.1-.6L12 3z" />
-          </svg>
-          Novidades
-        </button>
-        <button
-          type="button"
-          onClick={() => void handleLogout()}
-          className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-zinc-400 transition-colors hover:bg-red-50 hover:text-red-500"
-        >
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-          </svg>
-          Sair
-        </button>
-        <p className="mt-2 px-3 text-[10px] font-medium text-zinc-300">
-          WhatsFRT v{APP_VERSION}
-        </p>
+          <button type="button" onClick={() => window.dispatchEvent(new Event(EVENTO_ABRIR_NOVIDADES))}
+            className="flex flex-col items-center gap-0.5 rounded-lg py-2 text-[10.5px] font-semibold text-zinc-500 transition-colors hover:bg-zinc-50 hover:text-zinc-800">
+            <span aria-hidden className="text-[16px] leading-none">⭐</span>Novidades
+          </button>
+          <button type="button" onClick={() => void handleLogout()}
+            className="flex flex-col items-center gap-0.5 rounded-lg py-2 text-[10.5px] font-semibold text-zinc-400 transition-colors hover:bg-red-50 hover:text-red-500">
+            <span aria-hidden className="text-[16px] leading-none">↪</span>Sair
+          </button>
+        </div>
+        <p className="mt-2 px-3 text-[10px] font-medium text-zinc-300">WhatsFRT v{APP_VERSION}</p>
       </div>
     </nav>
   )
