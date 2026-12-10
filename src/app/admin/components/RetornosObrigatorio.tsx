@@ -129,9 +129,9 @@ export default function RetornosObrigatorio() {
               </h2>
               <p className="mt-1 text-[12.5px] leading-relaxed text-zinc-600">
                 {temLead
-                  ? "Ele conversou comigo no site e chamou no WhatsApp. Vai atender agora ou posso transferir para outra vendedora? Sem resposta em 5 minutos, eu passo para a próxima."
+                  ? "Ele conversou comigo no site e chamou no WhatsApp. Vai atender agora ou posso transferir para outra vendedora? Sem resposta em 3 minutos, eu passo para a próxima."
                   : temProposta
-                  ? "Ele deixou o contato (com autorização) para receber uma proposta. Prepare e envie por e-mail ou WhatsApp. Vai cuidar dessa proposta ou posso transferir para outra vendedora?"
+                  ? "Ele deixou o contato (com autorização) para receber uma proposta. Prepare e envie por e-mail ou WhatsApp. Vai cuidar dessa proposta ou posso transferir para outra vendedora? Sem resposta em 3 minutos, eu passo para a próxima."
                   : temAtraso
                   ? calmo ? "Quando puder, faça o contato com calma e depois conclua em Retornos. Estou aqui se precisar." : "O horário combinado passou e o retorno não foi concluído. Faça agora e conclua em Retornos."
                   : "Enquanto a equipe estava fora eu conversei com estes clientes e combinei o retorno. Vai atender no horário ou posso transferir para outra vendedora?"}
