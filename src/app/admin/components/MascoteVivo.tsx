@@ -56,6 +56,8 @@ export function gravarPrefs(p: Prefs): void {
 
 function podeAparecer(): boolean {
   if (document.hidden) return false
+  // Pessoa com o MAX em modo calmo: o MAX das cobranças não entra correndo na tela dela.
+  try { if (localStorage.getItem("frtMaxCalmo") === "1") return false } catch { /* ok */ }
   if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return false
   const el = document.activeElement
   if ((el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && el.value.trim().length > 0) return false

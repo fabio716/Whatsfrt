@@ -104,6 +104,8 @@ export default function RetornosObrigatorio() {
   if (pendentes.length === 0) return null
   const temAtraso = pendentes.some((p) => p.atrasado)
   const temLead = pendentes.some((p) => p.note.startsWith(MARCA_LEAD))
+  // MAX em modo calmo para esta pessoa: mesmas informações, palavras tranquilas (sem alarme vermelho).
+  const calmo = (() => { try { return localStorage.getItem("frtMaxCalmo") === "1" } catch { return false } })()
   const temProposta = !temLead && pendentes.some((p) => p.note.startsWith(MARCA_PROPOSTA))
 
   return (
@@ -122,7 +124,7 @@ export default function RetornosObrigatorio() {
                   : temProposta
                   ? "📝 Cliente pediu uma proposta especial no site!"
                   : temAtraso
-                  ? "Tem cliente esperando seu retorno!"
+                  ? calmo ? "Tem cliente aguardando seu retorno 💙" : "Tem cliente esperando seu retorno!"
                   : pendentes.length === 1 ? "Você tem 1 retorno para fazer" : `Você tem ${pendentes.length} retornos para fazer`}
               </h2>
               <p className="mt-1 text-[12.5px] leading-relaxed text-zinc-600">
@@ -131,12 +133,12 @@ export default function RetornosObrigatorio() {
                   : temProposta
                   ? "Ele deixou o contato (com autorização) para receber uma proposta. Prepare e envie por e-mail ou WhatsApp. Vai cuidar dessa proposta ou posso transferir para outra vendedora?"
                   : temAtraso
-                  ? "O horário combinado passou e o retorno não foi concluído. Faça agora e conclua em Retornos."
+                  ? calmo ? "Quando puder, faça o contato com calma e depois conclua em Retornos. Estou aqui se precisar." : "O horário combinado passou e o retorno não foi concluído. Faça agora e conclua em Retornos."
                   : "Enquanto a equipe estava fora eu conversei com estes clientes e combinei o retorno. Vai atender no horário ou posso transferir para outra vendedora?"}
               </p>
             </div>
           </div>
-          {temAtraso && (
+          {temAtraso && !calmo && (
             <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12.5px] font-semibold text-red-700">
               ⚠️ A diretoria já recebeu o alerta deste atraso.
             </p>
@@ -151,8 +153,8 @@ export default function RetornosObrigatorio() {
                   {p.contact.name}
                   {p.contact.empresa ? <span className="font-normal text-zinc-500"> · {p.contact.empresa}</span> : null}
                 </p>
-                <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${p.atrasado ? "bg-red-100 text-red-700" : "bg-[#00bf5b]/15 text-[#00793a]"}`}>
-                  {p.atrasado ? "ATRASADO · " : ""}{quandoTexto(p.dueAt, agora || Date.parse(p.dueAt))}
+                <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${p.atrasado && !calmo ? "bg-red-100 text-red-700" : p.atrasado ? "bg-sky-100 text-sky-800" : "bg-[#00bf5b]/15 text-[#00793a]"}`}>
+                  {p.atrasado ? (calmo ? "aguardando · " : "ATRASADO · ") : ""}{quandoTexto(p.dueAt, agora || Date.parse(p.dueAt))}
                 </span>
               </div>
               {p.note && <p className="mt-1 text-[12.5px] leading-relaxed text-zinc-600">{p.note}</p>}

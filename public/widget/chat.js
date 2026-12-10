@@ -139,7 +139,7 @@
     ".respira .txt{font-size:15px;font-weight:700;color:#065f46}" +
     ".respira .sub{font-size:12px;color:#047857}" +
     ".respira button{border:0;background:#fff;color:#065f46;border-radius:14px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer}" +
-    ".entrada.suave{animation:aparece 1.2s ease}" +
+    ".entrada.suave{animation:aparece 1.6s ease}.entrada.suave .corpo{width:120px;height:120px}" +
     "@keyframes aparece{from{opacity:0}to{opacity:1}}" +
     ".rodape{background:#fff;border-top:1px solid #e3e6ea;padding:8px}" +
     ".linha{display:flex;gap:8px}" +
@@ -703,7 +703,8 @@
     if (document.hidden || aberto || entrada || janelaNaTela("[data-mascote], [role=dialog], [role=alertdialog], [aria-modal=true]")) return false
     var ativo = document.activeElement
     if (ativo && (ativo.tagName === "TEXTAREA" || ativo.tagName === "INPUT" || ativo.isContentEditable)) return false
-    return Date.now() - Number(ler("frtMaxEquipeUltima") || 0) > (calmoEquipe ? 45 : 20) * 60000
+    // Modo calmo: companhia frequente (a cada ~15 min), sempre suave \u2014 surge devagar, pequeno, sem som nem pulo.
+    return Date.now() - Number(ler("frtMaxEquipeUltima") || 0) > (calmoEquipe ? 15 : 20) * 60000
   }
   function agendarCenaEquipe(ms) {
     clearTimeout(timerCena)
@@ -726,7 +727,7 @@
         if (tipo === "respirar" || tipo === "calmo") {
           var calma = tipo === "respirar"
             ? ["Pausa de 1 minutinho, {nome}? Respira comigo que o resto do dia rende mais \ud83c\udf3f", "{nome}, bora dar uma respirada r\u00e1pida? Eu guio, \u00e9 rapidinho \ud83c\udf3f", "Time inteiro t\u00e1 na correria, {nome}! Que tal 1 minuto pra respirar comigo? \ud83c\udf3f"]
-            : ["{nome}, passando s\u00f3 pra te desejar um dia leve \ud83d\udc99", "Voc\u00ea t\u00e1 indo bem, {nome}. Um passo de cada vez \ud83c\udf3f", "{nome}, obrigado pelo seu cuidado com o trabalho. Faz diferen\u00e7a \ud83d\udc99", "{nome}, voc\u00ea \u00e9 uma das pe\u00e7as mais importantes deste time \ud83d\udc99", "{nome}, se ningu\u00e9m te disse hoje: obrigado pelo seu esfor\u00e7o. Eu reparo \ud83d\ude0a"]
+            : ["{nome}, t\u00f4 aqui do seu lado, viu? Qualquer coisa \u00e9 s\u00f3 me chamar \ud83d\udc99", "Oi {nome}! S\u00f3 passei pra dizer que nessa correria voc\u00ea n\u00e3o t\u00e1 s\u00f3: o time t\u00e1 junto \ud83d\udc99", "{nome}, cada tarefa que voc\u00ea termina conta. Bom trabalho \ud83c\udf3f", "{nome}, que tal um golinho de \u00e1gua? Eu espero aqui \ud83d\udca7", "{nome}, passando s\u00f3 pra te desejar um dia leve \ud83d\udc99", "Voc\u00ea t\u00e1 indo bem, {nome}. Um passo de cada vez \ud83c\udf3f", "{nome}, obrigado pelo seu cuidado com o trabalho. Faz diferen\u00e7a \ud83d\udc99", "{nome}, voc\u00ea \u00e9 uma das pe\u00e7as mais importantes deste time \ud83d\udc99", "{nome}, se ningu\u00e9m te disse hoje: obrigado pelo seu esfor\u00e7o. Eu reparo \ud83d\ude0a"]
           mostrarEntrada(sortear(calma).replace(/\{nome\}/g, nomeEquipe), "agradecimento", [tipo === "respirar" ? "Respirar com o MAX \ud83c\udf3f" : "Conversar \ud83d\udc99", "Agora n\u00e3o"])
           if (tipo === "respirar") {
             var simResp = entrada && entrada.querySelector(".sim")
@@ -740,9 +741,9 @@
           mostrarEntrada(sortear(lista).replace(/\{nome\}/g, nomeEquipe), fig, [tipo === "acordar" ? "T\u00f4 aqui! \ud83d\ude04" : "Bora!", "Agora n\u00e3o"])
         }
         var esta = entrada
-        setTimeout(function () { if (entrada === esta) tirarEntrada() }, 20000)
+        setTimeout(function () { if (entrada === esta) tirarEntrada() }, calmoEquipe ? 30000 : 20000)
       }
-      agendarCenaEquipe(calmoEquipe ? (45 + Math.random() * 15) * 60000 : (20 + Math.random() * 5) * 60000)
+      agendarCenaEquipe(calmoEquipe ? (15 + Math.random() * 5) * 60000 : (20 + Math.random() * 5) * 60000)
     }, ms)
   }
 
@@ -753,6 +754,10 @@
     vozSaudacaoEquipe = (d && d.vozSaudacao) || null
     botaoWa.style.display = "none"; equipe.style.display = "none"; linkProposta.style.display = "none"
     calmoEquipe = !!(d && d.calmo)
+    // Modo calmo: nada de som de repente (voz come\u00e7a desligada; ela liga no \ud83d\udd0a se quiser) e
+    // os outros avisos do sistema (cobran\u00e7a do MAX antigo, aviso de retorno) ficam suaves.
+    guardar("frtMaxCalmo", calmoEquipe ? "1" : "0")
+    if (calmoEquipe && ler("frtMaxSom") === null) { vozLigada = false; pintarSom() }
     var btResp = el("a", "equipe", "\ud83c\udf3f Respirar com o MAX (1 minutinho)"); btResp.href = "#"; btResp.style.color = "#047857"
     btResp.addEventListener("click", function (e) { e.preventDefault(); respirar() })
     rodape.insertBefore(btResp, aviso)
@@ -762,7 +767,7 @@
     botaoMax.style.width = "96px"; botaoMax.style.height = "96px"
     nomeEquipe = (d && d.nome) || ""
     grupoEquipe = (d && d.grupo) || "vendas"
-    agendarCenaEquipe((d && d.calmo ? 10 : 3) * 60000)
+    agendarCenaEquipe((d && d.calmo ? 2 : 3) * 60000)
     ;["mousemove", "keydown", "touchstart"].forEach(function (ev) { document.addEventListener(ev, function () { ultimoMovimento = Date.now() }, { passive: true }) })
     setInterval(function () {
       var prefs = {}
