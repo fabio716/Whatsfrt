@@ -211,7 +211,8 @@
   // O MAX entrando na tela (corpo + bal\u00e3o). Criado sob demanda.
   var entrada = null
   function tirarEntrada() { if (entrada) { entrada.remove(); entrada = null; if (!aberto) lancador.style.display = "flex" } }
-  function mostrarEntrada(texto, figura, botoes) {
+  var falaAoAbrir = ""
+  function mostrarEntrada(texto, figura, botoes, aoAbrirDiz) {
     if (aberto) return
     tirarEntrada()
     entrada = el("div", "entrada")
@@ -221,7 +222,7 @@
     fala.appendChild(x)
     if (botoes) {
       var bts = el("div", "bts")
-      var sim = el("button", "sim", botoes[0]); sim.addEventListener("click", function () { tirarEntrada(); abrir() })
+      var sim = el("button", "sim", botoes[0]); sim.addEventListener("click", function () { falaAoAbrir = aoAbrirDiz || ""; tirarEntrada(); abrir() })
       var nao = el("button", "nao", botoes[1]); nao.addEventListener("click", tirarEntrada)
       bts.appendChild(sim); bts.appendChild(nao); fala.appendChild(bts)
     } else fala.addEventListener("click", function () { tirarEntrada(); abrir() })
@@ -444,7 +445,9 @@
     aberto = true; tirarEntrada(); selar(0); lancador.style.display = "none"; janela.style.display = "flex"
     if (temPalco()) { poseNoPalco("01-aceno"); palco.style.display = "block" }
     guardar("frtMaxEntrada", hoje())
-    carregarHistorico(null)
+    carregarHistorico(function () {
+      if (falaAoAbrir) { addFig("agradecimento"); addMsg("max", falaAoAbrir); coracoes(); falaAoAbrir = "" }
+    })
     setTimeout(function () { campo.focus() }, 50)
   }
   function fecharJanela() { pararFala(); tirarAdereco(); aberto = false; janela.style.display = "none"; palco.style.display = "none"; lancador.style.display = "flex" }
@@ -615,6 +618,21 @@
       "\u00d4 {nome}! Precisa de um resumo, uma mensagem ou uma ideia? T\u00f4 aqui \ud83d\ude09",
     ],
   }
+  // \u00c2nimo e autoestima (frases neutras: n\u00e3o presumimos o g\u00eanero de ningu\u00e9m pelo nome).
+  var ANIMO = {
+    vendas: [
+      "Oi {nome}, t\u00e1 dif\u00edcil as vendas hoje? N\u00e3o desanima, eu t\u00f4 aqui com voc\u00ea \u2764\ufe0f Desabafa comigo que eu te ajudo agora!",
+      "Sabia, {nome}? Voc\u00ea \u00e9 fera em vendas. Dia ruim n\u00e3o apaga o seu talento \ud83d\udcaa\u2764\ufe0f",
+      "{nome}, acredita mais em voc\u00ea! Cada 'n\u00e3o' te deixa mais perto do pr\u00f3ximo 'sim' \u2728",
+      "\u00d4 {nome}, venda \u00e9 maratona, n\u00e3o corrida. Respira, que a pr\u00f3xima \u00e9 sua! \u2764\ufe0f",
+    ],
+    todos: [
+      "{nome}, voc\u00ea \u00e9 uma das pe\u00e7as mais importantes deste time. Nunca esquece disso \u2764\ufe0f",
+      "Oi {nome}! Dia puxado? Desabafa comigo, que eu t\u00f4 aqui pra te ouvir \ud83d\udc99",
+      "{nome}, passei s\u00f3 pra dizer: voc\u00ea faz a FRT ser melhor todo dia \u2728\u2764\ufe0f",
+      "{nome}, se ningu\u00e9m te disse hoje: obrigado pelo seu esfor\u00e7o. Eu reparo! \ud83d\ude0a\u2764\ufe0f",
+    ],
+  }
   var FALAS_EQUIPE = {
     papo: [
       "{nome}, j\u00e1 tomou \u00e1gua hoje? Rob\u00f4 n\u00e3o bebe, mas eu cuido de voc\u00ea \ud83d\udca7",
@@ -634,6 +652,19 @@
     for (var i = 0; i < els.length; i++) if (els[i].getClientRects().length && getComputedStyle(els[i]).visibility !== "hidden") return true
     return false
   }
+  function coracoesNaEntrada() {
+    var alvo = entrada; if (!alvo) return
+    for (var i = 0; i < 7; i++) {
+      (function (n) {
+        setTimeout(function () {
+          if (!alvo.isConnected) return
+          var c = el("span", "coracao", ["\u2764\ufe0f", "\ud83d\udc99", "\ud83d\udc9a", "\ud83d\udc96"][n % 4])
+          c.style.right = (40 + Math.random() * 140) + "px"; c.style.bottom = "180px"
+          alvo.appendChild(c); setTimeout(function () { c.remove() }, 1900)
+        }, n * 160)
+      })(i)
+    }
+  }
   function sortear(lista) { return lista[Math.floor(Math.random() * lista.length)] }
   function podeCenaEquipe() {
     var prefs = {}
@@ -649,14 +680,23 @@
     timerCena = setTimeout(function () {
       if (podeCenaEquipe() && nomeEquipe) {
         var parado = Date.now() - ultimoMovimento > 8 * 60000
-        var tipo = parado ? "acordar" : Math.random() < 0.6 ? "incentivo" : "papo"
-        var lista = tipo === "incentivo" ? (INCENTIVO[grupoEquipe] || INCENTIVO.vendas) : FALAS_EQUIPE[tipo]
-        var fig = tipo === "acordar" ? "saudacao" : tipo === "papo" ? "agradecimento"
+        var sorte = Math.random()
+        var tipo = parado ? "acordar" : sorte < 0.35 ? "animo" : sorte < 0.75 ? "incentivo" : "papo"
+        var lista = tipo === "incentivo" ? (INCENTIVO[grupoEquipe] || INCENTIVO.vendas)
+          : tipo === "animo" ? ANIMO.todos.concat(grupoEquipe === "vendas" ? ANIMO.vendas : [])
+          : FALAS_EQUIPE[tipo]
+        var fig = tipo === "acordar" ? "saudacao" : tipo === "papo" || tipo === "animo" ? "agradecimento"
           : grupoEquipe === "vendas" ? (Math.random() < 0.5 ? "ajudaComMeta" : "joinha")
           : grupoEquipe === "assistencia" ? (Math.random() < 0.5 ? "atendimentoTecnico" : "agradecimento") : "joinha"
         guardar("frtMaxEquipeUltima", String(Date.now()))
         pular()
-        mostrarEntrada(sortear(lista).replace(/\{nome\}/g, nomeEquipe), fig, [tipo === "acordar" ? "T\u00f4 aqui! \ud83d\ude04" : "Bora!", "Agora n\u00e3o"])
+        if (tipo === "animo") {
+          mostrarEntrada(sortear(lista).replace(/\{nome\}/g, nomeEquipe), fig, ["Desabafar com o MAX \u2764\ufe0f", "Agora n\u00e3o"],
+            "T\u00f4 aqui pra te ouvir, " + nomeEquipe + " \ud83d\udc99 Como t\u00e1 sendo o seu dia? Pode falar \u00e0 vontade, fica s\u00f3 entre a gente.")
+          coracoesNaEntrada()
+        } else {
+          mostrarEntrada(sortear(lista).replace(/\{nome\}/g, nomeEquipe), fig, [tipo === "acordar" ? "T\u00f4 aqui! \ud83d\ude04" : "Bora!", "Agora n\u00e3o"])
+        }
         var esta = entrada
         setTimeout(function () { if (entrada === esta) tirarEntrada() }, 20000)
       }
