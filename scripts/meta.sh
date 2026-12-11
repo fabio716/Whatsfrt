@@ -8,6 +8,8 @@
 #   bash scripts/meta.sh conferir     confere token, conta do WhatsApp e números
 #   bash scripts/meta.sh assinar      liga o app à conta (para os avisos chegarem)
 #   bash scripts/meta.sh numero       grava o ID do número no .env
+#   bash scripts/meta.sh pedircodigo  pede o código de verificação por SMS (ou ligação) para o número
+#   bash scripts/meta.sh codigo       confirma o código recebido
 #   bash scripts/meta.sh registrar    registra o número na API (pede um PIN de 6 dígitos)
 #   bash scripts/meta.sh ativar       passa o WhatsFRT a usar a Meta
 #   bash scripts/meta.sh voltar       volta para a conexão de antes (a que estava antes do ativar; hoje a Z-API)
@@ -94,6 +96,21 @@ case "${1:-}" in
     [[ "$P" =~ ^[0-9]{6,}$ ]] || { echo "ID inválido"; exit 1; }
     grava META_PHONE_NUMBER_ID "$P"; reinicia
     ;;
+  pedircodigo)
+    P=$(grep '^META_PHONE_NUMBER_ID=' "$ENV" | cut -d= -f2-)
+    [ -n "$P" ] || { echo "Grave antes o ID do número: bash scripts/meta.sh numero"; exit 1; }
+    read -rp "Receber por SMS ou LIGAÇÃO? [sms/voz] " M
+    [ "${M,,}" = "voz" ] && M=VOICE || M=SMS
+    graph POST "$P/request_code" "{\"code_method\":\"$M\",\"language\":\"pt_BR\"}"
+    echo "  Quando chegar, rode: bash scripts/meta.sh codigo"
+    ;;
+  codigo)
+    P=$(grep '^META_PHONE_NUMBER_ID=' "$ENV" | cut -d= -f2-)
+    [ -n "$P" ] || { echo "Grave antes o ID do número: bash scripts/meta.sh numero"; exit 1; }
+    read -rp "Código de 6 dígitos recebido: " C; C=$(limpa "$C"); C=${C//-/}
+    [[ "$C" =~ ^[0-9]{6}$ ]] || { echo "O código tem 6 números"; exit 1; }
+    graph POST "$P/verify_code" "{\"code\":\"$C\"}"
+    ;;
   registrar)
     P=$(grep '^META_PHONE_NUMBER_ID=' "$ENV" | cut -d= -f2-)
     [ -n "$P" ] || { echo "Grave antes o ID do número: bash scripts/meta.sh numero"; exit 1; }
@@ -116,6 +133,6 @@ case "${1:-}" in
     echo "  WhatsFRT voltou para a conexão de antes ($ANT)."
     ;;
   *)
-    sed -n '4,14p' "$0"
+    sed -n '4,16p' "$0"
     ;;
 esac
