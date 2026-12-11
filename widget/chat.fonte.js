@@ -57,10 +57,29 @@
   var audio = null
 
   // Nome do produto da página (para o MAX puxar assunto com contexto).
+  // Nome do produto SÓ em página de produto. Página inicial, categoria, busca etc. → "".
   function produtoDaPagina() {
-    var h = document.querySelector("h1")
-    var t = (h && h.textContent || "").replace(/\s+/g, " ").trim()
-    return t.length >= 4 && t.length <= 70 ? t : ""
+    var nome = ""
+    var scripts = document.querySelectorAll('script[type="application/ld+json"]')
+    for (var i = 0; i < scripts.length && !nome; i++) {
+      try {
+        var j = JSON.parse(scripts[i].textContent || "null"), lista = [].concat(j && j["@graph"] ? j["@graph"] : j)
+        for (var k = 0; k < lista.length; k++) if (lista[k] && /Product/.test([].concat(lista[k]["@type"]).join(" "))) { nome = lista[k].name || ""; break }
+      } catch (e) { /* JSON-LD inválido: ignora */ }
+    }
+    if (!nome) {
+      var og = document.querySelector('meta[property="og:type"]')
+      var ehProduto = (og && /product/i.test(og.content || "")) || !!document.querySelector('[itemtype*="schema.org/Product"]') || /\/produtos?\//i.test(location.pathname)
+      var h = document.querySelector("h1")
+      if (ehProduto && h) nome = h.textContent || ""
+    }
+    nome = String(nome).replace(/\s+/g, " ").trim()
+    if (location.pathname === "/" || /frt\s*automa|comercial e banc/i.test(nome)) return ""
+    // Nome curto: o código do modelo ("S8000", "HT-880 MIX"); sem código, o começo do nome.
+    var modelo = /\b([A-Z]{1,4}-?\d{2,5}[A-Z]{0,3}(?:\s+MIX)?)\b/.exec(nome)
+    if (modelo) return modelo[1]
+    nome = nome.split(/\s+(?:com|FRT|-|–)\s+/)[0]
+    return nome.length >= 4 && nome.length <= 60 ? nome : ""
   }
 
   // ─── Estrutura ────────────────────────────────────────────────────────────
@@ -659,7 +678,7 @@
     clearTimeout(timerParado)
     timerParado = setTimeout(function () {
       var p = produtoDaPagina()
-      reagir("parado", p ? "Tô aqui, viu? 😉 Quer que eu compare a " + p + " com outros modelos pra você?" : "Tô aqui, viu? 😉 Se quiser, te ajudo a comparar os modelos.", "apontarAbaixo")
+      reagir("parado", p ? "Tô aqui, viu? 😉 Quer que eu compare o modelo " + p + " com outros pra você?" : "Tô aqui, viu? 😉 Se quiser, te ajudo a comparar os modelos.", "apontarAbaixo")
     }, 60000)
   }
   ;["mousemove", "keydown", "touchstart"].forEach(function (ev) { document.addEventListener(ev, armarParado, { passive: true }) })
@@ -682,7 +701,7 @@
     if (conversou) { clearTimeout(timerSilencio); cutucar("saida"); return }
     if (!aberto) {
       var p = produtoDaPagina()
-      mostrarEntrada(p ? "Ei, já vai? 😢 Antes me deixa te ajudar com a " + p + "! Tenho umas dicas que fazem diferença." : "Ei, já vai? 😢 Antes me conta o que você procura, que eu te ajudo a escolher rapidinho!", "desculpas", ["Bora!", "Agora não"])
+      mostrarEntrada(p ? "Ei, já vai? 😢 Antes me deixa te dar umas dicas sobre o " + p + " que fazem diferença!" : "Ei, já vai? 😢 Antes me conta o que você procura, que eu te ajudo a escolher rapidinho!", "desculpas", ["Bora!", "Agora não"])
     }
   })
 
@@ -878,7 +897,7 @@
           var p = produtoDaPagina()
           mostrarEntrada(conversou
             ? "Voltei! 😄 Quer continuar de onde paramos?"
-            : p ? "Opa! Vi que você tá de olho na " + p + ". Quer que eu te mostre por que ela vale a pena? 😉" : "Opa! Eu sou o MAX, da FRT 👋 Posso te ajudar a escolher o equipamento certo?",
+            : p ? "Opa! Vi que você tá de olho no modelo " + p + ". Quer que eu te mostre por que ele vale a pena? 😉" : "Opa! Eu sou o MAX, da FRT 👋 Posso te ajudar a escolher o equipamento certo?",
             "saudacao", ["Quero ajuda!", "Agora não"])
         }, ENTRADA_MS)
       }

@@ -58,10 +58,29 @@
   var audio = null
 
   // Nome do produto da p\u00e1gina (para o MAX puxar assunto com contexto).
+  // Nome do produto S\u00d3 em p\u00e1gina de produto. P\u00e1gina inicial, categoria, busca etc. \u2192 "".
   function produtoDaPagina() {
-    var h = document.querySelector("h1")
-    var t = (h && h.textContent || "").replace(/\s+/g, " ").trim()
-    return t.length >= 4 && t.length <= 70 ? t : ""
+    var nome = ""
+    var scripts = document.querySelectorAll('script[type="application/ld+json"]')
+    for (var i = 0; i < scripts.length && !nome; i++) {
+      try {
+        var j = JSON.parse(scripts[i].textContent || "null"), lista = [].concat(j && j["@graph"] ? j["@graph"] : j)
+        for (var k = 0; k < lista.length; k++) if (lista[k] && /Product/.test([].concat(lista[k]["@type"]).join(" "))) { nome = lista[k].name || ""; break }
+      } catch (e) { /* JSON-LD inv\u00e1lido: ignora */ }
+    }
+    if (!nome) {
+      var og = document.querySelector('meta[property="og:type"]')
+      var ehProduto = (og && /product/i.test(og.content || "")) || !!document.querySelector('[itemtype*="schema.org/Product"]') || /\/produtos?\//i.test(location.pathname)
+      var h = document.querySelector("h1")
+      if (ehProduto && h) nome = h.textContent || ""
+    }
+    nome = String(nome).replace(/\s+/g, " ").trim()
+    if (location.pathname === "/" || /frt\s*automa|comercial e banc/i.test(nome)) return ""
+    // Nome curto: o c\u00f3digo do modelo ("S8000", "HT-880 MIX"); sem c\u00f3digo, o come\u00e7o do nome.
+    var modelo = /\b([A-Z]{1,4}-?\d{2,5}[A-Z]{0,3}(?:\s+MIX)?)\b/.exec(nome)
+    if (modelo) return modelo[1]
+    nome = nome.split(/\s+(?:com|FRT|-|\u2013)\s+/)[0]
+    return nome.length >= 4 && nome.length <= 60 ? nome : ""
   }
 
   // \u2500\u2500\u2500 Estrutura \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
@@ -660,7 +679,7 @@
     clearTimeout(timerParado)
     timerParado = setTimeout(function () {
       var p = produtoDaPagina()
-      reagir("parado", p ? "T\u00f4 aqui, viu? \ud83d\ude09 Quer que eu compare a " + p + " com outros modelos pra voc\u00ea?" : "T\u00f4 aqui, viu? \ud83d\ude09 Se quiser, te ajudo a comparar os modelos.", "apontarAbaixo")
+      reagir("parado", p ? "T\u00f4 aqui, viu? \ud83d\ude09 Quer que eu compare o modelo " + p + " com outros pra voc\u00ea?" : "T\u00f4 aqui, viu? \ud83d\ude09 Se quiser, te ajudo a comparar os modelos.", "apontarAbaixo")
     }, 60000)
   }
   ;["mousemove", "keydown", "touchstart"].forEach(function (ev) { document.addEventListener(ev, armarParado, { passive: true }) })
@@ -683,7 +702,7 @@
     if (conversou) { clearTimeout(timerSilencio); cutucar("saida"); return }
     if (!aberto) {
       var p = produtoDaPagina()
-      mostrarEntrada(p ? "Ei, j\u00e1 vai? \ud83d\ude22 Antes me deixa te ajudar com a " + p + "! Tenho umas dicas que fazem diferen\u00e7a." : "Ei, j\u00e1 vai? \ud83d\ude22 Antes me conta o que voc\u00ea procura, que eu te ajudo a escolher rapidinho!", "desculpas", ["Bora!", "Agora n\u00e3o"])
+      mostrarEntrada(p ? "Ei, j\u00e1 vai? \ud83d\ude22 Antes me deixa te dar umas dicas sobre o " + p + " que fazem diferen\u00e7a!" : "Ei, j\u00e1 vai? \ud83d\ude22 Antes me conta o que voc\u00ea procura, que eu te ajudo a escolher rapidinho!", "desculpas", ["Bora!", "Agora n\u00e3o"])
     }
   })
 
@@ -879,7 +898,7 @@
           var p = produtoDaPagina()
           mostrarEntrada(conversou
             ? "Voltei! \ud83d\ude04 Quer continuar de onde paramos?"
-            : p ? "Opa! Vi que voc\u00ea t\u00e1 de olho na " + p + ". Quer que eu te mostre por que ela vale a pena? \ud83d\ude09" : "Opa! Eu sou o MAX, da FRT \ud83d\udc4b Posso te ajudar a escolher o equipamento certo?",
+            : p ? "Opa! Vi que voc\u00ea t\u00e1 de olho no modelo " + p + ". Quer que eu te mostre por que ele vale a pena? \ud83d\ude09" : "Opa! Eu sou o MAX, da FRT \ud83d\udc4b Posso te ajudar a escolher o equipamento certo?",
             "saudacao", ["Quero ajuda!", "Agora n\u00e3o"])
         }, ENTRADA_MS)
       }
