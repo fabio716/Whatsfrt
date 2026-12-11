@@ -19,7 +19,7 @@ import Mascote from "@/components/ui/Mascote"
 // de exemplo — nunca use print com cliente de verdade).
 // ═══════════════════════════════════════════════════════════════════════════
 
-export const VERSAO_NOVIDADES = "2026-11-24"
+export const VERSAO_NOVIDADES = "2026-12-whatsapp-oficial"
 const CHAVE = "whatsfrt.novidades.visto"
 export const EVENTO_ABRIR_NOVIDADES = "whatsfrt:abrir-novidades"
 
@@ -29,38 +29,96 @@ interface Passo {
   imagem?: { src: string; alt: string }
   itens?: { icone: string; texto: string }[]
   // Desenho de exemplo (dados fictícios) de como a janela aparece na tela.
-  exemplo?: "tarefa"
+  exemplo?: "tarefa" | "antesAgora"
 }
 
+// Apresentação da mudança para a API oficial do WhatsApp (Meta). Só abre
+// sozinha quando a API oficial está ativa no servidor (ver useEffect abaixo).
 const PASSOS: Passo[] = [
   {
-    titulo: "📝 Novo menu: Tarefas",
+    titulo: "📢 O WhatsApp da FRT agora é oficial",
     texto:
-      "Agora o administrador pode passar tarefas para você pelo próprio WhatsFRT, sempre com um prazo para resolver. " +
-      "Quando uma tarefa for enviada, ela aparece NA HORA no meio da sua tela, como no exemplo abaixo, e você também recebe uma notificação e uma mensagem no chat interno. " +
-      "Todas as suas tarefas ficam no menu “📝 Tarefas”.",
-    exemplo: "tarefa",
-  },
-  {
-    titulo: "⏰ Quando a janela da tarefa aparecer",
-    texto: "Leia o prazo em destaque e escolha uma das opções:",
+      "Até agora o WhatsFRT se ligava ao WhatsApp por um modo antigo, pelo QR Code, que não é autorizado pela Meta (a dona do WhatsApp). " +
+      "Por causa disso o nosso número foi restringido várias vezes, e a equipe ficou sem conseguir atender os clientes. " +
+      "Decidimos sair de vez desse modo: a partir de agora a FRT usa a API oficial do WhatsApp, a mesma usada por bancos e grandes empresas.",
     itens: [
-      { icone: "✅", texto: "“Aceito o prazo”: você confirma que viu a tarefa e que consegue fazer até aquele horário." },
-      { icone: "🗓️", texto: "“Não consigo nesse prazo”: você propõe outro prazo, em horas ou até dias depois (há atalhos de +2 h, +4 h, +1 dia e +2 dias) e escreve o motivo. O administrador aprova ou mantém o prazo original e você é avisado da decisão." },
-      { icone: "⏸️", texto: "Enquanto o seu pedido de novo prazo espera a decisão, você não é cobrado por essa tarefa." },
-      { icone: "🕒", texto: "“Responder depois”: a janela some por 10 minutos e volta a perguntar. Ela não trava o seu atendimento." },
+      { icone: "🛡️", texto: "Conexão estável e autorizada: acabou o risco de bloqueio por usar ferramenta não oficial." },
+      { icone: "🏢", texto: "O cliente vê a conversa com o nome da FRT Automação." },
+      { icone: "⭐", texto: "O que conta agora é a QUALIDADE: se clientes denunciarem ou bloquearem o número, a Meta limita os nossos envios. Por isso as regras das próximas telas." },
     ],
   },
   {
-    titulo: "✍️ Terminou? Conclua com feedback",
-    texto: "Ao terminar, abra o menu “📝 Tarefas”, toque em “Concluir” e escreva o feedback: o que foi feito e qual foi o resultado. Sem o feedback, a tarefa não fecha — assim o administrador sabe que foi resolvida, sem precisar perguntar.",
+    titulo: "🔄 Como era e como é agora",
+    texto: "Veja o que muda no seu dia a dia:",
+    exemplo: "antesAgora",
+  },
+  {
+    titulo: "⏰ A regra das 24 horas",
+    texto: "Na API oficial, tudo depende de quando o cliente escreveu pela última vez.",
     itens: [
-      { icone: "⏰", texto: "Se o prazo passar sem o feedback, o Gerente virtual manda um lembrete e, depois de mais 5 minutos, informa o administrador. Ele não envia nada a clientes." },
-      { icone: "🚪", texto: "Quem está com o botão “Ausente” ligado não é cobrado." },
-      { icone: "🗂️", texto: "Os feedbacks das tarefas concluídas são apagados automaticamente depois de 90 dias." },
+      { icone: "✅", texto: "Cliente escreveu nas últimas 24 horas: conversa livre. Texto, foto, PDF, áudio, tudo normal, e sem custo." },
+      { icone: "🔒", texto: "Passou de 24 horas sem o cliente escrever: o texto normal não sai. Só dá para chamar com um MODELO aprovado pela Meta." },
+      { icone: "🔁", texto: "Quando o cliente responde o modelo, a conversa volta a ser livre por mais 24 horas." },
+      { icone: "💡", texto: "Dica de ouro: responda rápido e resolva dentro das 24 horas. É grátis e o cliente prefere." },
+    ],
+  },
+  {
+    titulo: "💬 Chamar o cliente depois de 24 horas",
+    texto: "Na conversa do cliente aparece o botão “Modelo”, em destaque quando já passou de 24 horas:",
+    itens: [
+      { icone: "1️⃣", texto: "Clique em “Modelo” e escolha o que combina com o caso: retorno, orçamento pronto, proposta do site ou assistência." },
+      { icone: "2️⃣", texto: "Preencha os campos (nome do cliente, seu nome, o produto…) e confira o texto montado." },
+      { icone: "3️⃣", texto: "Clique em “Enviar”. Cada modelo tem um custo pequeno para a FRT, então use só quando precisar." },
+      { icone: "✏️", texto: "Mensagem enviada não pode mais ser editada nem apagada. Confira antes de enviar." },
+    ],
+  },
+  {
+    titulo: "📣 Transmissão agora tem aprovação",
+    texto: "Mandar a mesma mensagem para vários clientes continua no menu “Transmissão”, mas agora passa pelo administrador:",
+    itens: [
+      { icone: "📝", texto: "Você escolhe o modelo aprovado, preenche os campos ({nome} vira o nome de cada cliente) e escolhe quem recebe." },
+      { icone: "💲", texto: "Antes de confirmar, o sistema mostra quantos clientes recebem e o custo previsto." },
+      { icone: "👍", texto: "Ela fica “Aguardando aprovação”. Aprovada, sai sozinha. Recusada, aparece o motivo para você ajustar." },
+    ],
+  },
+  {
+    titulo: "🚫 O que continua proibido",
+    texto: "Estas regras protegem o número da FRT. O sistema bloqueia sozinho quando alguém passa do limite:",
+    itens: [
+      { icone: "🙅", texto: "Nunca iniciar conversa com quem nunca escreveu para a FRT (a única exceção é quem pediu proposta pelo site)." },
+      { icone: "🖼️", texto: "A mesma arte vai para no máximo 5 clientes diferentes a cada 6 horas, e até 20 imagens ou arquivos por hora." },
+      { icone: "🛑", texto: "Cliente que pediu SAIR não recebe oferta nem transmissão." },
+      { icone: "📖", texto: "O passo a passo completo fica em Manual → “WhatsApp oficial (Meta)”." },
     ],
   },
 ]
+
+// Quadro "como era × como é agora" (mudança para a API oficial).
+const ANTES_AGORA: [string, string][] = [
+  ["Ligação pelo QR Code, em modo não autorizado pela Meta", "API oficial do WhatsApp, autorizada pela Meta"],
+  ["O número caía e era restringido, e a equipe ficava sem atender", "Conexão estável, sem bloqueio por ferramenta não oficial"],
+  ["O número também funcionava no aplicativo do celular", "Atendimento só pelo WhatsFRT"],
+  ["Dava para chamar qualquer cliente a qualquer hora", "Depois de 24 h sem o cliente escrever, só com modelo aprovado"],
+  ["Transmissão saía na hora", "Transmissão vai para aprovação, com custo previsto"],
+  ["Nenhum custo por mensagem", "Responder em até 24 h é grátis; modelos têm custo pequeno"],
+  ["Dava para editar ou apagar mensagem enviada", "Mensagem enviada não muda mais: confira antes"],
+]
+function ExemploAntesAgora() {
+  return (
+    <div className="mt-4 overflow-hidden rounded-2xl border border-zinc-200">
+      <div className="grid grid-cols-2 bg-zinc-900 text-[12px] font-semibold uppercase tracking-wide text-white">
+        <p className="px-3 py-2">❌ Como era</p>
+        <p className="border-l border-zinc-700 px-3 py-2">✅ Como é agora</p>
+      </div>
+      {ANTES_AGORA.map(([antes, agora]) => (
+        <div key={antes} className="grid grid-cols-2 border-t border-zinc-100 text-[12.5px] leading-snug">
+          <p className="bg-red-50/60 px-3 py-2 text-zinc-600">{antes}</p>
+          <p className="border-l border-zinc-100 bg-emerald-50/60 px-3 py-2 font-medium text-zinc-800">{agora}</p>
+        </div>
+      ))}
+    </div>
+  )
+}
 
 // Exemplo (dados fictícios) da janela que aparece quando chega uma tarefa.
 function ExemploTarefa() {
@@ -87,6 +145,7 @@ function ExemploTarefa() {
 // Segundos mínimos em cada tela antes de liberar o "Próximo" (leitura
 // obrigatória). Texto maior pede mais tempo.
 function segundosDoPasso(p: Passo): number {
+  if (p.exemplo === "antesAgora") return 20 // quadro comparativo: mais tempo de leitura
   const palavras = `${p.texto} ${(p.itens ?? []).map((i) => i.texto).join(" ")}`.split(/\s+/).length
   return Math.min(15, Math.max(6, Math.round(palavras / 6)))
 }
@@ -153,8 +212,14 @@ export default function Novidades() {
 
   useEffect(() => {
     // Pequena espera pra não aparecer por cima da tela ainda carregando.
-    const t = setTimeout(() => {
-      if (!jaViu()) {
+    const t = setTimeout(async () => {
+      if (jaViu()) return
+      // Esta leva fala da API oficial: só obriga a leitura quando ela já está ativa.
+      const ativa = await fetch("/api/modelos", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { ativo?: boolean } | null) => Boolean(d?.ativo))
+        .catch(() => false)
+      if (ativa && !jaViu()) {
         const inicio = Date.now()
         setPasso(0); setAlcancado(0); setConfirmou(false)
         setLiberaEm(inicio + segundosDoPasso(PASSOS[0]) * 1000)
@@ -208,6 +273,7 @@ export default function Novidades() {
           <h2 id="novidades-titulo" className="text-[17px] font-semibold text-zinc-900">{p.titulo}</h2>
           <p className="mt-1.5 text-[13.5px] leading-relaxed text-zinc-600">{p.texto}</p>
           {p.exemplo === "tarefa" && <ExemploTarefa />}
+          {p.exemplo === "antesAgora" && <ExemploAntesAgora />}
           {p.imagem && (
             <div className="mt-4 max-h-[46vh] overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50">
               {/* eslint-disable-next-line @next/next/no-img-element -- imagem estática pequena, sem ganho com next/image */}
