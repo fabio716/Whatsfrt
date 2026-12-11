@@ -6,6 +6,9 @@ import { carteiraDoAgente, chaveEmpresa } from "@/lib/broadcastScope"
 import { comprovanteValido } from "@/lib/comprovanteUpload"
 import { LIMITES_SEGUROS as L, inicioDoDiaBr } from "@/lib/bloqueioTransmissao"
 import type { Prisma } from "@/generated/prisma/client"
+import { activeProvider } from "@/lib/whatsapp"
+import { listarModelosMeta, preencherModelo } from "@/lib/meta"
+import { lerPrecosMeta, estimarCusto } from "@/lib/custoMeta"
 
 // ── GET /api/broadcast — list broadcasts (agents see only their own) ──────────
 export async function GET(request: NextRequest): Promise<NextResponse> {
@@ -18,6 +21,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     where: isAgent ? { createdById: session.id } : {},
     orderBy: { createdAt: "desc" },
   })
+  const idsCriadores = [...new Set(campaigns.map((c) => c.createdById).filter((v): v is string => Boolean(v)))]
+  const criadores = new Map(
+    (idsCriadores.length ? await prisma.user.findMany({ where: { id: { in: idsCriadores } }, select: { id: true, name: true } }) : []).map((u) => [u.id, u.name]),
+  )
 
   const ids = campaigns.map((c) => c.id)
   const grouped = ids.length
@@ -51,6 +58,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       mediaType: c.mediaType,
       status: c.status,
       createdAt: c.createdAt,
+      createdByName: c.createdById ? (criadores.get(c.createdById) ?? null) : null,
+      templateName: c.templateName,
+      templateCategory: c.templateCategory,
+      estimatedCostUsd: c.estimatedCostUsd,
+      approvedAt: c.approvedAt,
+      rejectionReason: c.rejectionReason,
       total,
       sent: sentCount,
       delivered: deliveredCount,
@@ -78,15 +91,35 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const isAgent = session.role === "AGENT"
 
-  let body: { name?: string; messageText?: string; filter?: AudienceFilter; mediaUrl?: string; mediaType?: string; comprovante?: string }
+  let body: { name?: string; messageText?: string; filter?: AudienceFilter; mediaUrl?: string; mediaType?: string; comprovante?: string; templateName?: string; templateParams?: unknown; previsao?: boolean }
   try {
     body = (await request.json()) as typeof body
   } catch {
     return NextResponse.json({ error: "Corpo inválido" }, { status: 400 })
   }
 
-  const { name, messageText, filter, mediaUrl, mediaType } = body
+  const { name, filter, mediaUrl, mediaType } = body
+  let messageText = body.messageText
   const hasMedia = Boolean(mediaUrl && mediaType)
+
+  // ── API oficial da Meta: transmissão só sai com MODELO aprovado ─────────────
+  // (fora da janela de 24 h a Meta recusa texto livre). O texto do modelo, já
+  // com os campos preenchidos, vira o messageText (histórico do chat).
+  let modelo: { nome: string; idioma: string; categoria: string; params: string[] } | null = null
+  if (activeProvider() === "meta") {
+    if (hasMedia) return NextResponse.json({ error: "Na API oficial, a transmissão usa um modelo aprovado e não leva imagem. Tire o anexo." }, { status: 400 })
+    const nomeModelo = typeof body.templateName === "string" ? body.templateName : ""
+    if (!nomeModelo) return NextResponse.json({ error: "Escolha um modelo aprovado para a transmissão." }, { status: 400 })
+    const { modelos, erro } = await listarModelosMeta()
+    const m = modelos.find((x) => x.nome === nomeModelo && x.status === "APPROVED")
+    if (!m) return NextResponse.json({ error: erro ?? "Modelo não encontrado ou ainda não aprovado pela Meta." }, { status: 400 })
+    const params = (Array.isArray(body.templateParams) ? body.templateParams : []).map((v) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 300) : ""))
+    if (params.length < m.variaveis || params.slice(0, m.variaveis).some((v) => !v)) {
+      return NextResponse.json({ error: `Preencha os ${m.variaveis} campo(s) do modelo.` }, { status: 400 })
+    }
+    modelo = { nome: m.nome, idioma: m.idioma, categoria: m.categoria, params: params.slice(0, m.variaveis) }
+    messageText = preencherModelo(m.corpo, modelo.params)
+  }
   // Arquivo só se foi esta pessoa que enviou (comprovante do upload). Sem
   // isso, dava pra apontar pra qualquer arquivo do servidor — anexo de outro
   // cliente, do chat interno — e o sistema o mandava pelo WhatsApp.
@@ -184,13 +217,26 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       : `Hoje ainda cabem só ${resta} envios de transmissão (limite de ${L.maxPorDia} por dia). Esta teria ${contacts.length}.` }, { status: 400 })
   }
 
+  // ── Previsão de custo (preço da Meta por mensagem entregue) ─────────────────
+  const precos = await lerPrecosMeta()
+  const custo = estimarCusto(precos, modelo?.categoria ?? "MARKETING", contacts.length)
+  // Só a previsão, para a tela mostrar antes de confirmar — nada é criado.
+  if (body.previsao) {
+    return NextResponse.json({ destinatarios: contacts.length, estimatedCostUsd: custo, categoria: modelo?.categoria ?? "MARKETING", precisaAprovacao: isAgent })
+  }
+
+  // Vendedora: fica aguardando o administrador aprovar. Admin: já sai aprovada.
+  const aguardando = isAgent
   const campaign = await prisma.campaign.create({
     data: {
       name: name.trim(),
       messageText: messageText?.trim() ?? "",
       mediaUrl: hasMedia ? mediaUrl : null,
       mediaType: hasMedia ? mediaType : null,
-      status: "PENDING",
+      status: aguardando ? "AWAITING_APPROVAL" : "PENDING",
+      estimatedCostUsd: custo,
+      ...(aguardando ? {} : { approvedById: session.id, approvedAt: new Date() }),
+      ...(modelo ? { templateName: modelo.nome, templateLang: modelo.idioma, templateCategory: modelo.categoria, templateParams: modelo.params } : {}),
       createdById: session.id,
       delayMin: L.delayMin,
       delayMax: L.delayMax,
@@ -201,8 +247,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     select: { id: true, name: true, status: true, createdAt: true },
   })
 
-  // Fire-and-forget
-  processCampaign(campaign.id).catch((e: unknown) => console.error("[broadcast fire]", e))
+  // Fire-and-forget (só a que já está aprovada)
+  if (!aguardando) processCampaign(campaign.id).catch((e: unknown) => console.error("[broadcast fire]", e))
 
-  return NextResponse.json({ ...campaign, total: contacts.length, sent: 0 }, { status: 201 })
+  return NextResponse.json({ ...campaign, total: contacts.length, sent: 0, estimatedCostUsd: custo }, { status: 201 })
 }

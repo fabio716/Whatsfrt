@@ -10,7 +10,7 @@
 #   bash scripts/meta.sh numero       grava o ID do número no .env
 #   bash scripts/meta.sh registrar    registra o número na API (pede um PIN de 6 dígitos)
 #   bash scripts/meta.sh ativar       passa o WhatsFRT a usar a Meta
-#   bash scripts/meta.sh voltar       volta para a conexão de antes (Evolution)
+#   bash scripts/meta.sh voltar       volta para a conexão de antes (a que estava antes do ativar; hoje a Z-API)
 #
 # Nenhuma chave aparece na tela nem vai para o histórico do terminal.
 # ═══════════════════════════════════════════════════════════════════════════
@@ -104,12 +104,16 @@ case "${1:-}" in
     ;;
   ativar)
     cp "$ENV" "$ENV.antes-ativar-meta-$(date +%F-%H%M)"
+    ANT=$(grep '^WHATSAPP_PROVIDER=' "$ENV" | cut -d= -f2- | tr -d '"' | tr 'A-Z' 'a-z')
+    [ "$ANT" = "meta" ] || grava WHATSAPP_PROVIDER_ANTES_META "${ANT:-evolution}"
     grava WHATSAPP_PROVIDER meta; reinicia
     echo "  WhatsFRT agora usa a API oficial. Para voltar: bash scripts/meta.sh voltar"
     ;;
   voltar)
-    grava WHATSAPP_PROVIDER evolution; reinicia
-    echo "  WhatsFRT voltou para a conexão de antes (Evolution)."
+    ANT=$(grep '^WHATSAPP_PROVIDER_ANTES_META=' "$ENV" | cut -d= -f2-)
+    ANT=${ANT:-zapi}
+    grava WHATSAPP_PROVIDER "$ANT"; reinicia
+    echo "  WhatsFRT voltou para a conexão de antes ($ANT)."
     ;;
   *)
     sed -n '4,14p' "$0"

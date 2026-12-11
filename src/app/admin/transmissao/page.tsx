@@ -21,8 +21,14 @@ interface Broadcast {
   messageText: string
   mediaUrl: string | null
   mediaType: string | null
-  status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED" | "PAUSED" | "CANCELLED"
+  status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED" | "PAUSED" | "CANCELLED" | "AWAITING_APPROVAL" | "REJECTED"
   createdAt: string
+  createdByName?: string | null
+  templateName?: string | null
+  templateCategory?: string | null
+  estimatedCostUsd?: number | null
+  approvedAt?: string | null
+  rejectionReason?: string | null
   total: number
   sent: number
   delivered: number
@@ -39,7 +45,20 @@ const STATUS_CFG: Record<Broadcast["status"], { label: string; cls: string }> = 
   FAILED:     { label: "Falhou",      cls: "bg-red-50 text-red-700 ring-red-200" },
   PAUSED:     { label: "Pausada",     cls: "bg-zinc-100 text-zinc-600 ring-zinc-200" },
   CANCELLED:  { label: "Cancelada",   cls: "bg-zinc-100 text-zinc-500 ring-zinc-200" },
+  AWAITING_APPROVAL: { label: "Aguardando aprovação", cls: "bg-violet-50 text-violet-700 ring-violet-200" },
+  REJECTED:   { label: "Recusada",    cls: "bg-red-50 text-red-600 ring-red-200" },
 }
+
+// Preço da Meta (dólar) e modelos aprovados — previsão de custo e aprovação.
+interface InfoCusto {
+  provedor: string
+  precos: { marketing: number; utility: number; atualizadoEm: string | null }
+  precisaAprovacao: boolean
+  gasto?: { hoje: number; mes: number; aguardando: number }
+}
+interface ModeloAprovado { nome: string; idioma: string; categoria: string; corpo: string; variaveis: number }
+interface Previsao { destinatarios: number; estimatedCostUsd: number; categoria: string; precisaAprovacao: boolean }
+const usd = (v: number | null | undefined) => `US$ ${(v ?? 0).toFixed(2).replace(".", ",")}`
 
 // Limites de segurança anti-bloqueio (mesmos defaults do backend — ver
 // prisma/schema.prisma Campaign). Só pra exibir na confirmação; quem manda
@@ -82,6 +101,24 @@ export default function BroadcastPage() {
   const [okMsg, setOkMsg]     = useState<string | null>(null)
   const [showConfirm, setShowConfirm] = useState(false)
   const [actioningId, setActioningId] = useState<string | null>(null)
+  const [info, setInfo] = useState<InfoCusto | null>(null)
+  const [modelos, setModelos] = useState<ModeloAprovado[]>([])
+  const [modeloSel, setModeloSel] = useState("")
+  const [params, setParams] = useState<string[]>([])
+  const [previsao, setPrevisao] = useState<Previsao | null>(null)
+  const [precoEdit, setPrecoEdit] = useState<{ marketing: string; utility: string } | null>(null)
+  const loadInfo = useCallback(async () => {
+    const r = await fetch("/api/broadcast/precos").catch(() => null)
+    const d = r?.ok ? (await r.json() as InfoCusto) : null
+    setInfo(d)
+    if (d?.provedor === "meta") {
+      const m = await fetch("/api/modelos").then((x) => (x.ok ? x.json() : null)).catch(() => null) as { modelos?: ModeloAprovado[] } | null
+      setModelos(m?.modelos ?? [])
+    }
+  }, [])
+  useEffect(() => { void loadInfo() }, [loadInfo])
+  const porModelo = info?.provedor === "meta"
+  const modelo = modelos.find((m) => m.nome === modeloSel) ?? null
   // Limites seguros (sempre ligados) — mostrados no aviso da tela.
   const [cautela, setCautela] = useState<{ maxPorTransmissao: number; maxPorDia: number; diasConversa: number; delayMin: number; delayMax: number } | null>(null)
   useEffect(() => {
@@ -110,7 +147,7 @@ export default function BroadcastPage() {
 
   // Poll broadcasts while any is in progress
   useEffect(() => {
-    const active = broadcasts.some((b) => b.status === "PENDING" || b.status === "PROCESSING")
+    const active = broadcasts.some((b) => b.status === "PENDING" || b.status === "PROCESSING" || b.status === "AWAITING_APPROVAL")
     if (!active) return
     const t = setInterval(() => void loadBroadcasts(), 4000)
     return () => clearInterval(t)
@@ -241,7 +278,10 @@ export default function BroadcastPage() {
   }
 
   // ── Submit ──────────────────────────────────────────────────────────────────
-  const canSend = Boolean(name.trim() && (messageText.trim() || media) && recipientCount > 0 && !sending && !uploading &&
+  const conteudoOk = porModelo
+    ? Boolean(modelo && params.length >= modelo.variaveis && params.slice(0, modelo.variaveis).every((v) => v.trim()))
+    : Boolean(messageText.trim() || media)
+  const canSend = Boolean(name.trim() && conteudoOk && recipientCount > 0 && !sending && !uploading &&
     (mode !== "cooperative" || grupos.size > 0))
 
   // Estimativa de duração: delay médio entre mensagens vezes quantidade,
@@ -253,15 +293,7 @@ export default function BroadcastPage() {
     return Math.ceil(sendingMin + extraHoursWaiting)
   }
 
-  const handleSend = () => {
-    if (!canSend) return
-    setShowConfirm(true)
-  }
-
-  const confirmSend = async () => {
-    setShowConfirm(false)
-    setSending(true); setError(null); setOkMsg(null)
-    try {
+  const montarCorpo = (soPrevisao: boolean): Record<string, unknown> => {
       let filter: Record<string, unknown>
       if (mode === "all") {
         filter = { type: "all" }
@@ -275,19 +307,44 @@ export default function BroadcastPage() {
       } else {
         filter = { type: "manual", contactIds: [...selected] }
       }
+      return porModelo
+        ? { name: name.trim(), filter, templateName: modeloSel, templateParams: params.slice(0, modelo?.variaveis ?? 0).map((v) => v.trim()), previsao: soPrevisao }
+        : { name: name.trim(), messageText: messageText.trim(), filter, mediaUrl: media?.mediaUrl, mediaType: media?.mediaType, comprovante: media?.comprovante, previsao: soPrevisao }
+  }
 
+  // Antes de confirmar, o servidor calcula quantos vão receber e o custo previsto.
+  const handleSend = async () => {
+    if (!canSend) return
+    setSending(true); setError(null); setOkMsg(null)
+    try {
+      const res = await fetch("/api/broadcast", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(montarCorpo(true)) })
+      const data = await res.json() as Previsao & { error?: string }
+      if (!res.ok) throw new Error(data.error ?? "Erro ao calcular a transmissão")
+      setPrevisao(data)
+      setShowConfirm(true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erro desconhecido")
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const confirmSend = async () => {
+    setShowConfirm(false)
+    setSending(true); setError(null); setOkMsg(null)
+    try {
       const res = await fetch("/api/broadcast", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(), messageText: messageText.trim(), filter,
-          mediaUrl: media?.mediaUrl, mediaType: media?.mediaType, comprovante: media?.comprovante,
-        }),
+        body: JSON.stringify(montarCorpo(false)),
       })
-      const data = await res.json() as { total?: number; error?: string }
+      const data = await res.json() as { total?: number; error?: string; status?: string; estimatedCostUsd?: number }
       if (!res.ok) throw new Error(data.error ?? "Erro ao criar transmissão")
-      setOkMsg(`Transmissão criada para ${data.total} contato(s). O envio começou — você pode pausar ou cancelar a qualquer momento no histórico abaixo.`)
-      setName(""); setMessageText(""); setMedia(null); setSelected(new Set()); setGrupos(new Set()); setBuscaGrupo(""); setMode("all")
+      setOkMsg(data.status === "AWAITING_APPROVAL"
+        ? `Transmissão para ${data.total} contato(s) enviada para aprovação do administrador (custo previsto ${usd(data.estimatedCostUsd)}). O envio só começa depois de aprovada.`
+        : `Transmissão criada para ${data.total} contato(s). O envio começou — você pode pausar ou cancelar a qualquer momento no histórico abaixo.`)
+      setName(""); setMessageText(""); setMedia(null); setSelected(new Set()); setGrupos(new Set()); setBuscaGrupo(""); setMode("all"); setModeloSel(""); setParams([])
+      void loadInfo()
       void loadBroadcasts()
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro desconhecido")
@@ -297,14 +354,14 @@ export default function BroadcastPage() {
   }
 
   // ── Pausar / retomar / cancelar transmissão em andamento ──────────────────
-  const handleCampaignAction = async (id: string, action: "pause" | "resume" | "cancel") => {
+  const handleCampaignAction = async (id: string, action: "pause" | "resume" | "cancel" | "approve" | "reject", motivo?: string) => {
     if (actioningId) return
     setActioningId(id)
     try {
       const res = await fetch(`/api/broadcast/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({ action, motivo }),
       })
       const data = await res.json().catch(() => ({})) as { error?: string }
       if (!res.ok) {
@@ -312,6 +369,7 @@ export default function BroadcastPage() {
         return
       }
       void loadBroadcasts()
+      if (action === "approve" || action === "reject") void loadInfo()
     } catch (err) {
       alert(`Erro de rede: ${err instanceof Error ? err.message : "desconhecido"}`)
     } finally {
@@ -328,6 +386,45 @@ export default function BroadcastPage() {
           <h1 className="text-xl font-bold tracking-tight text-zinc-900">Lista de Transmissão</h1>
           <p className="mt-0.5 text-[13px] text-zinc-500">Envie uma mensagem para vários contatos com segurança e limites anti-bloqueio.</p>
         </div>
+
+        {info?.precisaAprovacao && (
+          <div className="rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-[13px] text-violet-900">
+            Suas transmissões vão para <strong>aprovação do administrador</strong>, que vê quantos clientes recebem e o custo previsto. O envio só começa depois de aprovada.
+          </div>
+        )}
+
+        {info?.gasto && (
+          <div className="rounded-2xl border border-zinc-100 bg-white p-5 shadow-sm">
+            <p className="text-[13px] font-semibold text-zinc-800">Custo previsto das transmissões (Meta)</p>
+            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl bg-violet-50 px-2 py-2"><p className="text-[11px] text-violet-700">Aguardando você</p><p className="text-[15px] font-bold text-violet-900">{usd(info.gasto.aguardando)}</p></div>
+              <div className="rounded-xl bg-zinc-50 px-2 py-2"><p className="text-[11px] text-zinc-500">Aprovado hoje</p><p className="text-[15px] font-bold text-zinc-900">{usd(info.gasto.hoje)}</p></div>
+              <div className="rounded-xl bg-zinc-50 px-2 py-2"><p className="text-[11px] text-zinc-500">Aprovado no mês</p><p className="text-[15px] font-bold text-zinc-900">{usd(info.gasto.mes)}</p></div>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-zinc-600">
+              {precoEdit ? (
+                <>
+                  <span>Marketing US$</span>
+                  <input value={precoEdit.marketing} onChange={(e) => setPrecoEdit({ ...precoEdit, marketing: e.target.value })} className="w-20 rounded-lg border border-zinc-300 px-2 py-1" />
+                  <span>Utilidade US$</span>
+                  <input value={precoEdit.utility} onChange={(e) => setPrecoEdit({ ...precoEdit, utility: e.target.value })} className="w-20 rounded-lg border border-zinc-300 px-2 py-1" />
+                  <button type="button" className="rounded-lg bg-zinc-900 px-3 py-1 font-semibold text-white" onClick={async () => {
+                    const r = await fetch("/api/broadcast/precos", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ marketing: Number(precoEdit.marketing.replace(",", ".")), utility: Number(precoEdit.utility.replace(",", ".")) }) })
+                    const d = await r.json().catch(() => ({})) as { error?: string }
+                    if (!r.ok) { alert(d.error ?? "Não foi possível salvar"); return }
+                    setPrecoEdit(null); void loadInfo()
+                  }}>Salvar</button>
+                  <button type="button" className="px-2 py-1 text-zinc-500" onClick={() => setPrecoEdit(null)}>Cancelar</button>
+                </>
+              ) : (
+                <>
+                  <span>Preço por mensagem entregue: marketing <strong>US$ {info.precos.marketing}</strong> · utilidade <strong>US$ {info.precos.utility}</strong></span>
+                  <button type="button" className="text-violet-700 underline" onClick={() => setPrecoEdit({ marketing: String(info.precos.marketing), utility: String(info.precos.utility) })}>alterar</button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
 
         {cautela && (
           <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
@@ -352,6 +449,27 @@ export default function BroadcastPage() {
               className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 outline-none focus:border-zinc-400 focus:bg-white" />
           </div>
 
+          {porModelo ? (
+          <div>
+            <label htmlFor="b-modelo" className="mb-1.5 block text-[12px] font-semibold text-zinc-700">Modelo aprovado pela Meta</label>
+            <select id="b-modelo" value={modeloSel} onChange={(e) => { setModeloSel(e.target.value); setParams([]) }}
+              className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 outline-none focus:border-zinc-400 focus:bg-white">
+              <option value="">Escolha um modelo…</option>
+              {modelos.map((m) => <option key={`${m.nome}-${m.idioma}`} value={m.nome}>{m.nome} ({m.categoria === "MARKETING" ? "oferta" : "utilidade"})</option>)}
+            </select>
+            {modelos.length === 0 && <p className="mt-1 text-[11px] text-amber-700">Nenhum modelo aprovado ainda. Peça ao administrador para cadastrar em Modelos.</p>}
+            {modelo && (
+              <div className="mt-3 space-y-2">
+                <p className="whitespace-pre-wrap rounded-xl bg-emerald-50 px-3.5 py-2.5 text-[13px] text-zinc-800">{modelo.corpo}</p>
+                {Array.from({ length: modelo.variaveis }, (_, i) => (
+                  <input key={i} value={params[i] ?? ""} onChange={(e) => { const n = [...params]; n[i] = e.target.value; setParams(n) }}
+                    placeholder={`Campo {{${i + 1}}}${i === 0 ? " — use {nome} para o nome de cada cliente" : ""}`}
+                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-400 focus:bg-white" />
+                ))}
+              </div>
+            )}
+          </div>
+          ) : (<>
           <div>
             <label htmlFor="b-msg" className="mb-1.5 block text-[12px] font-semibold text-zinc-700">Mensagem</label>
             <textarea id="b-msg" rows={4} value={messageText} onChange={(e) => setMessageText(e.target.value)}
@@ -381,6 +499,7 @@ export default function BroadcastPage() {
             )}
             <p className="mt-1 text-[11px] text-zinc-400">A mensagem acima vira a legenda da imagem.</p>
           </div>
+          </>)}
 
           {/* Audience mode */}
           <div>
@@ -479,9 +598,9 @@ export default function BroadcastPage() {
             <span className="text-[13px] text-zinc-500">
               <strong className="text-zinc-900">{recipientCount}</strong> destinatário(s)
             </span>
-            <button type="button" onClick={handleSend} disabled={!canSend}
+            <button type="button" onClick={() => void handleSend()} disabled={!canSend}
               className="rounded-xl bg-zinc-900 px-5 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-zinc-700 disabled:opacity-40">
-              {sending ? "Enviando…" : "Enviar transmissão"}
+              {sending ? "Calculando…" : info?.precisaAprovacao ? "Enviar para aprovação" : "Enviar transmissão"}
             </button>
           </div>
 
@@ -510,6 +629,17 @@ export default function BroadcastPage() {
                         </span>
                         <span className={`flex-shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${cfg.cls}`}>{cfg.label}</span>
                       </div>
+                      <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-zinc-500">
+                        {b.createdByName && !info?.precisaAprovacao && <span>Por <strong className="text-zinc-700">{b.createdByName}</strong></span>}
+                        {b.templateName && <span>Modelo <strong className="text-zinc-700">{b.templateName}</strong></span>}
+                        {b.estimatedCostUsd != null && <span>Custo previsto <strong className="text-zinc-700">{usd(b.estimatedCostUsd)}</strong></span>}
+                      </div>
+                      {b.status === "AWAITING_APPROVAL" && (
+                        <p className="mt-2 line-clamp-3 whitespace-pre-wrap rounded-lg bg-white px-3 py-2 text-[12px] text-zinc-700 ring-1 ring-inset ring-zinc-100">{b.messageText}</p>
+                      )}
+                      {b.status === "REJECTED" && b.rejectionReason && (
+                        <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-[12px] text-red-700">Motivo da recusa: {b.rejectionReason}</p>
+                      )}
                       <div className="mt-2 flex items-center gap-3">
                         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-200">
                           <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
@@ -524,6 +654,28 @@ export default function BroadcastPage() {
                           <span className="text-zinc-500">Falhas: <strong className={b.failed > 0 ? "text-red-600" : "text-zinc-800"}>{b.failed}</strong></span>
                           <span className="text-zinc-400">Não recebidos: <strong className="text-zinc-700">{Math.max(b.sent - b.delivered, 0)}</strong></span>
                         </div>
+                        {b.status === "AWAITING_APPROVAL" && (
+                          <div className="flex gap-1.5">
+                            {!info?.precisaAprovacao && (
+                              <>
+                                <button type="button" onClick={() => { if (confirm(`Aprovar "${b.name}" para ${b.total} contato(s)? Custo previsto ${usd(b.estimatedCostUsd)}.`)) void handleCampaignAction(b.id, "approve") }} disabled={actioningId === b.id}
+                                  className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-40">
+                                  Aprovar
+                                </button>
+                                <button type="button" onClick={() => { const m = prompt("Motivo da recusa (a vendedora vai ver):"); if (m?.trim()) void handleCampaignAction(b.id, "reject", m.trim()) }} disabled={actioningId === b.id}
+                                  className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-red-600 ring-1 ring-inset ring-red-200 hover:bg-red-50 disabled:opacity-40">
+                                  Recusar
+                                </button>
+                              </>
+                            )}
+                            {info?.precisaAprovacao && (
+                              <button type="button" onClick={() => { if (confirm("Desistir desta transmissão? Ela não será enviada.")) void handleCampaignAction(b.id, "cancel") }} disabled={actioningId === b.id}
+                                className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-red-600 ring-1 ring-inset ring-red-200 hover:bg-red-50 disabled:opacity-40">
+                                Desistir
+                              </button>
+                            )}
+                          </div>
+                        )}
                         {(b.status === "PROCESSING" || b.status === "PENDING") && (
                           <div className="flex gap-1.5">
                             <button type="button" onClick={() => void handleCampaignAction(b.id, "pause")} disabled={actioningId === b.id}
@@ -566,12 +718,19 @@ export default function BroadcastPage() {
             <p className="mt-1 text-[12px] text-zinc-500">Confira antes de enviar — depois de iniciada, dá pra pausar ou cancelar a qualquer momento.</p>
 
             <div className="mt-4 space-y-2 rounded-xl bg-zinc-50 p-4 text-[13px]">
-              <div className="flex justify-between"><span className="text-zinc-500">Destinatários</span><strong className="text-zinc-900">{recipientCount}</strong></div>
-              <div className="flex justify-between"><span className="text-zinc-500">Tempo estimado</span><strong className="text-zinc-900">~{estimateMinutes(recipientCount)} min</strong></div>
+              <div className="flex justify-between"><span className="text-zinc-500">Destinatários</span><strong className="text-zinc-900">{previsao?.destinatarios ?? recipientCount}</strong></div>
+              <div className="flex justify-between"><span className="text-zinc-500">{porModelo ? "Custo previsto" : "Custo previsto na API oficial"}</span><strong className="text-zinc-900">{usd(previsao?.estimatedCostUsd)}</strong></div>
+              <div className="flex justify-between"><span className="text-zinc-500">Tempo estimado</span><strong className="text-zinc-900">~{estimateMinutes(previsao?.destinatarios ?? recipientCount)} min</strong></div>
               <div className="flex justify-between"><span className="text-zinc-500">Ritmo de envio</span><strong className="text-zinc-900">{SAFETY.delayMinSec}–{SAFETY.delayMaxSec}s entre mensagens</strong></div>
               <div className="flex justify-between"><span className="text-zinc-500">Limite de segurança</span><strong className="text-zinc-900">{SAFETY.maxPerHour}/hora, {SAFETY.maxPerDay}/dia</strong></div>
             </div>
-            <p className="mt-3 text-[11px] text-zinc-400">
+            <p className="mt-3 text-[11px] text-zinc-500">
+              {porModelo
+                ? `A Meta cobra em dólar por mensagem entregue (${previsao?.categoria === "UTILITY" ? "utilidade" : "marketing"}). Número inválido não é cobrado.`
+                : "Na conexão atual não há cobrança por mensagem; o valor mostra quanto custaria na API oficial da Meta."}
+              {previsao?.precisaAprovacao ? " Vai para aprovação do administrador antes de enviar." : ""}
+            </p>
+            <p className="mt-2 text-[11px] text-zinc-400">
               O envio roda em segundo plano — pode fechar essa tela ou sair do sistema que continua. Se a taxa de erro ficar
               alta, o sistema pausa sozinho por segurança.
             </p>
@@ -583,7 +742,7 @@ export default function BroadcastPage() {
               </button>
               <button type="button" onClick={() => void confirmSend()}
                 className="rounded-xl bg-zinc-900 px-5 py-2.5 text-[13px] font-semibold text-white hover:bg-zinc-700">
-                Confirmar e enviar
+                {previsao?.precisaAprovacao ? "Enviar para aprovação" : "Confirmar e enviar"}
               </button>
             </div>
           </div>

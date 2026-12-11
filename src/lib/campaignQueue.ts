@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
-import { sendText, sendMedia } from "@/lib/whatsapp"
+import { sendText, sendMedia, activeProvider } from "@/lib/whatsapp"
+import { sendMetaTemplateTexto } from "@/lib/meta"
 import { MessageDirection, MessageStatus } from "@/generated/prisma/enums"
 import { broadcast } from "@/lib/sse-emitter"
 import { redis } from "@/lib/redis"
@@ -147,7 +148,8 @@ export async function processCampaign(campaignId: string): Promise<void> {
     const current = await prisma.campaign.findUnique({ where: { id: campaignId }, select: { status: true } })
     // Não reativa campanha que a vendedora pausou/cancelou de propósito —
     // só PENDING (nova ou auto-pausada por rate-limit) pode iniciar/retomar.
-    if (current?.status === "PAUSED" || current?.status === "CANCELLED") return
+    // Aguardando aprovação/recusada nunca envia.
+    if (!current || (current.status !== "PENDING" && current.status !== "PROCESSING")) return
 
     await prisma.campaign.update({
       where: { id: campaignId },
@@ -156,7 +158,7 @@ export async function processCampaign(campaignId: string): Promise<void> {
 
     const campaign = await prisma.campaign.findUnique({
       where: { id: campaignId },
-      select: { messageText: true, mediaUrl: true, mediaType: true, delayMin: true, delayMax: true, createdById: true },
+      select: { messageText: true, mediaUrl: true, mediaType: true, delayMin: true, delayMax: true, createdById: true, templateName: true, templateLang: true, templateParams: true },
     })
 
     if (!campaign) return
@@ -231,7 +233,16 @@ export async function processCampaign(campaignId: string): Promise<void> {
         // (Z-API ou Evolution). Antes o disparo era cravado na Evolution, o que
         // fazia TODA transmissao falhar quando o provedor conectado era a Z-API.
         const hasMedia = Boolean(campaign.mediaUrl && campaign.mediaType)
-        const r = hasMedia
+        // API oficial: manda o MODELO aprovado ("{nome}" nos campos vira o nome do cliente).
+        const porModelo = Boolean(campaign.templateName) && activeProvider() === "meta"
+        const r = porModelo
+          ? await sendMetaTemplateTexto(
+              log.contact.whatsappId,
+              campaign.templateName as string,
+              campaign.templateLang ?? "pt_BR",
+              campaign.templateParams.map((v) => v.replace(/\{nome\}/gi, log.contact.name)),
+            )
+          : hasMedia
           ? await sendMedia({
               whatsappId: log.contact.whatsappId,
               filename: (campaign.mediaUrl as string).replace(/^\/api\/media\//, ""),

@@ -68,6 +68,10 @@ enum CampaignStatus {
   // Cancelada manualmente — para de vez, mensagens ainda PENDING nos logs
   // ficam registradas como não enviadas (não apaga histórico).
   CANCELLED
+  // Criada por vendedora: espera o administrador ver a previsão de custo e aprovar.
+  AWAITING_APPROVAL
+  // Recusada pelo administrador (motivo em rejectionReason). Nada foi enviado.
+  REJECTED
 }
 
 enum CampaignLogStatus {
@@ -451,6 +455,18 @@ model Campaign {
   pausedAt     DateTime?
   errorCount   Int       @default(0)
   deliveryRate Float     @default(0) // % de entregas bem-sucedidas
+
+  // API oficial da Meta: fora da janela de 24 h só sai MODELO aprovado.
+  templateName     String?
+  templateLang     String?
+  templateCategory String? // MARKETING | UTILITY (define o preço)
+  templateParams   String[] @default([]) // valores de {{1}}, {{2}}… ("{nome}" vira o nome do cliente)
+
+  // Aprovação do administrador e previsão de custo (dólar, preço da Meta).
+  estimatedCostUsd Float?
+  approvedById     String?
+  approvedAt       DateTime?
+  rejectionReason  String?
 
   logs CampaignLog[]
 
