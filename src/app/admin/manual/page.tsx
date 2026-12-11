@@ -892,8 +892,91 @@ const SECTIONS: Section[] = [
   },
   // ═══════════════════════════════════════════════════════════════════════════
   {
+    id: "whatsapp-oficial",
+    title: "WhatsApp oficial (Meta) — leitura obrigatória",
+    icon: (
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+      </svg>
+    ),
+    steps: [
+      {
+        title: "1. O que mudou",
+        content: (
+          <div className="space-y-3 text-zinc-600">
+            <p>O número da FRT <strong>(43) 99912-1284</strong> agora usa a <strong>API oficial do WhatsApp (Meta)</strong>. Acabou a conexão por QR Code, que era o motivo dos bloqueios.</p>
+            <ul className="space-y-1 list-disc list-inside">
+              <li>O atendimento é feito <strong>só pelo WhatsFRT</strong>. O número não funciona mais no aplicativo do celular.</li>
+              <li>A Meta <strong>cobra por mensagem</strong> em algumas situações (veja o passo 3). Use com consciência.</li>
+              <li>Mensagem enviada <strong>não pode ser editada nem apagada</strong>. Confira antes de enviar.</li>
+            </ul>
+          </div>
+        ),
+      },
+      {
+        title: "2. A regra das 24 horas",
+        content: (
+          <div className="space-y-3 text-zinc-600">
+            <p>Tudo depende de <strong>quando o cliente escreveu pela última vez</strong>:</p>
+            <div className="rounded-lg bg-emerald-50 p-3 text-emerald-800 text-sm">
+              ✅ <strong>Cliente escreveu nas últimas 24 horas:</strong> a conversa é livre. Texto, foto, PDF, áudio, tudo normal. <strong>Não tem custo.</strong>
+            </div>
+            <div className="rounded-lg bg-amber-50 p-3 text-amber-800 text-sm">
+              ⏰ <strong>Passou de 24 horas sem o cliente escrever:</strong> o campo de texto não envia. Só dá para chamar com um <strong>modelo aprovado</strong> (passo 4). Quando o cliente responder, a conversa volta a ser livre por mais 24 horas.
+            </div>
+            <p className="text-sm">Dica: responda rápido e resolva dentro das 24 horas. É grátis e o cliente prefere.</p>
+          </div>
+        ),
+      },
+      {
+        title: "3. Quanto custa",
+        content: (
+          <div className="space-y-3 text-zinc-600">
+            <ul className="space-y-1 list-disc list-inside">
+              <li><strong>Responder cliente</strong> dentro das 24 h: grátis.</li>
+              <li><strong>Modelo de utilidade</strong> (retorno, orçamento, assistência) fora das 24 h: cerca de US$ 0,007 por mensagem.</li>
+              <li><strong>Modelo de oferta/marketing</strong>: cerca de US$ 0,06 por mensagem — quase 10 vezes mais.</li>
+            </ul>
+            <p className="text-sm">Exemplo: uma transmissão de oferta para 50 clientes custa cerca de US$ 3. Por isso toda transmissão de vendedora passa pela aprovação do administrador.</p>
+          </div>
+        ),
+      },
+      {
+        title: "4. Chamar um cliente depois de 24 horas (modelo)",
+        content: (
+          <div className="space-y-3 text-zinc-600">
+            <ol className="space-y-2 list-decimal list-inside">
+              <li>Abra a conversa do cliente no Atendimento.</li>
+              <li>Clique em <strong>Modelo</strong> (aparece em destaque quando passou de 24 h).</li>
+              <li>Escolha o modelo que combina com o caso: retorno, orçamento pronto, proposta do site ou assistência.</li>
+              <li>Preencha os campos (nome do cliente, seu nome, o produto…). Confira o texto montado.</li>
+              <li>Clique em <strong>Enviar</strong>. Quando o cliente responder, siga a conversa normalmente.</li>
+            </ol>
+            <div className="rounded-lg bg-red-50 p-3 text-red-700 text-sm">
+              🚫 <strong>Nunca</strong> inicie conversa com quem nunca escreveu para a FRT (a única exceção é quem pediu proposta pelo site). Mensagem não pedida gera denúncia, e denúncia derruba a qualidade do número na Meta.
+            </div>
+          </div>
+        ),
+      },
+      {
+        title: "5. Regras que continuam valendo",
+        content: (
+          <div className="space-y-3 text-zinc-600">
+            <ul className="space-y-1 list-disc list-inside">
+              <li>A mesma arte vai para no máximo <strong>5 clientes diferentes a cada 6 horas</strong>.</li>
+              <li>Até <strong>20 imagens/arquivos por hora</strong> por vendedora.</li>
+              <li>Cliente que pediu <strong>SAIR</strong> não recebe oferta nem transmissão.</li>
+              <li>Se o sistema bloquear um envio, leia a mensagem que aparece: ela explica o motivo. Não tente contornar.</li>
+            </ul>
+          </div>
+        ),
+      },
+    ],
+  },
+  // ═══════════════════════════════════════════════════════════════════════════
+  {
     id: "transmissao",
-    title: "Transmissão (disparo em massa)",
+    title: "Transmissão (envio para vários clientes)",
     icon: (
       <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
@@ -901,36 +984,43 @@ const SECTIONS: Section[] = [
     ),
     steps: [
       {
-        title: "O que é uma transmissão",
+        title: "Como funciona agora",
         content: (
           <div className="space-y-3 text-zinc-600">
-            <p>É o disparo da mesma mensagem (texto + opcional foto/PDF) pra <strong>vários contatos</strong> de uma vez.</p>
-            <div className="rounded-lg bg-amber-50 p-3 text-amber-700 text-sm">
-              ⚠️ <strong>Use com responsabilidade.</strong> Disparo em massa aumenta MUITO o risco de banimento do WhatsApp. Recomendamos no máximo 200 disparos/dia. Tenha autorização dos clientes pra mandar.
-            </div>
+            <p>A mesma mensagem vai para <strong>vários clientes</strong>. A vendedora monta e o <strong>administrador aprova</strong> antes de sair, vendo quantos clientes recebem e o custo previsto.</p>
+            <ul className="space-y-1 list-disc list-inside text-sm">
+              <li>Até <strong>50 clientes</strong> por transmissão e <strong>100 envios por dia</strong> no total.</li>
+              <li>Só recebe quem <strong>conversou com a FRT nos últimos 30 dias</strong>.</li>
+              <li>Os envios saem devagar, um por vez, para proteger o número.</li>
+            </ul>
           </div>
         ),
       },
       {
-        title: "Criar e enviar transmissão",
+        title: "Vendedora: criar e mandar para aprovação",
         content: (
           <div className="space-y-3 text-zinc-600">
             <ol className="space-y-2 list-decimal list-inside">
-              <li>Menu → <strong>Transmissão</strong></li>
-              <li>Clica em <strong>Nova transmissão</strong></li>
-              <li>Define um nome interno (só você vê)</li>
-              <li>Escreve a mensagem (use <strong>{"{nome}"}</strong> pra personalizar com o nome do cliente)</li>
-              <li>(Opcional) Anexa uma imagem/PDF clicando no botão de upload</li>
-              <li>Escolhe quem vai receber:
-                <ul className="ml-6 mt-1 text-sm list-disc list-inside">
-                  <li><strong>Todos</strong> — todos seus contatos</li>
-                  <li><strong>Cooperativa</strong> — só contatos de uma cooperativa específica</li>
-                  <li><strong>Agente</strong> (admin only) — contatos atribuídos a outro agente</li>
-                  <li><strong>Manual</strong> — você escolhe um a um</li>
-                </ul>
-              </li>
-              <li>Clica em <strong>Iniciar</strong>. O sistema dispara com delays automáticos pra reduzir risco</li>
-              <li>Acompanhe o progresso e taxa de entrega no painel</li>
+              <li>Menu → <strong>Transmissão</strong>.</li>
+              <li>Dê um nome (só a equipe vê). Ex.: “Oferta S8000 — dezembro”.</li>
+              <li>Escolha o <strong>modelo aprovado</strong> e preencha os campos. Escreva <strong>{"{nome}"}</strong> onde deve entrar o nome de cada cliente.</li>
+              <li>Escolha quem recebe: todos os seus contatos, por empresa ou seleção manual.</li>
+              <li>Clique em <strong>Enviar para aprovação</strong>. Confira na janela quantos clientes recebem e o <strong>custo previsto</strong>, e confirme.</li>
+              <li>No histórico ela aparece como <strong>Aguardando aprovação</strong>. Se mudar de ideia, clique em <strong>Desistir</strong>.</li>
+              <li>Aprovada, ela começa a sair sozinha. <strong>Recusada</strong>, aparece o motivo — ajuste e crie de novo.</li>
+            </ol>
+          </div>
+        ),
+      },
+      {
+        title: "Administrador: aprovar ou recusar",
+        content: (
+          <div className="space-y-3 text-zinc-600">
+            <ol className="space-y-2 list-decimal list-inside">
+              <li>Menu → <strong>Transmissão</strong>. No topo: custo <strong>aguardando você</strong>, <strong>aprovado hoje</strong> e <strong>no mês</strong>.</li>
+              <li>No histórico, cada pedido mostra quem pediu, o texto, quantos clientes e o custo previsto.</li>
+              <li><strong>Aprovar</strong>: começa a enviar. <strong>Recusar</strong>: escreva o motivo (a vendedora vê).</li>
+              <li>Os preços por mensagem ficam no link <strong>alterar</strong> do topo. Atualize quando a Meta reajustar.</li>
             </ol>
           </div>
         ),
