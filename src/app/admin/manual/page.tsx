@@ -971,6 +971,23 @@ const SECTIONS: Section[] = [
           </div>
         ),
       },
+      {
+        title: "6. Mensagens internas da equipe (não mudam)",
+        content: (
+          <div className="space-y-3 text-zinc-600">
+            <p>A Meta só vale para as conversas com <strong>clientes</strong>. O que é interno da FRT continua igual:</p>
+            <ul className="space-y-1 list-disc list-inside">
+              <li><strong>Chat interno</strong>, <strong>Avisos</strong>, <strong>Tarefas</strong> e alertas do <strong>Gerente virtual</strong> funcionam dentro do WhatsFRT, sem passar pelo WhatsApp.</li>
+              <li>Não têm custo, não seguem a regra das 24 horas e não precisam de modelo.</li>
+              <li>Os avisos no celular (lead novo, tarefa, retorno) chegam por <strong>notificação do aplicativo</strong>, não por WhatsApp.</li>
+              <li>Funcionam mesmo se o WhatsApp da FRT estiver fora do ar.</li>
+            </ul>
+            <div className="rounded-lg bg-blue-50 p-3 text-blue-700 text-sm">
+              💡 Para falar com a equipe, use sempre o chat interno. Não use o número da FRT para mensagens entre colegas.
+            </div>
+          </div>
+        ),
+      },
     ],
   },
   // ═══════════════════════════════════════════════════════════════════════════
