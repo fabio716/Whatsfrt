@@ -3,6 +3,8 @@
 # API oficial do WhatsApp (Meta) — passos no servidor, um de cada vez.
 #
 #   bash scripts/meta.sh configurar   grava as chaves da Meta no .env (sem mostrar na tela)
+#   bash scripts/meta.sh contas       mostra as contas do WhatsApp e permissões que o token enxerga
+#   bash scripts/meta.sh conta        troca só o ID da conta do WhatsApp (WABA)
 #   bash scripts/meta.sh conferir     confere token, conta do WhatsApp e números
 #   bash scripts/meta.sh assinar      liga o app à conta (para os avisos chegarem)
 #   bash scripts/meta.sh numero       grava o ID do número no .env
@@ -59,6 +61,23 @@ case "${1:-}" in
     echo "    URL de retorno de chamada: https://frtwhats.com/api/webhooks/meta"
     echo "    Verificar token: $(grep '^META_VERIFY_TOKEN=' "$ENV" | cut -d= -f2-)"
     ;;
+  contas)
+    # Pergunta à Meta quais contas do WhatsApp e quais permissões este token tem (não mostra o token).
+    docker exec whatsfrt_app node -e '
+      const v=process.env.META_API_VERSION||"v23.0", t=process.env.META_TOKEN||"";
+      fetch("https://graph.facebook.com/"+v+"/debug_token?input_token="+t,{headers:{Authorization:"Bearer "+t}})
+        .then(r=>r.json()).then(j=>{const d=j.data||{};
+          if(j.error){console.log("erro:",j.error.message);return}
+          console.log("  token válido:",d.is_valid?"sim":"NÃO","· app:",d.application||d.app_id,"· expira:",d.expires_at?new Date(d.expires_at*1000).toLocaleString("pt-BR"):"nunca");
+          console.log("  permissões:",(d.scopes||[]).join(", ")||"(nenhuma)");
+          for(const g of d.granular_scopes||[]) if(/whatsapp/.test(g.scope)) console.log("  "+g.scope+" → contas:",(g.target_ids||["(todas)"]).join(", "));
+        }).catch(e=>console.log("erro de rede:",e.message))'
+    ;;
+  conta)
+    read -rp "ID da conta do WhatsApp Business (WABA): " W; W=$(limpa "$W")
+    [[ "$W" =~ ^[0-9]{6,}$ ]] || { echo "ID inválido"; exit 1; }
+    grava META_WABA_ID "$W"; reinicia
+    ;;
   conferir)
     W=$(grep '^META_WABA_ID=' "$ENV" | cut -d= -f2-)
     echo "== conta do WhatsApp"; graph GET "$W?fields=name,currency,timezone_id,account_review_status,ownership_type,on_behalf_of_business_info"
@@ -93,6 +112,6 @@ case "${1:-}" in
     echo "  WhatsFRT voltou para a conexão de antes (Evolution)."
     ;;
   *)
-    sed -n '4,12p' "$0"
+    sed -n '4,14p' "$0"
     ;;
 esac
