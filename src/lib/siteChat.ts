@@ -215,7 +215,7 @@ export async function podeCutucar(sessao: string): Promise<boolean> {
   return n === 0 || n <= MAX_CUTUCADAS // 0 = Redis fora (não trava)
 }
 
-export async function responderVisitante(sessao: string, texto: string, pagina: string, evento?: Evento): Promise<RespostaSite> {
+export async function responderVisitante(sessao: string, texto: string, pagina: string, evento?: Evento, tela: { time?: string; propostaEnviada?: boolean } = {}): Promise<RespostaSite> {
   const turnos = await lerConversa(sessao)
   // A saudação do widget aparece só na tela: entra na memória para a IA saber o que "ela" já disse.
   if (turnos.length === 0) turnos.push({ de: "max", texto: "Opa! Eu sou o MAX, da FRT 👋 Me conta: o que você está procurando hoje?", em: Date.now() })
@@ -255,7 +255,9 @@ export async function responderVisitante(sessao: string, texto: string, pagina: 
         content:
           `AGORA: ${agora} (Brasília). Página do site em que o visitante está: ${pagina || "(não informada)"}\n` +
           `FIGURINHAS PERMITIDAS AGORA: ${podeFigurinha ? permitidas.join(", ") : "NENHUMA (já usou há pouco)"}\n` +
-          (jaPediuMeta ? "Você JÁ pediu ajuda com a meta nesta conversa: não peça de novo.\n" : "") + "\n" +
+          (jaPediuMeta ? "Você JÁ pediu ajuda com a meta nesta conversa: não peça de novo.\n" : "") +
+          (tela.time ? `NA TELA AGORA você está vestindo a camisa do ${tela.time} (uma de cada vez: a anterior já saiu). Se falar da sua camisa, fale SÓ desta e não invente cor.\n` : "") +
+          (tela.propostaEnviada ? "O visitante JÁ ENVIOU o formulário de proposta: a equipe vai falar com ele. Não ofereça a proposta de novo, nunca diga que ele recusou, e coloque no RESUMO \"já enviou o formulário de proposta\".\n" : "") + "\n" +
           (podeOfertar ? blocoOfertas(liberados) : "OFERTAS DO MAX: GUARDADAS por enquanto — ainda é cedo. Não fale de cupom, desconto, frete grátis nem promoção: conquiste o cliente, entenda a necessidade e mostre o valor do produto.\n") +
           `${regraDaEquipe(equipe.online, equipe.volta)}\n\n` + (ferias ? `${ferias}\n\n` : "") +
           `<conversa> (mais antiga → mais recente)\n${conversa}\n</conversa>\n\n` +

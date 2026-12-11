@@ -107,6 +107,7 @@
     // Na entrada, o pr\u00f3prio MAX do canto cresce e fala (o do canto some enquanto isso).
     ".entrada{position:fixed;right:4px;bottom:4px;display:flex;align-items:flex-end;gap:0;animation:entra .7s cubic-bezier(.2,1.4,.4,1)}" +
     "@keyframes entra{from{opacity:0;transform:translateX(160px) rotate(8deg)}to{opacity:1;transform:none}}" +
+    ".caixaCorpo{position:relative;line-height:0}" +
     ".entrada .corpo{width:230px;height:230px;object-fit:contain;filter:drop-shadow(0 10px 16px rgba(0,0,0,.3))}" +
     ".fala{max-width:270px;background:#fff;color:#1f2937;padding:13px 15px;border-radius:18px 18px 4px 18px;box-shadow:0 8px 26px rgba(0,0,0,.22);font-size:15px;line-height:1.4;margin-bottom:150px;margin-right:-30px}" +
     ".fala b{color:" + COR + "}" +
@@ -239,7 +240,8 @@
   // Poses do MAX parado no canto: ele acena, pisca, pensa... nunca fica "congelado".
   var POSES = ["01-aceno", "04-joinha-piscando", "07-pensando", "01-aceno", "06-apontando-para-baixo"]
   var pose = 0
-  function trocarPose(nome) { imgMax.src = SERVIDOR + "/max/animated/" + nome + ".webp" }
+  var poseLancador = "01-aceno", camisaLancador = null
+  function trocarPose(nome) { poseLancador = nome; imgMax.src = SERVIDOR + "/max/animated/" + nome + ".webp"; if (camisaLancador) encaixar(camisaLancador, nome) }
   botaoMax.addEventListener("mouseenter", function () { trocarPose("01-aceno") })
   lancador.appendChild(botaoWa); lancador.appendChild(botaoMax)
 
@@ -263,7 +265,9 @@
     } else fala.addEventListener("click", function () { tirarEntrada(); abrir() })
     var corpo = el("img", "corpo"); corpo.alt = ""; corpo.src = SERVIDOR + "/max/animated/" + (FIG[figura] || "01-aceno") + ".webp"
     corpo.style.cursor = "pointer"; corpo.addEventListener("click", function () { tirarEntrada(); abrir() })
-    entrada.appendChild(fala); entrada.appendChild(corpo)
+    var caixaCorpo = el("div", "caixaCorpo"); caixaCorpo.appendChild(corpo)
+    var tEnt = timeDaConversa(); if (tEnt) { var vEnt = camisaVestida(tEnt); encaixar(vEnt, FIG[figura] || "01-aceno"); caixaCorpo.appendChild(vEnt) }
+    entrada.appendChild(fala); entrada.appendChild(caixaCorpo)
     lancador.style.display = "none"
     raiz.appendChild(entrada)
   }
@@ -383,8 +387,10 @@
   var camisaPalco = null, poseAtual = "01-aceno"
   function vestirNoPalco() {
     if (camisaPalco) { camisaPalco.remove(); camisaPalco = null }
+    if (camisaLancador) { camisaLancador.remove(); camisaLancador = null }
     var t = timeDaConversa(); if (!t) return
     camisaPalco = camisaVestida(t); encaixar(camisaPalco, poseAtual); boneco.appendChild(camisaPalco)
+    camisaLancador = camisaVestida(t); encaixar(camisaLancador, poseLancador); botaoMax.insertBefore(camisaLancador, botaoMax.children[1] || null)
   }
   function vestirCamisa(time) {
     guardarTime(time)
@@ -395,6 +401,7 @@
     c.appendChild(el("span", null, corDoTime(time) ? "Vesti a camisa do " + time + "! \u26bd\u2764\ufe0f" : "Olha eu de camiseta nova! \ud83d\ude04"))
     msgs.appendChild(c); rolar(); coracoes(); vestirNoPalco()
   }
+  vestirNoPalco() // trocou de p\u00e1gina na mesma aba: o MAX do canto j\u00e1 aparece com a camisa
 
   function addFig(id) {
     if (!FIG[id]) return
@@ -605,7 +612,7 @@
     var dig = aberto ? digitando() : null
     fetch(API, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessao: sessao, evento: evento, pagina: location.href.slice(0, 300) }),
+      body: JSON.stringify({ sessao: sessao, evento: evento, pagina: location.href.slice(0, 300), time: timeDaConversa() || "", propostaEnviada: ler("frtMaxProposta") === "enviada" }),
     }).then(function (r) { return r.json() }).then(function (d) {
       if (dig) dig.remove()
       if (d && d.ok && !d.nada && d.resposta) mostrarResposta(d)
@@ -622,7 +629,7 @@
     var inicio = Date.now()
     fetch(API, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessao: sessao, texto: texto, pagina: location.href.slice(0, 300) }),
+      body: JSON.stringify({ sessao: sessao, texto: texto, pagina: location.href.slice(0, 300), time: timeDaConversa() || "", propostaEnviada: ler("frtMaxProposta") === "enviada" }),
     }).then(function (r) { return r.json() }).then(function (d) {
       // A rea\u00e7\u00e3o fica pelo menos 1,5 s na tela (resposta r\u00e1pida demais "atropela" a cena).
       var falta = 1500 - (Date.now() - inicio)
@@ -671,6 +678,7 @@
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); mandar() }
   })
   campo.addEventListener("blur", armarSilencio)
+  campo.addEventListener("input", armarSilencio) // digitando: o "sumiu?" conta a partir da \u00faltima tecla
 
   // \u2500\u2500\u2500 O MAX reage ao que o visitante faz (sem IA, sem custo) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
   // No m\u00e1ximo 3 apari\u00e7\u00f5es espont\u00e2neas por p\u00e1gina, com 25 s entre elas, nunca com a conversa aberta.

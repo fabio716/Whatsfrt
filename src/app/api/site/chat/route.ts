@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
   if (!origemPermitida(origem)) return NextResponse.json({ ok: false, erro: "Origem não permitida" }, { status: 403, headers: h })
   if (!siteChatLigado()) return NextResponse.json({ ok: false, erro: "Chat desligado" }, { status: 503, headers: h })
 
-  let body: { sessao?: unknown; texto?: unknown; pagina?: unknown; evento?: unknown }
+  let body: { sessao?: unknown; texto?: unknown; pagina?: unknown; evento?: unknown; time?: unknown; propostaEnviada?: unknown }
   try {
     body = await req.json()
   } catch {
@@ -68,6 +68,8 @@ export async function POST(req: NextRequest) {
     if (evento) return NextResponse.json({ ok: true, nada: true }, { headers: h })
     return NextResponse.json({ ok: true, resposta: bloqueio, figurinha: null, whatsapp: true, resumo: "", cupom: null }, { headers: h })
   }
-  const r = await responderVisitante(body.sessao, texto, pagina, evento)
+  // O widget é quem sabe a camisa que o MAX está vestindo e se o formulário já foi enviado.
+  const time = typeof body.time === "string" ? body.time.replace(/[^\p{L}\p{N} .'-]/gu, "").trim().slice(0, 30) : ""
+  const r = await responderVisitante(body.sessao, texto, pagina, evento, { time, propostaEnviada: body.propostaEnviada === true })
   return NextResponse.json({ ok: true, ...r }, { headers: h })
 }
