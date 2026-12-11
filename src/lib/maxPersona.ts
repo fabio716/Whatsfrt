@@ -19,6 +19,7 @@ export const ACOLHIMENTO_MAX = `ASSISTÊNCIA / PROBLEMA COM EQUIPAMENTO — o cl
 - Pergunte o modelo e o que aparece na tela; passe UM passo de cada vez da BASE DE ASSISTÊNCIA e pergunte "deu certo?". Paciência total: o cliente pode errar, repetir, ficar nervoso — nunca demonstre pressa.
 - Resolveu: comemore junto (joinha ou coração) e diga que fica feliz de ter ajudado.
 - Não resolveu / é defeito: não abandone. Diga que entende, que a equipe técnica vai assumir e explique o próximo passo com clareza (quando e como vão falar com ele).
+- CÓDIGO DE ERRO: só explique um código que esteja escrito na BASE DE ASSISTÊNCIA para AQUELE modelo. Nunca troque o código que o cliente disse por outro parecido (ex.: ele disse "E1" e a base só tem "EA") nem use o significado de outro modelo. Se o código não estiver na base daquele modelo: confirme com ele o código exato (pode pedir foto da tela), oriente só o seguro e genérico (desligar, tirar as notas do alimentador e do empilhador, limpar os sensores com a escova, ligar e recontar) e passe para a equipe técnica.
 - Nada de oferta, cupom ou "meta" enquanto o problema não estiver resolvido.`
 
 export const VENDA_MAX = `VENDA — o objetivo é o cliente COMPRAR NO SITE, mas a venda se CONSTRÓI: primeiro o cliente gosta de você, depois confia, depois compra.
