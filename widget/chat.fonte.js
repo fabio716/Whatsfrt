@@ -436,8 +436,8 @@
     function campoForm(tipo, ph, max) { var i = el("input"); i.type = tipo; i.placeholder = ph; i.maxLength = max; f.appendChild(i); return i }
     var nome = campoForm("text", "Seu nome *", 80)
     var email = saida ? campoForm("email", "Seu e-mail", 120) : null
-    var fone = campoForm("tel", saida ? "ou WhatsApp com DDD" : "WhatsApp com DDD *", 20)
-    if (!saida) email = campoForm("email", "E-mail (opcional)", 120)
+    if (!saida) email = campoForm("email", "Seu e-mail", 120)
+    var fone = campoForm("tel", "ou WhatsApp com DDD", 20)
     var empresa = campoForm("text", "Empresa (opcional)", 120)
     var rot = el("label"); var ck = el("input"); ck.type = "checkbox"
     rot.appendChild(ck)
@@ -454,11 +454,11 @@
       erro.textContent = ""
       if (nome.value.trim().length < 2) { erro.textContent = "Informe seu nome."; return }
       var temFone = fone.value.replace(/\D/g, "").length >= 10, temEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())
-      if (saida ? !(temFone || temEmail) : !temFone) { erro.textContent = saida ? "Informe um e-mail ou um WhatsApp com DDD." : "Informe o WhatsApp com DDD."; return }
+      if (!(temFone || temEmail)) { erro.textContent = "Informe um e-mail ou um WhatsApp com DDD."; return }
       ok.disabled = true; ok.textContent = "Enviando…"
       fetch(SERVIDOR + "/api/site/lead", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome: nome.value, telefone: temFone ? fone.value : "", email: email.value, empresa: empresa.value, resumo: resumo, consentimento: ck.checked, soEmail: !!saida }),
+        body: JSON.stringify({ nome: nome.value, telefone: temFone ? fone.value : "", email: email.value, empresa: empresa.value, resumo: resumo, consentimento: ck.checked, soEmail: !temFone }),
       }).then(function (r) { return r.json() }).then(function (d) {
         if (!d || !d.ok) { erro.textContent = (d && d.erro) || "Não consegui enviar agora."; ok.disabled = false; ok.textContent = saida ? "Quero o preço especial 💌" : "Quero a proposta"; return }
         guardar("frtMaxProposta", "enviada")

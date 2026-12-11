@@ -171,6 +171,15 @@ async function baseDeConhecimento(): Promise<{ precos: string; assistencia: stri
   return cacheBase
 }
 
+// CPF, CNPJ e número de cartão que o visitante digitar não ficam guardados (LGPD): viram ***.
+export function mascararDados(t: string): string {
+  return t
+    .replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, "***.***.***-**") // CPF formatado
+    .replace(/(cpf\D{0,6})\d{11}\b/gi, "$1***********") // CPF só com números, depois da palavra "CPF" (telefone tem 11 dígitos também)
+    .replace(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, "**.***.***/****-**") // CNPJ
+    .replace(/\b(?:\d[ -]?){15,19}\b/g, "**** **** **** ****") // cartão (15 a 19 dígitos; telefone tem até 13)
+}
+
 export function lerSaidaSite(bruto: string, permitidas: string[], cupons: string[] = []): RespostaSite | null {
   // TIME é uma linha opcional: tira antes de ler o resto (não atrapalha o formato).
   let time: string | null = null
@@ -182,12 +191,12 @@ export function lerSaidaSite(bruto: string, permitidas: string[], cupons: string
   const m = /RESPOSTA:\s*([\s\S]*?)\n\s*FIGURINHA:\s*(.*)\n\s*(?:CUPOM:\s*(.*)\n\s*)?WHATSAPP:\s*(.*)\n\s*(?:PROPOSTA:\s*(.*)\n\s*)?RESUMO:\s*(.*)/i.exec(bruto)
   if (!m) {
     const so = bruto.replace(/^RESPOSTA:\s*/i, "").trim()
-    return so ? { resposta: so.slice(0, 1500), figurinha: null, whatsapp: false, resumo: "", cupom: null } : null
+    return so ? { resposta: so.replace(/\*\*|__/g, "").slice(0, 1500), figurinha: null, whatsapp: false, resumo: "", cupom: null } : null
   }
   const fig = m[2].trim()
   const cupom = (m[3] ?? "").trim().toUpperCase()
   return {
-    resposta: m[1].trim().slice(0, 1500),
+    resposta: m[1].replace(/\*\*|__/g, "").trim().slice(0, 1500), // o chat não usa markdown: ** apareciam crus
     figurinha: permitidas.includes(fig) ? fig : null,
     // Cupom fora da lista liberada é descartado (o texto também não pode citá-lo: ver abaixo).
     cupom: cupom && cupons.includes(cupom) ? cupom : null,
@@ -210,7 +219,7 @@ export async function responderVisitante(sessao: string, texto: string, pagina: 
   const turnos = await lerConversa(sessao)
   // A saudação do widget aparece só na tela: entra na memória para a IA saber o que "ela" já disse.
   if (turnos.length === 0) turnos.push({ de: "max", texto: "Opa! Eu sou o MAX, da FRT 👋 Me conta: o que você está procurando hoje?", em: Date.now() })
-  if (!evento) turnos.push({ de: "visitante", texto, em: Date.now(), ...(pagina ? { pagina: pagina.slice(0, 300) } : {}) })
+  if (!evento) turnos.push({ de: "visitante", texto: mascararDados(texto), em: Date.now(), ...(pagina ? { pagina: pagina.slice(0, 300) } : {}) })
   const { precos, assistencia } = await baseDeConhecimento()
   const [liberados, equipe, ferias] = await Promise.all([ofertasDoMax(`site:${sessao}`), equipeAtendendoAgora(), blocoFerias()])
   const jaPediuMeta = turnos.some((t) => t.de === "max" && /meta/i.test(t.texto))
