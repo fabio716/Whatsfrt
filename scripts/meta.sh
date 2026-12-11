@@ -8,7 +8,7 @@
 #   bash scripts/meta.sh numero       grava o ID do número no .env
 #   bash scripts/meta.sh registrar    registra o número na API (pede um PIN de 6 dígitos)
 #   bash scripts/meta.sh ativar       passa o WhatsFRT a usar a Meta
-#   bash scripts/meta.sh voltar       volta para a Z-API
+#   bash scripts/meta.sh voltar       volta para a conexão de antes (Evolution)
 #
 # Nenhuma chave aparece na tela nem vai para o histórico do terminal.
 # ═══════════════════════════════════════════════════════════════════════════
@@ -89,8 +89,8 @@ case "${1:-}" in
     echo "  WhatsFRT agora usa a API oficial. Para voltar: bash scripts/meta.sh voltar"
     ;;
   voltar)
-    grava WHATSAPP_PROVIDER zapi; reinicia
-    echo "  WhatsFRT voltou para a Z-API."
+    grava WHATSAPP_PROVIDER evolution; reinicia
+    echo "  WhatsFRT voltou para a conexão de antes (Evolution)."
     ;;
   *)
     sed -n '4,12p' "$0"
