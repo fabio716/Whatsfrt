@@ -4,7 +4,7 @@ import { ChatStatus, MessageDirection, MessageStatus } from "@/generated/prisma/
 import { broadcast } from "@/lib/sse-emitter"
 import { requireSession, isErrorResponse } from "@/lib/auth"
 import { sendText as sendWhatsAppText } from "@/lib/whatsapp"
-import { checkTemplateSpam, checkColdOutreach, getDailyMessageCount } from "@/lib/antispam"
+import { bloqueioSemConversa, checkTemplateSpam, checkColdOutreach, getDailyMessageCount } from "@/lib/antispam"
 import { checkRateLimit } from "@/lib/rateLimit"
 
 interface SendMessageBody {
@@ -67,6 +67,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       error: "Não é possível enviar mensagens para este contato. O número não é um telefone válido (formato @lid).",
     }, { status: 400 })
   }
+
+  // ─── Regra 0: proibido iniciar conversa com quem nunca escreveu ──────────
+  const semConversa = await bloqueioSemConversa(contactId)
+  if (semConversa) return NextResponse.json({ error: semConversa, code: "SEM_CONVERSA" }, { status: 403 })
 
   // ─── Anti-spam check 0: burst limit por minuto ──────────────────────────
   // Limite diario nao protege contra envio explosivo em um minuto (bot rodando

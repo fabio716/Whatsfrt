@@ -1471,6 +1471,13 @@ export default function ChatsClient({
 
     if (handleSessionExpired(res.status)) return
 
+    // Proibido iniciar conversa com quem nunca escreveu (proteção do número).
+    if (res.status === 403) {
+      const data = await res.json().catch(() => ({})) as { error?: string }
+      alert(`🛑 ${data.error ?? "Sem permissão para enviar para este contato."}`)
+      return
+    }
+
     if (res.status === 429) {
       const data = await res.json().catch(() => ({})) as { error?: string; code?: string; similarCount?: number; sentToday?: number; limit?: number; consecutiveOutbound?: number }
       if (data.code === "DAILY_LIMIT_REACHED") {

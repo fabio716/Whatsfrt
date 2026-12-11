@@ -10,7 +10,7 @@ import { createHash } from "crypto"
 import { prisma } from "@/lib/prisma"
 import { redis } from "@/lib/redis"
 import { checkRateLimit } from "@/lib/rateLimit"
-import { checkColdOutreach, getDailyMessageCount } from "@/lib/antispam"
+import { bloqueioSemConversa, checkColdOutreach, getDailyMessageCount } from "@/lib/antispam"
 
 export const LIMITES_MIDIA = {
   porMinutoAgente: 10,     // texto + mídia juntos (mesma chave do envio de texto)
@@ -37,6 +37,10 @@ export async function conferirEnvioMidia(p: { agenteId: string; contatoId: strin
   // 1) Rajada: mesma chave do envio de texto (10 por minuto, somando tudo).
   const rajada = await checkRateLimit(`send-burst:${p.agenteId}`, L.porMinutoAgente, 60)
   if (!rajada.allowed) return negar(`Você enviou ${rajada.count} mensagens em menos de 1 minuto. Aguarde ${rajada.retryAfterSec}s — rajada de envio é o que faz o WhatsApp bloquear o número.`, "BURST_LIMIT")
+
+  // 2a) Nunca escreveu para a FRT: proibido iniciar conversa (exceto lead do site com consentimento).
+  const semConversa = await bloqueioSemConversa(p.contatoId)
+  if (semConversa) return { ok: false, erro: semConversa, codigo: "SEM_CONVERSA", status: 403 }
 
   // 2) Cliente que nunca respondeu: não manda arte (a Meta trata como spam).
   const frio = await checkColdOutreach(p.contatoId)

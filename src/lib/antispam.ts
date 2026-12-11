@@ -108,3 +108,17 @@ export async function checkColdOutreach(contactId: string): Promise<ColdOutreach
 
   return { isCold, consecutiveOutbound, hasEverReceivedInbound }
 }
+
+// ─── Cliente que NUNCA mandou mensagem ──────────────────────────────────────
+// Regra da FRT (bloqueio da Meta em 12/2026): a equipe NÃO inicia conversa com
+// quem nunca escreveu para a empresa. Única exceção: o cliente que pediu
+// proposta no formulário do site e deu consentimento (a vendedora precisa chamar).
+// Primeiro contato oficial continua possível pelo modelo aprovado da Meta.
+export const MARCA_CONSENTIMENTO_SITE = "📝 PROPOSTA PEDIDA NO SITE" // = MARCA_PROPOSTA de leadSite
+export async function bloqueioSemConversa(contactId: string): Promise<string | null> {
+  const jaEscreveu = await prisma.message.findFirst({ where: { contactId, direction: MessageDirection.INBOUND }, select: { id: true } })
+  if (jaEscreveu) return null
+  const pediuNoSite = await prisma.contactReminder.findFirst({ where: { contactId, note: { startsWith: MARCA_CONSENTIMENTO_SITE } }, select: { id: true } })
+  if (pediuNoSite) return null
+  return "Esse cliente NUNCA mandou mensagem para a FRT. Para proteger o número, é proibido iniciar conversa (texto, arte ou resposta rápida) com quem nunca escreveu. Espere ele chamar, ou use o modelo oficial da Meta se existir."
+}
