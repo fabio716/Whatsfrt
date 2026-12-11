@@ -14,6 +14,7 @@ import { checkRateLimit } from "@/lib/rateLimit"
 import { ASSISTENCIA_BASE, ID_ASSISTENCIA } from "@/lib/assistenciaBase"
 import { prepararFala } from "@/lib/vozMax"
 import { FATOS_PRODUTOS } from "@/lib/fatosProdutos"
+import { ID_FICHAS } from "@/lib/precosSite"
 import { ACOLHIMENTO_MAX, PERSONA_MAX, VENDA_MAX, blocoFerias, blocoOfertas, marcarFecharAgora, ofertasDoMax, regraDaEquipe } from "@/lib/maxPersona"
 import { equipeAtendendoAgora } from "@/lib/atendenteVirtual"
 
@@ -130,6 +131,29 @@ let cacheBase: { em: number; precos: string; assistencia: string } | null = null
 
 export function limparCacheSite(): void { cacheBase = null }
 
+// Fichas técnicas (lidas do site): a do produto da página e as dos produtos citados na conversa.
+let cacheFichas: { em: number; fichas: Record<string, { nome: string; sku: string; ficha: string }> } | null = null
+async function fichasDaConversa(pagina: string, texto: string): Promise<string> {
+  if (!cacheFichas || Date.now() - cacheFichas.em > 10 * 60_000) {
+    const r = await prisma.aiKnowledge.findUnique({ where: { id: ID_FICHAS }, select: { content: true } })
+    let fichas = {}
+    try { fichas = JSON.parse(r?.content || "{}") } catch { /* vazio */ }
+    cacheFichas = { em: Date.now(), fichas }
+  }
+  const url = pagina.split(/[?#]/)[0].replace(/\/$/, "")
+  const alvo = texto.toUpperCase().replace(/\s+/g, "")
+  const escolhidas: string[] = []
+  for (const [link, f] of Object.entries(cacheFichas.fichas)) {
+    // Códigos do modelo: o SKU e os "S8000", "HT-880"… do nome (com ou sem hífen/espaço).
+    const codigos = [f.sku, ...(f.nome.match(/\b[A-Z]{1,4}[- ]?\d{2,5}[A-Z]*\b/g) ?? [])]
+      .map((c) => c.toUpperCase().replace(/[\s]/g, "")).filter((c) => c.length >= 3)
+    const citado = codigos.some((c) => alvo.includes(c) || alvo.includes(c.replace(/-/g, "")))
+    if (link.replace(/\/$/, "") === url) escolhidas.unshift(`- ${f.nome} (PÁGINA ATUAL): ${f.ficha}`)
+    else if (citado) escolhidas.push(`- ${f.nome}: ${f.ficha}`)
+  }
+  return escolhidas.length ? `FICHAS TÉCNICAS (do site; recursos só daqui):\n${escolhidas.slice(0, 4).join("\n")}` : ""
+}
+
 async function baseDeConhecimento(): Promise<{ precos: string; assistencia: string }> {
   if (cacheBase && Date.now() - cacheBase.em < 10 * 60_000) return cacheBase
   const [site, extra] = await Promise.all([
@@ -185,18 +209,20 @@ export async function responderVisitante(sessao: string, texto: string, pagina: 
   const podeFigurinha = !ultimasMax.some((t) => t.texto.startsWith("[figurinha]"))
 
   const conversa = turnos.map((t) => `${t.de === "visitante" ? "VISITANTE" : "MAX"}: ${t.texto.replace(/^\[figurinha\]\s*/, "")}`).join("\n")
+  const fichas = await fichasDaConversa(pagina, turnos.slice(-12).map((t) => t.texto).join(" ")).catch(() => "")
   const agora = new Date(Date.now() - FUSO_MS).toISOString().slice(0, 16).replace("T", " ")
   const client = new Anthropic()
   let saida: RespostaSite | null = null
   try {
     const r = await client.beta.messages.create({
       model: MODEL,
-      max_tokens: 700,
+      max_tokens: 1400, // folga: resposta cortada no meio confunde o cliente (auditoria 11/12)
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       system: [
         { type: "text", text: REGRAS },
         { type: "text", text: FATOS_PRODUTOS },
+        ...(fichas ? [{ type: "text" as const, text: fichas }] : []),
         { type: "text", text: precos ? `PREÇOS DO SITE:\n${precos}` : "PREÇOS DO SITE: (lista indisponível agora — não informe preço; ofereça a equipe pelo WhatsApp)" },
         { type: "text", text: assistencia, cache_control: { type: "ephemeral" } },
       ],

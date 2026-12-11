@@ -38,7 +38,17 @@ interface ProdutoSite {
   parcelas: string | null
   disponivel: boolean
   url: string
+  // Lidos da própria página (auditoria 11/12/2026: o MAX inventava frete e não sabia garantia/desconto).
+  freteGratis: boolean // selo "Frete grátis" junto do preço deste produto
+  descontoQtd: string | null // "2+ un: 2% · 6+ un: 3% …" (Compre mais e pague menos)
+  garantia: string | null // "12 meses"
+  envio: string | null // "Envio em até 1 dia útil"
+  ficha: string | null // ficha técnica (texto)
 }
+
+export const ID_FICHAS = "site_fichas"
+// Versão do formato da lista: mudou → sincroniza já ao subir (não espera 12 h).
+const VERSAO_LISTA = "v2"
 
 // Extrai o bloco JSON-LD "Product" e os textos de Pix / parcelamento.
 export function lerPaginaProduto(html: string, url: string): ProdutoSite | null {
@@ -65,6 +75,17 @@ export function lerPaginaProduto(html: string, url: string): ProdutoSite | null 
       .replace(/\s+/g, " ")
     const pix = texto.match(/R\$\s*([\d.]+,\d{2})\s*no Pix/i)
     const parc = texto.match(/(\d{1,2})\s*x\s*de\s*R\$\s*([\d.]+,\d{2})\s*sem juros/i)
+    // Selo de frete grátis do PRODUTO: logo depois do preço ("… sem juros no cartão Frete grátis Promoções…").
+    // O banner do topo ("Frete grátis em produtos selecionados") não conta.
+    const aposPreco = texto.slice(texto.search(/sem juros no cart[ãa]o/i), texto.search(/sem juros no cart[ãa]o/i) + 60)
+    const freteGratis = /sem juros no cart[ãa]o\s+Frete gr[áa]tis/i.test(aposPreco)
+    const blocoQtd = texto.match(/Compre mais e pague menos([\s\S]{0,400}?)Vale para unidades deste mesmo produto/i)
+    const faixas = blocoQtd ? [...blocoQtd[1].matchAll(/(\d+)\s*ou mais\s*(\d+(?:,\d+)?%)\s*de desconto/gi)].map((m) => `${m[1]}+ un: ${m[2]}`) : []
+    const garantia = texto.match(/Garantia\s+(\d+\s*(?:meses|mês|ano|anos))/i)
+    const envio = texto.match(/Envio em até\s+\d+\s+dias?\s+út(?:il|eis)/i)
+    const iFicha = texto.indexOf("Ficha técnica")
+    const fimFicha = iFicha >= 0 ? texto.indexOf("Garantia", iFicha) : -1
+    const ficha = iFicha >= 0 ? texto.slice(iFicha + "Ficha técnica".length, fimFicha > iFicha ? fimFicha : iFicha + 1200).trim().slice(0, 1200) : null
 
     return {
       nome: p.name.trim().slice(0, 200),
@@ -74,6 +95,11 @@ export function lerPaginaProduto(html: string, url: string): ProdutoSite | null 
       parcelas: parc ? `${parc[1]}x de R$ ${parc[2]} sem juros` : null,
       disponivel: !/OutOfStock/i.test(p.offers?.availability ?? ""),
       url,
+      freteGratis,
+      descontoQtd: faixas.length ? faixas.join(" · ") : null,
+      garantia: garantia ? garantia[1] : null,
+      envio: envio ? envio[0] : null,
+      ficha,
     }
   }
   return null
@@ -118,13 +144,24 @@ export async function sincronizarPrecosSite(): Promise<ResultadoSync> {
       p.pix ? `no Pix: ${p.pix}` : null,
       p.parcelas ? `cartão: ${p.parcelas}` : null,
       p.disponivel ? "disponível" : "SEM ESTOQUE no site",
+      p.freteGratis ? "FRETE GRÁTIS: sim (selo no site)" : "frete: NÃO é grátis (calculado no carrinho pelo CEP)",
+      p.descontoQtd ? `desconto por quantidade (mesmo produto, automático): ${p.descontoQtd}` : null,
+      p.garantia ? `garantia: ${p.garantia}` : null,
+      p.envio ? p.envio.toLowerCase() : null,
       `link: ${p.url}`,
     ]
     return partes.filter(Boolean).join(" | ")
   })
   const content =
-    `PREÇOS DO SITE (lidos em ${quando} — horário de Brasília). ` +
+    `PREÇOS DO SITE [${VERSAO_LISTA}] (lidos em ${quando} — horário de Brasília). ` +
     `Carrinho: ${SITE}/carrinho\n\n${linhas.join("\n")}`
+  // Fichas técnicas à parte (o MAX do site usa a do produto em conversa).
+  const fichas = Object.fromEntries(produtos.filter((p) => p.ficha).map((p) => [p.url, { nome: p.nome, sku: p.sku, ficha: p.ficha }]))
+  await prisma.aiKnowledge.upsert({
+    where: { id: ID_FICHAS },
+    create: { id: ID_FICHAS, content: JSON.stringify(fichas), updatedBy: "sincronização automática" },
+    update: { content: JSON.stringify(fichas), updatedBy: "sincronização automática" },
+  })
 
   await prisma.aiKnowledge.upsert({
     where: { id: "site" },
@@ -138,8 +175,8 @@ export async function sincronizarPrecosSite(): Promise<ResultadoSync> {
 export function startPrecosSiteSync(): void {
   const rodar = async () => {
     try {
-      const atual = await prisma.aiKnowledge.findUnique({ where: { id: "site" }, select: { updatedAt: true } })
-      if (atual && Date.now() - atual.updatedAt.getTime() < DOZE_HORAS) return
+      const atual = await prisma.aiKnowledge.findUnique({ where: { id: "site" }, select: { updatedAt: true, content: true } })
+      if (atual && atual.content.includes(`[${VERSAO_LISTA}]`) && Date.now() - atual.updatedAt.getTime() < DOZE_HORAS) return
       const r = await sincronizarPrecosSite()
       console.log(r.ok ? `[precosSite] ${r.produtos} produtos atualizados` : `[precosSite] falhou: ${r.erro}`)
     } catch (err) {
