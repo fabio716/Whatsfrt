@@ -209,6 +209,10 @@ export async function responderVisitante(sessao: string, texto: string, pagina: 
   const podeFigurinha = !ultimasMax.some((t) => t.texto.startsWith("[figurinha]"))
 
   const conversa = turnos.map((t) => `${t.de === "visitante" ? "VISITANTE" : "MAX"}: ${t.texto.replace(/^\[figurinha\]\s*/, "")}`).join("\n")
+  // Trava (pedido do Fabio): ofertas só depois que o cliente falar de preço, desconto, frete
+  // ou condição — ou quando a conversa já amadureceu (5+ mensagens dele). Antes disso, nem chegam à IA.
+  const doVisitante = turnos.filter((t) => t.de === "visitante")
+  const podeOfertar = doVisitante.length >= 5 || doVisitante.some((t) => /pre[çc]o|quanto (custa|sai|fica)|valor|desconto|cupom|promo|caro|barat|frete|parcel|pix|[àa] vista|condi[çc][ãa]o|negoci/i.test(t.texto))
   const fichas = await fichasDaConversa(pagina, turnos.slice(-12).map((t) => t.texto).join(" ")).catch(() => "")
   const agora = new Date(Date.now() - FUSO_MS).toISOString().slice(0, 16).replace("T", " ")
   const client = new Anthropic()
@@ -232,19 +236,20 @@ export async function responderVisitante(sessao: string, texto: string, pagina: 
           `AGORA: ${agora} (Brasília). Página do site em que o visitante está: ${pagina || "(não informada)"}\n` +
           `FIGURINHAS PERMITIDAS AGORA: ${podeFigurinha ? permitidas.join(", ") : "NENHUMA (já usou há pouco)"}\n` +
           (jaPediuMeta ? "Você JÁ pediu ajuda com a meta nesta conversa: não peça de novo.\n" : "") + "\n" +
-          blocoOfertas(liberados) + `${regraDaEquipe(equipe.online, equipe.volta)}\n\n` + (ferias ? `${ferias}\n\n` : "") +
+          (podeOfertar ? blocoOfertas(liberados) : "OFERTAS DO MAX: GUARDADAS por enquanto — ainda é cedo. Não fale de cupom, desconto, frete grátis nem promoção: conquiste o cliente, entenda a necessidade e mostre o valor do produto.\n") +
+          `${regraDaEquipe(equipe.online, equipe.volta)}\n\n` + (ferias ? `${ferias}\n\n` : "") +
           `<conversa> (mais antiga → mais recente)\n${conversa}\n</conversa>\n\n` +
           (evento === "silencio"
-            ? "O VISITANTE PAROU DE RESPONDER há um tempo, com a janela aberta. Puxe a conversa de volta com UMA mensagem curta e simpática, puxando para o fechamento (próximo argumento da lista de FECHAMENTO que você ainda não usou). Se ainda não sabe o que ele precisa, só pergunte de forma leve.\n"
+            ? "O VISITANTE PAROU DE RESPONDER há um tempo, com a janela aberta. Puxe a conversa de volta com UMA mensagem curta, carinhosa e bem-humorada (nada de oferta se as OFERTAS estiverem GUARDADAS). Se ainda não sabe o que ele precisa, só pergunte de forma leve.\n"
             : evento === "saida"
-              ? "O VISITANTE ESTÁ SAINDO DO SITE (o mouse foi para fechar a aba). Segure com UMA mensagem curta e irresistível: sua melhor carta que ainda não usou (a próxima das OFERTAS DO MAX, se houver; senão o pedido da meta). Se for assistência ainda sem solução, não venda: tranquilize e diga como ele continua sendo ajudado.\n"
+              ? "O VISITANTE ESTÁ SAINDO DO SITE (o mouse foi para fechar a aba). Despeça-se com carinho e bom humor, com UMA frase de valor sobre o que ele procurava; se as OFERTAS NÃO estiverem GUARDADAS, pode usar sua melhor carta ainda não usada. Se for assistência ainda sem solução, não venda: tranquilize e diga como ele continua sendo ajudado.\n"
               : "") +
           `Escreva a próxima mensagem do MAX, no formato obrigatório.`,
       }],
     })
     if (r.stop_reason !== "refusal") {
       const bruto = r.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("").trim()
-      saida = lerSaidaSite(bruto, podeFigurinha ? permitidas : [], liberados.codigos)
+      saida = lerSaidaSite(bruto, podeFigurinha ? permitidas : [], podeOfertar ? liberados.codigos : [])
       // Citou um CÓDIGO de cupom (logo depois de "cupom"/"código", em maiúsculas) que não
       // está liberado: o MAX nunca promete desconto que a loja não dá. Palavras comuns
       // ("CUPOM", "PIX"...) e nomes de produto não contam.
