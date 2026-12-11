@@ -164,6 +164,11 @@
     ".palco .coracao{bottom:150px}" +
     // Acess\u00f3rios das rea\u00e7\u00f5es (ao lado do MAX no palco).
     ".adereco{position:absolute;pointer-events:none}" +
+    ".camisa{width:64px;height:64px;flex:none;filter:drop-shadow(0 2px 3px #0003)}" +
+    ".camisa.amo{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff;border:2px solid #e5e7eb;border-radius:12px 12px 8px 8px;font:800 11px/1.1 system-ui,sans-serif;color:#111;text-align:center;padding:4px;box-sizing:border-box;overflow-wrap:anywhere}" +
+    ".camisa.amo b{font-size:15px}" +
+    ".vestiu{display:flex;align-items:center;gap:10px;align-self:flex-start;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:14px;padding:8px 12px;font:600 14px system-ui,sans-serif;color:#14532d;animation:entra .6s cubic-bezier(.2,1.4,.4,1)}" +
+    ".camisa.nopalco{position:absolute;left:150px;bottom:40px;width:72px;height:72px;animation:entra .7s cubic-bezier(.2,1.4,.4,1)}" +
     ".calc{left:-6px;bottom:44px;width:78px;background:#1f2937;border-radius:10px;padding:6px;box-shadow:0 6px 14px rgba(0,0,0,.35);transform:rotate(-8deg);animation:entraFig .4s ease}" +
     ".calc .visor{background:#bbf7d0;color:#14532d;font:700 13px monospace;text-align:right;padding:4px 5px;border-radius:4px;margin-bottom:5px;overflow:hidden;white-space:nowrap}" +
     ".calc .teclas{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}" +
@@ -223,8 +228,8 @@
   // O MAX entrando na tela (corpo + bal\u00e3o). Criado sob demanda.
   var entrada = null
   function tirarEntrada() { if (entrada) { entrada.remove(); entrada = null; if (!aberto) lancador.style.display = "flex" } }
-  var falaAoAbrir = ""
-  function mostrarEntrada(texto, figura, botoes, aoAbrirDiz) {
+  var falaAoAbrir = "", acaoAoAbrir = null, equipeOnline = true
+  function mostrarEntrada(texto, figura, botoes, aoAbrirDiz, aoAbrirFaz) {
     if (aberto) return
     tirarEntrada()
     entrada = el("div", calmoEquipe ? "entrada suave" : "entrada")
@@ -234,7 +239,7 @@
     fala.appendChild(x)
     if (botoes) {
       var bts = el("div", "bts")
-      var sim = el("button", "sim", botoes[0]); sim.addEventListener("click", function () { falaAoAbrir = aoAbrirDiz || ""; tirarEntrada(); abrir() })
+      var sim = el("button", "sim", botoes[0]); sim.addEventListener("click", function () { falaAoAbrir = aoAbrirDiz || ""; acaoAoAbrir = aoAbrirFaz || null; tirarEntrada(); abrir() })
       var nao = el("button", "nao", botoes[1]); nao.addEventListener("click", tirarEntrada)
       bts.appendChild(sim); bts.appendChild(nao); fala.appendChild(bts)
     } else fala.addEventListener("click", function () { tirarEntrada(); abrir() })
@@ -297,6 +302,56 @@
 
   function rolar() { msgs.scrollTop = msgs.scrollHeight }
   function addMsg(de, texto) { var m = el("div", "m " + (de === "max" ? "bot" : "vis")); comLinks(m, texto); msgs.appendChild(m); rolar() }
+  // \u2500\u2500 Torcida: o cliente conta o time e o MAX "veste a camisa" (s\u00f3 cores, sem escudo).
+  // Time que n\u00e3o est\u00e1 na lista \u2192 camiseta "I \u2764\ufe0f <time>".
+  var TIMES = [
+    [/flamengo|mengo/, "#c8102e", "#111", "h"], [/corinthians|timao/, "#fff", "#111"], [/palmeiras|verdao/, "#006437", "#fff"],
+    [/sao paulo|spfc/, "#fff", "#d71920", "f"], [/santos|peixe/, "#fff", "#111"], [/vasco/, "#111", "#fff", "f"],
+    [/fluminense|flu\b/, "#7a1f2b", "#00613c", "v"], [/botafogo|fogao/, "#111", "#fff", "v"], [/gremio/, "#0d80bf", "#111", "v"],
+    [/internacional|colorado|\binter\b/, "#e30613", "#fff"], [/atletico mineiro|atletico-mg|atletico mg|\bgalo\b/, "#111", "#fff", "v"],
+    [/cruzeiro/, "#0033a0", "#fff"], [/bahia/, "#fff", "#0055a4"], [/vitoria/, "#e30613", "#111", "h"], [/sport/, "#e30613", "#111", "h"],
+    [/fortaleza/, "#1b4fa0", "#e30613", "h"], [/ceara/, "#111", "#fff", "v"], [/athletico|furacao/, "#e30613", "#111", "v"],
+    [/coritiba|coxa/, "#fff", "#00613c"], [/goias/, "#00613c", "#fff"], [/bragantino/, "#fff", "#e30613"], [/juventude/, "#00613c", "#fff"],
+    [/ponte preta/, "#fff", "#111"], [/guarani/, "#00613c", "#fff"], [/nautico/, "#e30613", "#fff", "v"], [/santa cruz/, "#e30613", "#111", "h"],
+    [/paysandu/, "#4fa3e0", "#fff", "v"], [/\bremo\b/, "#0b2a5b", "#fff"], [/america/, "#00613c", "#111"], [/selecao|brasil/, "#ffdf00", "#009c3b"],
+  ]
+  function corDoTime(nome) {
+    var n = String(nome || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    for (var i = 0; i < TIMES.length; i++) if (TIMES[i][0].test(n)) return TIMES[i]
+    return null
+  }
+  function svgCamisa(c) {
+    var a = c[1], b = c[2], padrao = c[3] || "", faixas = ""
+    if (padrao === "h") for (var y = 30; y < 100; y += 16) faixas += '<rect x="0" y="' + y + '" width="100" height="8" fill="' + b + '"/>'
+    if (padrao === "v") for (var x = 22; x < 80; x += 14) faixas += '<rect x="' + x + '" y="0" width="7" height="100" fill="' + b + '"/>'
+    if (padrao === "f") faixas = '<polygon points="20,18 34,18 84,92 70,92" fill="' + b + '"/>'
+    var forma = "M30 8 L42 8 Q50 16 58 8 L70 8 L94 24 L84 40 L76 34 L76 92 L24 92 L24 34 L16 40 L6 24 Z"
+    var num = padrao ? "" : '<text x="50" y="66" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="26" fill="' + b + '">10</text>'
+    return '<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true"><defs><clipPath id="frtCamisa"><path d="' + forma + '"/></clipPath></defs>' +
+      '<g clip-path="url(#frtCamisa)"><rect width="100" height="100" fill="' + a + '"/>' + faixas + "</g>" +
+      '<path d="' + forma + '" fill="none" stroke="#0003" stroke-width="2"/>' + num + "</svg>"
+  }
+  // Pe\u00e7a (camisa colorida ou camiseta "I \u2764\ufe0f time") \u2014 o nome do time entra s\u00f3 como texto.
+  function pecaDoTime(time) {
+    var c = corDoTime(time), p = el("div", "camisa")
+    if (c) p.innerHTML = svgCamisa(c)
+    else { p.className = "camisa amo"; p.appendChild(el("b", null, "I \u2764\ufe0f")); var nm = el("span", null, String(time).slice(0, 18).toUpperCase()); nm.style.fontSize = nm.textContent.length > 7 ? "8px" : "11px"; p.appendChild(nm) }
+    return p
+  }
+  var camisaPalco = null
+  function vestirNoPalco() {
+    if (camisaPalco) { camisaPalco.remove(); camisaPalco = null }
+    var t = ler("frtMaxTime"); if (!t || !temPalco() || !aberto) return
+    camisaPalco = pecaDoTime(t); camisaPalco.classList.add("nopalco"); palco.appendChild(camisaPalco)
+  }
+  function vestirCamisa(time) {
+    guardar("frtMaxTime", time)
+    var c = el("div", "vestiu")
+    c.appendChild(pecaDoTime(time))
+    c.appendChild(el("span", null, corDoTime(time) ? "Vesti a camisa do " + time + "! \u26bd\u2764\ufe0f" : "Olha eu de camiseta nova! \ud83d\ude04"))
+    msgs.appendChild(c); rolar(); coracoes(); vestirNoPalco()
+  }
+
   function addFig(id) {
     if (!FIG[id]) return
     if (aberto && temPalco()) { poseNoPalco(FIG[id]); return } // no computador a express\u00e3o aparece no MAX em p\u00e9
@@ -330,15 +385,16 @@
   }
   // \u2500\u2500\u2500 Proposta especial: formul\u00e1rio OPCIONAL, com consentimento (LGPD) \u2500\u2500\u2500\u2500\u2500
   // Nada \u00e9 pedido na conversa: s\u00f3 aqui, se o visitante quiser. "N\u00e3o, obrigado" sempre dispon\u00edvel.
-  function addFormProposta() {
+  function addFormProposta(saida) {
     if (EQUIPE || ler("frtMaxProposta") === "enviada" || msgs.querySelector(".form")) return
     var f = el("div", "form")
-    f.appendChild(el("b", null, "\ud83d\udcdd Proposta especial pra voc\u00ea"))
-    f.appendChild(el("span", null, "Deixe seu contato e a equipe da FRT prepara uma proposta caprichada. \u00c9 opcional!"))
+    f.appendChild(el("b", null, saida ? "\ud83d\udc8c Pre\u00e7o super especial pra voc\u00ea" : "\ud83d\udcdd Proposta especial pra voc\u00ea"))
+    f.appendChild(el("span", null, saida ? "Deixa seu e-mail ou WhatsApp que eu pe\u00e7o pros meus amigos vendedores te mandarem. \u00c9 opcional!" : "Deixe seu contato e a equipe da FRT prepara uma proposta caprichada. \u00c9 opcional!"))
     function campoForm(tipo, ph, max) { var i = el("input"); i.type = tipo; i.placeholder = ph; i.maxLength = max; f.appendChild(i); return i }
     var nome = campoForm("text", "Seu nome *", 80)
-    var fone = campoForm("tel", "WhatsApp com DDD *", 20)
-    var email = campoForm("email", "E-mail (opcional)", 120)
+    var email = saida ? campoForm("email", "Seu e-mail", 120) : null
+    var fone = campoForm("tel", saida ? "ou WhatsApp com DDD" : "WhatsApp com DDD *", 20)
+    if (!saida) email = campoForm("email", "E-mail (opcional)", 120)
     var empresa = campoForm("text", "Empresa (opcional)", 120)
     var rot = el("label"); var ck = el("input"); ck.type = "checkbox"
     rot.appendChild(ck)
@@ -346,7 +402,7 @@
     var pl = el("a", null, "Privacidade"); pl.href = SERVIDOR + "/privacidade"; pl.target = "_blank"; pl.rel = "noopener"; t.appendChild(pl)
     rot.appendChild(t); f.appendChild(rot)
     var erro = el("div", "erro"); f.appendChild(erro)
-    var bts = el("div", "bts"); var ok = el("button", "ok", "Quero a proposta"); var nao = el("button", "nao", "N\u00e3o, obrigado")
+    var bts = el("div", "bts"); var ok = el("button", "ok", saida ? "Quero o pre\u00e7o especial \ud83d\udc8c" : "Quero a proposta"); var nao = el("button", "nao", "N\u00e3o, obrigado")
     ok.disabled = true
     ck.addEventListener("change", function () { ok.disabled = !ck.checked })
     bts.appendChild(nao); bts.appendChild(ok); f.appendChild(bts)
@@ -354,19 +410,20 @@
     ok.addEventListener("click", function () {
       erro.textContent = ""
       if (nome.value.trim().length < 2) { erro.textContent = "Informe seu nome."; return }
-      if (fone.value.replace(/\D/g, "").length < 10) { erro.textContent = "Informe o WhatsApp com DDD."; return }
+      var temFone = fone.value.replace(/\D/g, "").length >= 10, temEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())
+      if (saida ? !(temFone || temEmail) : !temFone) { erro.textContent = saida ? "Informe um e-mail ou um WhatsApp com DDD." : "Informe o WhatsApp com DDD."; return }
       ok.disabled = true; ok.textContent = "Enviando\u2026"
       fetch(SERVIDOR + "/api/site/lead", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome: nome.value, telefone: fone.value, email: email.value, empresa: empresa.value, resumo: resumo, consentimento: ck.checked }),
+        body: JSON.stringify({ nome: nome.value, telefone: temFone ? fone.value : "", email: email.value, empresa: empresa.value, resumo: resumo, consentimento: ck.checked, soEmail: !!saida }),
       }).then(function (r) { return r.json() }).then(function (d) {
-        if (!d || !d.ok) { erro.textContent = (d && d.erro) || "N\u00e3o consegui enviar agora."; ok.disabled = false; ok.textContent = "Quero a proposta"; return }
+        if (!d || !d.ok) { erro.textContent = (d && d.erro) || "N\u00e3o consegui enviar agora."; ok.disabled = false; ok.textContent = saida ? "Quero o pre\u00e7o especial \ud83d\udc8c" : "Quero a proposta"; return }
         guardar("frtMaxProposta", "enviada")
         f.remove()
         addFig("agradecimento")
-        addMsg("max", "Prontinho, " + nome.value.trim().split(/\s+/)[0] + "! \ud83c\udf89 J\u00e1 passei tudo pra equipe: eles v\u00e3o preparar sua proposta especial e te chamar em breve. Obrigado pela confian\u00e7a!")
+        addMsg("max", "Prontinho, " + nome.value.trim().split(/\s+/)[0] + "! \ud83c\udf89 " + (saida ? (equipeOnline ? "J\u00e1 passei pros meus amigos vendedores: eles te mandam o pre\u00e7o especial ainda hoje." : "Assim que meus amigos vendedores voltarem, eles te mandam o pre\u00e7o especial.") : "J\u00e1 passei tudo pra equipe: eles v\u00e3o preparar sua proposta especial e te chamar em breve.") + " Obrigado pela confian\u00e7a!")
         coracoes()
-      }).catch(function () { erro.textContent = "Sem conex\u00e3o. Tente de novo."; ok.disabled = false; ok.textContent = "Quero a proposta" })
+      }).catch(function () { erro.textContent = "Sem conex\u00e3o. Tente de novo."; ok.disabled = false; ok.textContent = saida ? "Quero o pre\u00e7o especial \ud83d\udc8c" : "Quero a proposta" })
     })
     msgs.appendChild(f); rolar()
   }
@@ -453,6 +510,7 @@
     addMsg("max", d.resposta)
     if (d.cupom) addCupom(d.cupom)
     if (d.figurinha === "agradecimento" || d.figurinha === "ajudaComMeta") coracoes()
+    if (d.time) vestirCamisa(d.time)
     if (d.whatsapp) addAcao()
     if (d.proposta) addFormProposta()
     falar(d.voz)
@@ -479,10 +537,11 @@
 
   function abrir() {
     aberto = true; tirarEntrada(); selar(0); lancador.style.display = "none"; janela.style.display = "flex"
-    if (temPalco()) { poseNoPalco("01-aceno"); palco.style.display = "block" }
+    if (temPalco()) { poseNoPalco("01-aceno"); palco.style.display = "block"; vestirNoPalco() }
     guardar("frtMaxEntrada", hoje())
     carregarHistorico(function () {
       if (falaAoAbrir) { addFig("agradecimento"); addMsg("max", falaAoAbrir); coracoes(); falaAoAbrir = "" }
+      if (acaoAoAbrir) { var a = acaoAoAbrir; acaoAoAbrir = null; a() }
     })
     setTimeout(function () { campo.focus() }, 50)
   }
@@ -610,6 +669,17 @@
   document.addEventListener("mouseout", function (e) {
     if (EQUIPE || !ligado || saidaUsada || e.relatedTarget || e.clientY > 8) return
     saidaUsada = true
+    // Saindo de vez: o MAX pede o contato para os "amigos vendedores" mandarem um pre\u00e7o especial.
+    // Uma vez por visitante, e nunca para quem j\u00e1 deixou o contato.
+    if (ler("frtMaxProposta") !== "enviada" && ler("frtMaxSaidaPedido") !== "1") {
+      guardar("frtMaxSaidaPedido", "1"); clearTimeout(timerSilencio)
+      var convite = equipeOnline
+        ? "J\u00e1 vai? \ud83d\ude22 Deixa seu e-mail ou WhatsApp comigo que eu pe\u00e7o pros meus amigos vendedores te mandarem um pre\u00e7o super especial ainda hoje! \ud83d\udc8c"
+        : "J\u00e1 vai? \ud83d\ude22 Deixa seu e-mail ou WhatsApp comigo: quando meus amigos vendedores voltarem, eu pe\u00e7o pra eles te mandarem um pre\u00e7o super especial! \ud83d\udc8c"
+      if (aberto) { addFig("desculpas"); addMsg("max", convite); addFormProposta(true) }
+      else mostrarEntrada(convite, "desculpas", ["Deixar meu contato \ud83d\udc8c", "Agora n\u00e3o"], "", function () { addFormProposta(true) })
+      return
+    }
     if (conversou) { clearTimeout(timerSilencio); cutucar("saida"); return }
     if (!aberto) {
       var p = produtoDaPagina()
@@ -792,6 +862,7 @@
       if (d && d.whatsapp) { whats = d.whatsapp; atualizarLinks() }
       ligado = !!(d && d.ligado)
       vozServidor = !!(d && d.voz)
+      if (d && typeof d.equipeOnline === "boolean") equipeOnline = d.equipeOnline
       if (vozServidor) som.style.display = "block"
       if (d && d.conversa && d.conversa.some(function (t) { return t.de === "visitante" })) conversou = true
     }).catch(function () { ligado = false }).then(function () {

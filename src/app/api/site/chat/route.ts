@@ -4,6 +4,7 @@ import {
   sessaoValida, siteChatLigado,
 } from "@/lib/siteChat"
 import { vozLigada } from "@/lib/vozMax"
+import { equipeAtendendoAgora } from "@/lib/atendenteVirtual"
 
 // Chat do MAX no site da loja. Rota pública (o visitante não tem login), chamada
 // pelo widget public/widget/chat.js de dentro do site. Só aceita os domínios de
@@ -35,7 +36,8 @@ export async function GET(req: NextRequest) {
   const conversa = siteChatLigado() && sessaoValida(sessao)
     ? (await lerConversa(sessao)).map((t) => ({ de: t.de, texto: t.texto.replace(/^\[figurinha\]\s*/, "") }))
     : []
-  return NextResponse.json({ ok: true, ligado: siteChatLigado(), voz: vozLigada(), whatsapp: WHATSAPP_CENTRAL, conversa }, { headers: h })
+  const equipe = await equipeAtendendoAgora().catch(() => ({ online: true }))
+  return NextResponse.json({ ok: true, ligado: siteChatLigado(), voz: vozLigada(), whatsapp: WHATSAPP_CENTRAL, equipeOnline: equipe.online, conversa }, { headers: h })
 }
 
 export async function POST(req: NextRequest) {

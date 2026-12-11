@@ -208,3 +208,32 @@ export async function registrarProposta(p: PedidoProposta, ip: string): Promise<
   )
   return { vendedora }
 }
+
+// ─── Pedido de preço só com e-mail (cliente saindo do site, sem WhatsApp) ────
+// O FRTWhats não cria cliente sem WhatsApp: o pedido fica numa lista (painel do Rodízio)
+// e vai por e-mail para a vendedora da vez e os administradores.
+export const ID_LEADS_EMAIL = "site_leads_email"
+export interface LeadEmail { quando: string; nome: string; email: string; empresa: string; resumo: string; vendedora: string }
+
+export async function registrarLeadEmail(p: { nome: string; email: string; empresa: string; resumo: string }, ip: string): Promise<void> {
+  const vendedoraId = await escolherVendedora(new Set())
+  const [dona, admins] = await Promise.all([
+    vendedoraId ? prisma.user.findUnique({ where: { id: vendedoraId }, select: { name: true, email: true, emailAvisos: true } }) : null,
+    prisma.user.findMany({ where: { role: "ADMIN", isActive: true }, select: { id: true, email: true, emailAvisos: true } }),
+  ])
+  const lead: LeadEmail = { quando: new Date().toISOString(), nome: p.nome, email: p.email, empresa: p.empresa, resumo: p.resumo, vendedora: dona?.name ?? "" }
+  const atual = await prisma.aiKnowledge.findUnique({ where: { id: ID_LEADS_EMAIL }, select: { content: true } })
+  let lista: LeadEmail[] = []
+  try { lista = JSON.parse(atual?.content || "[]") } catch { lista = [] }
+  const content = JSON.stringify([lead, ...lista].slice(0, 300))
+  await prisma.aiKnowledge.upsert({ where: { id: ID_LEADS_EMAIL }, create: { id: ID_LEADS_EMAIL, content, updatedBy: `site (IP ${ip.slice(0, 45)})` }, update: { content, updatedBy: `site (IP ${ip.slice(0, 45)})` } })
+  void sendPushToUsers([...(vendedoraId ? [vendedoraId] : []), ...admins.map((a) => a.id)], { title: "💌 Pedido de preço especial no site", body: `${p.nome} (${p.email}) deixou o e-mail.`, tag: `lead-email-${Date.now()}`, url: "/admin/max/rodizio" })
+  void enviarEmail(
+    [dona?.emailAvisos || dona?.email || "", ...admins.map((a) => a.emailAvisos || a.email)],
+    `💌 Pedido de preço especial no site: ${p.nome}`,
+    `O cliente saiu do site e deixou o e-mail com o MAX para receber um preço super especial.\n\n` +
+    `Nome: ${p.nome}\nE-mail: ${p.email}${p.empresa ? `\nEmpresa: ${p.empresa}` : ""}\nInteresse: ${p.resumo || "—"}\n\n` +
+    `Vendedora da vez (rodízio): ${dona?.name ?? "—"}\n\n` +
+    `O cliente autorizou o contato por e-mail para este preço (formulário do site).`,
+  )
+}

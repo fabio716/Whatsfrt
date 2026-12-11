@@ -33,7 +33,7 @@ const MAX_CUTUCADAS = 2 // mensagens que o MAX puxa sozinho por conversa (silên
 export type Evento = "silencio" | "saida"
 
 export interface Turno { de: "visitante" | "max"; texto: string; em: number; pagina?: string; cupom?: string; proposta?: boolean }
-export interface RespostaSite { resposta: string; figurinha: string | null; whatsapp: boolean; resumo: string; cupom: string | null; proposta?: boolean; voz?: string | null }
+export interface RespostaSite { resposta: string; figurinha: string | null; time?: string | null; whatsapp: boolean; resumo: string; cupom: string | null; proposta?: boolean; voz?: string | null }
 
 export function siteChatLigado(): boolean {
   return process.env.SITE_CHAT_ATIVO === "1"
@@ -123,9 +123,12 @@ FIGURINHA: <um dos ids permitidos, ou NENHUMA>
 CUPOM: <o código do cupom que você está oferecendo NESTA resposta, exatamente como está nas OFERTAS, ou NENHUM>
 WHATSAPP: <SIM se for hora de oferecer a equipe pelo WhatsApp, senão NAO>
 PROPOSTA: <SIM só na resposta em que você oferece a proposta especial (mostra o formulário), senão NAO>
+TIME: <SÓ na resposta logo depois de o visitante contar o time de futebol dele: o nome do time (ex.: Corinthians). Senão NENHUM>
 RESUMO: <uma linha SEMPRE ATUALIZADA com o estado de AGORA: o que o visitante quer + o que foi decidido por último (modelo indicado, voltagem, quantidade…). Se algo mudou (ex.: era 110V e virou 220V), o resumo mostra só o atual. Sem dados pessoais>
 
-Figurinhas (o MAX animado aparece na tela): saudacao no começo; agradecimento (coração) quando o visitante agradecer, elogiar, decidir comprar ou disser que não quer (despedida carinhosa); ajudaComMeta junto do pedido da meta; joinha quando ele concordar; pensamento quando você for comparar modelos; atendimentoTecnico em dúvida técnica; desculpas quando pedir desculpas. Em reclamação ou defeito, nada de festa até resolver (aí o joinha ou o coração comemoram junto).`
+Figurinhas (o MAX animado aparece na tela): saudacao no começo; agradecimento (coração) quando o visitante agradecer, elogiar, decidir comprar ou disser que não quer (despedida carinhosa); ajudaComMeta junto do pedido da meta; joinha quando ele concordar; pensamento quando você for comparar modelos; atendimentoTecnico em dúvida técnica; desculpas quando pedir desculpas. Em reclamação ou defeito, nada de festa até resolver (aí o joinha ou o coração comemoram junto).
+
+TORCIDA: com pessoa física, num papo leve (nunca com empresa nem em assistência), você pode perguntar o time do cliente uma vez. Quando ele contar, preencha TIME: o site mostra você vestindo a camisa do time (ou com um "I ❤️" do time). Brinque com isso ("olha eu de camisa nova! 😄"), sem rivalidade nem provocação com outros times.`
 
 let cacheBase: { em: number; precos: string; assistencia: string } | null = null
 
@@ -169,6 +172,13 @@ async function baseDeConhecimento(): Promise<{ precos: string; assistencia: stri
 }
 
 export function lerSaidaSite(bruto: string, permitidas: string[], cupons: string[] = []): RespostaSite | null {
+  // TIME é uma linha opcional: tira antes de ler o resto (não atrapalha o formato).
+  let time: string | null = null
+  bruto = bruto.replace(/^\s*TIME:\s*(.*)$/im, (_t, v: string) => {
+    const nome = v.replace(/[^\p{L}\p{N} .'-]/gu, "").trim().slice(0, 30)
+    if (nome && !/^NENHUM/i.test(nome)) time = nome
+    return ""
+  }).replace(/\n{2,}(?=\s*RESUMO:)/i, "\n")
   const m = /RESPOSTA:\s*([\s\S]*?)\n\s*FIGURINHA:\s*(.*)\n\s*(?:CUPOM:\s*(.*)\n\s*)?WHATSAPP:\s*(.*)\n\s*(?:PROPOSTA:\s*(.*)\n\s*)?RESUMO:\s*(.*)/i.exec(bruto)
   if (!m) {
     const so = bruto.replace(/^RESPOSTA:\s*/i, "").trim()
@@ -184,6 +194,7 @@ export function lerSaidaSite(bruto: string, permitidas: string[], cupons: string
     whatsapp: /^SIM/i.test(m[4].trim()),
     proposta: /^SIM/i.test((m[5] ?? "").trim()),
     resumo: m[6].trim().slice(0, 200),
+    time,
   }
 }
 

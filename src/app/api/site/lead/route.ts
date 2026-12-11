@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { origemPermitida, siteChatLigado } from "@/lib/siteChat"
 import { checkRateLimit } from "@/lib/rateLimit"
-import { registrarProposta, telefoneBr } from "@/lib/leadSite"
+import { registrarLeadEmail, registrarProposta, telefoneBr } from "@/lib/leadSite"
 
 // Formulário OPCIONAL do MAX no site: o visitante deixa o contato para receber uma
 // proposta. Só com consentimento marcado. CORS só para os domínios da loja.
@@ -30,10 +30,15 @@ export async function POST(req: NextRequest) {
   if (!b || b.consentimento !== true) return NextResponse.json({ ok: false, erro: "É preciso marcar a autorização para receber a proposta." }, { status: 400, headers: h })
   const nome = txt(b.nome, 80), telefone = txt(b.telefone, 30), email = txt(b.email, 120), empresa = txt(b.empresa, 120), resumo = txt(b.resumo, 300)
   if (nome.length < 2) return NextResponse.json({ ok: false, erro: "Informe seu nome." }, { status: 400, headers: h })
-  if (!telefoneBr(telefone)) return NextResponse.json({ ok: false, erro: "Informe um WhatsApp válido, com DDD." }, { status: 400, headers: h })
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return NextResponse.json({ ok: false, erro: "E-mail inválido (ou deixe em branco)." }, { status: 400, headers: h })
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)
+  if (email && !emailOk) return NextResponse.json({ ok: false, erro: "E-mail inválido." }, { status: 400, headers: h })
+  // Formulário de saída aceita só e-mail; o de proposta pede WhatsApp. Pelo menos um contato válido.
+  if (!telefoneBr(telefone) && !(b.soEmail === true && emailOk)) {
+    return NextResponse.json({ ok: false, erro: b.soEmail === true ? "Informe um e-mail ou um WhatsApp com DDD." : "Informe um WhatsApp válido, com DDD." }, { status: 400, headers: h })
+  }
   try {
-    await registrarProposta({ nome, telefone, email, empresa, resumo }, ip)
+    if (telefoneBr(telefone)) await registrarProposta({ nome, telefone, email, empresa, resumo }, ip)
+    else await registrarLeadEmail({ nome, email, empresa, resumo }, ip)
   } catch {
     return NextResponse.json({ ok: false, erro: "Não consegui registrar agora. Tente de novo." }, { status: 500, headers: h })
   }
