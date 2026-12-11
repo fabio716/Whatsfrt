@@ -4,6 +4,7 @@ import { MessageDirection, MessageStatus } from "@/generated/prisma/enums"
 import { broadcast } from "@/lib/sse-emitter"
 import { requireSession, isErrorResponse } from "@/lib/auth"
 import { sendText, sendMedia } from "@/lib/whatsapp"
+import { conferirEnvioMidia } from "@/lib/protecaoMidia"
 
 export const dynamic = "force-dynamic"
 export const fetchCache = "force-no-store"
@@ -58,6 +59,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (contact.whatsappId.includes("@lid")) {
     return NextResponse.json({ error: "Não é possível enviar para este contato (formato @lid)" }, { status: 400 })
   }
+
+  // Proteção do número: a resposta rápida é a MESMA mensagem/arte para vários
+  // clientes — exatamente o que o WhatsApp pune. Mesmas regras do envio de mídia.
+  const protecao = await conferirEnvioMidia({
+    agenteId: session.id, contatoId: contact.id, artes: [`qr:${template.id}`],
+    qtdMidias: (template.mediaUrl ? 1 : 0) + (template.audioUrl ? 1 : 0),
+  })
+  if (!protecao.ok) return NextResponse.json({ error: protecao.erro, code: protecao.codigo }, { status: protecao.status })
 
   const parts: SendPart[] = []
   const ssePrivacyOwner = contact.assignedUserId

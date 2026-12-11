@@ -9,6 +9,7 @@ import {
   MAX_UPLOAD_BYTES,
   saveMediaBuffer,
 } from "@/lib/mediaStorage"
+import { conferirEnvioMidia, idDaArte } from "@/lib/protecaoMidia"
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const auth = await requireSession(request)
@@ -83,6 +84,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const bytes = await file.arrayBuffer()
   const buffer = Buffer.from(bytes)
+
+  // Proteção do número: rajada, cliente que nunca respondeu, limite do dia,
+  // mesma arte para muitos clientes e artes por hora (pessoa e número).
+  // Áudio gravado é conversa (cada um é único): só passa pelos freios gerais.
+  const ehAudio = mediaType.startsWith("audio/")
+  const protecao = await conferirEnvioMidia({ agenteId: session.id, contatoId: contactId, artes: ehAudio ? [] : [idDaArte(buffer)], qtdMidias: ehAudio ? 0 : 1 })
+  if (!protecao.ok) return NextResponse.json({ error: protecao.erro, code: protecao.codigo }, { status: protecao.status })
   const saved = await saveMediaBuffer(buffer, mediaType, file.name)
   const mediaUrl = saved.mediaUrl
 
