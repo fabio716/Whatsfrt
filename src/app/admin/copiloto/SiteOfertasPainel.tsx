@@ -113,7 +113,7 @@ export default function SiteOfertasPainel() {
             <label className="text-[12.5px] font-semibold text-zinc-700">Condição
               <input value={o.frete.condicao} onChange={(e) => setO({ ...o, frete: { ...o.frete, condicao: e.target.value } })} maxLength={200} placeholder="Ex.: na Validadora S8000, para todo o Brasil" className={campo} />
             </label>
-            <label className="text-[12.5px] font-semibold text-zinc-700">Cupom do frete <span className="font-normal text-zinc-400">(vazio = automático no carrinho)</span>
+            <label className="text-[12.5px] font-semibold text-zinc-700">Cupom do frete <span className="font-normal text-zinc-400">(obrigatório — o mesmo criado na loja)</span>
               <input value={o.frete.codigo} onChange={(e) => setO({ ...o, frete: { ...o.frete, codigo: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "") } })} maxLength={30} placeholder="FRETEGRATIS" className={`${campo} font-mono uppercase`} />
             </label>
           </div>
@@ -145,7 +145,7 @@ export default function SiteOfertasPainel() {
                 <input list="max-categorias" value={p.categoria} onChange={(e) => mudar({ categoria: e.target.value })} maxLength={120} placeholder="Categoria ou produtos" className="rounded-lg border border-zinc-300 px-2 py-1.5 text-[13px] sm:col-span-7" aria-label="Categoria" />
                 {p.tipo === "desconto" && <input value={p.desconto} onChange={(e) => mudar({ desconto: e.target.value })} maxLength={60} placeholder="Desconto (ex.: 10%)" className="rounded-lg border border-zinc-300 px-2 py-1.5 text-[13px] sm:col-span-3" aria-label="Desconto" />}
                 <input value={p.condicao} onChange={(e) => mudar({ condicao: e.target.value })} maxLength={160} placeholder="Condição (ex.: acima de R$ 1.000, só no Pix)" className={`rounded-lg border border-zinc-300 px-2 py-1.5 text-[13px] ${p.tipo === "desconto" ? "sm:col-span-4" : "sm:col-span-7"}`} aria-label="Condição" />
-                <input value={p.codigo} onChange={(e) => mudar({ codigo: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "") })} maxLength={30} placeholder="Cupom (vazio = automático)" className="rounded-lg border border-zinc-300 px-2 py-1.5 font-mono text-[13px] uppercase sm:col-span-3" aria-label="Cupom" />
+                <input value={p.codigo} onChange={(e) => mudar({ codigo: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "") })} maxLength={30} placeholder={p.tipo === "frete" ? "Cupom (obrigatório)" : "Cupom (vazio = automático)"} className="rounded-lg border border-zinc-300 px-2 py-1.5 font-mono text-[13px] uppercase sm:col-span-3" aria-label="Cupom" />
                 <input type="date" value={p.validade} onChange={(e) => mudar({ validade: e.target.value })} className="rounded-lg border border-zinc-300 px-2 py-1.5 text-[13px] sm:col-span-2" aria-label="Válido até" />
                 <button type="button" onClick={() => setO({ ...o, promocoes: o.promocoes.filter((_, j) => j !== i) })} className="rounded-lg px-2 py-1.5 text-[12px] font-semibold text-red-600 hover:bg-red-50 sm:col-span-12 sm:justify-self-end">Remover</button>
               </div>

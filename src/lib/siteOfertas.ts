@@ -59,10 +59,13 @@ export function conferirOfertas(o: OfertasSite): string | null {
   }
   if (o.cupom.ativo && o.fecharAgora.ativo && o.cupom.codigo === o.fecharAgora.codigo) return "O cupom da oferta para fechar agora precisa ser diferente do cupom normal."
   if (o.frete.ativo && !o.frete.condicao) return "Frete grátis: escreva a condição (ex.: em toda a loja, ou acima de R$ 1.000)."
+  // Frete grátis do MAX é SEMPRE por cupom: o carrinho só zera o frete com o código (sem cupom o cliente via frete cobrado).
+  if (o.frete.ativo && (!o.frete.codigo || o.frete.codigo.length < 4)) return "Frete grátis: informe o cupom de frete grátis (o mesmo criado na loja)."
   for (const [i, p] of o.promocoes.entries()) {
     if (!p.ativo) continue
     if (!p.categoria) return `Promoção ${i + 1}: informe a categoria ou os produtos.`
     if (p.tipo === "desconto" && !p.desconto) return `Promoção ${i + 1}: informe o desconto (ex.: 10% ou R$ 100).`
+    if (p.tipo === "frete" && !p.codigo) return `Promoção ${i + 1}: frete grátis precisa de cupom (o mesmo criado na loja).`
     if (p.codigo && p.codigo.length < 4) return `Promoção ${i + 1}: o código do cupom precisa ter pelo menos 4 caracteres (ou deixe vazio se for automático).`
   }
   return null
@@ -81,7 +84,7 @@ export function ofertasParaIa(o: OfertasSite, fecharAgoraUsada: boolean, agora: 
     linhas.push(`1) CUPOM ${o.cupom.codigo}: ${o.cupom.desconto} de desconto${o.cupom.produtos ? ` em: ${o.cupom.produtos}` : " em toda a loja"}${o.cupom.validade ? ` (válido até ${dataBr(o.cupom.validade)})` : ""}. Usa-se no carrinho.`)
     codigos.push(o.cupom.codigo)
   }
-  if (o.frete.ativo) {
+  if (o.frete.ativo && o.frete.codigo) {
     linhas.push(`2) FRETE GRÁTIS: ${o.frete.condicao}${o.frete.codigo ? ` — com o cupom ${o.frete.codigo}` : " — aplicado automaticamente no carrinho (sem cupom)"}.`)
     if (o.frete.codigo) codigos.push(o.frete.codigo)
   }
@@ -95,7 +98,7 @@ export function ofertasParaIa(o: OfertasSite, fecharAgoraUsada: boolean, agora: 
   const promos = o.promocoes.filter((p) => p.ativo && !vencido(p.validade, agora))
   if (promos.length) {
     linhas.push("PROMOÇÕES POR CATEGORIA (ofereça a da CATEGORIA do produto que o cliente quer; uma carta de cada vez, como as outras ofertas):")
-    for (const p of promos) {
+    for (const p of promos.filter((x) => x.tipo !== "frete" || x.codigo)) {
       linhas.push(`- ${p.tipo === "frete" ? "FRETE GRÁTIS" : `${p.desconto} DE DESCONTO`} em ${p.categoria}${p.condicao ? ` (${p.condicao})` : ""}${p.codigo ? ` — cupom ${p.codigo}` : " — automático no carrinho (sem cupom)"}${p.validade ? `, válido até ${dataBr(p.validade)}` : ""}.`)
       if (p.codigo) codigos.push(p.codigo)
     }
