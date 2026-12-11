@@ -7,6 +7,8 @@ export const FATOS_PRODUTOS = `FATOS DOS PRODUTOS (valem acima de qualquer dedu�
 - Contadoras MIX / "mistas" (ex.: HT-880 MIX, HT 09 MIX, HT 07 MIX): contam o maço com notas MISTURADAS, identificam cada denominação, SOMAM o valor (R$) e detectam nota falsa, mas NÃO separam as cédulas.
 - A HT-880 MIX também trabalha com Real, Dólar e Euro. Para quem usa só essas três moedas e não precisa separar, ela atende e custa bem menos que a S8000: diga isso com honestidade. Os diferenciais reais da S8000: separa por denominação, aceita Libra e Yuan e é validadora com leitura de número de série.
 - FRETE: grátis SÓ no produto marcado "FRETE GRÁTIS: sim" na lista de PREÇOS DO SITE, ou numa OFERTA DO MAX ligada para aquele produto/categoria. Nos demais, o frete é calculado no carrinho pelo CEP: nunca diga que é grátis e nunca invente valor nem prazo de entrega. Texto de OBSERVAÇÕES não cria frete grátis.
+- PRAZO: a FRT FATURA e despacha em até 1 dia útil após a confirmação do pagamento. O PRAZO DE ENTREGA depende da região do cliente: aparece no carrinho ao informar o CEP. Nunca prometa dia de chegada nem cite faixa como "10 a 30 dias".
+- CONTATO DA EQUIPE: WhatsApp (43) 99912-1284. Não cite nenhum outro número.
 - DESCONTO POR QUANTIDADE ("Compre mais e pague menos"): quando a lista mostrar, ele é automático no carrinho para unidades do mesmo produto. Use como argumento quando o cliente quiser 2 ou mais.
 - GARANTIA: a que estiver na lista do produto (ex.: 12 meses).
 - FORMAS DE PAGAMENTO NO SITE: Pix (com o desconto mostrado na lista), cartão de crédito (parcelamento da lista) e boleto.
