@@ -175,18 +175,17 @@
     // Palco: com a conversa aberta, o MAX fica EM PÉ ao lado da janela (corpo inteiro),
     // respirando, pensando enquanto responde e balançando enquanto fala.
     ".palco{position:fixed;right:404px;bottom:16px;width:240px;height:240px;pointer-events:none;animation:entra .7s cubic-bezier(.2,1.4,.4,1)}" +
-    ".palco img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 12px 18px rgba(0,0,0,.3));animation:respira 3s ease-in-out infinite;transform-origin:50% 100%}" +
+    ".boneco{position:relative;width:100%;height:100%;animation:respira 3s ease-in-out infinite;transform-origin:50% 100%}" +
+    ".palco img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 12px 18px rgba(0,0,0,.3))}" +
+    ".vestida{position:absolute;pointer-events:none;filter:drop-shadow(0 1px 1px #0003)}" +
+    ".boneco.mini{width:84px;height:84px;flex:none;animation:none}.boneco.mini img{width:100%;height:100%;object-fit:contain}" +
     "@keyframes respira{0%,100%{transform:scale(1)}50%{transform:scale(1.025) translateY(-2px)}}" +
     ".palco.falando img{animation:falaCorpo .32s ease-in-out infinite alternate}" +
     "@keyframes falaCorpo{from{transform:rotate(-2.5deg) scale(1)}to{transform:rotate(2.5deg) scale(1.05) translateY(-4px)}}" +
     ".palco .coracao{bottom:150px}" +
     // Acessórios das reações (ao lado do MAX no palco).
     ".adereco{position:absolute;pointer-events:none}" +
-    ".camisa{width:64px;height:64px;flex:none;filter:drop-shadow(0 2px 3px #0003)}" +
-    ".camisa.amo{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff;border:2px solid #e5e7eb;border-radius:12px 12px 8px 8px;font:800 11px/1.1 system-ui,sans-serif;color:#111;text-align:center;padding:4px;box-sizing:border-box;overflow-wrap:anywhere}" +
-    ".camisa.amo b{font-size:15px}" +
     ".vestiu{display:flex;align-items:center;gap:10px;align-self:flex-start;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:14px;padding:8px 12px;font:600 14px system-ui,sans-serif;color:#14532d;animation:entra .6s cubic-bezier(.2,1.4,.4,1)}" +
-    ".camisa.nopalco{position:absolute;left:150px;bottom:40px;width:72px;height:72px;animation:entra .7s cubic-bezier(.2,1.4,.4,1)}" +
     ".calc{left:-6px;bottom:44px;width:78px;background:#1f2937;border-radius:10px;padding:6px;box-shadow:0 6px 14px rgba(0,0,0,.35);transform:rotate(-8deg);animation:entraFig .4s ease}" +
     ".calc .visor{background:#bbf7d0;color:#14532d;font:700 13px monospace;text-align:right;padding:4px 5px;border-radius:4px;margin-bottom:5px;overflow:hidden;white-space:nowrap}" +
     ".calc .teclas{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}" +
@@ -299,11 +298,11 @@
   janela.appendChild(topo); janela.appendChild(msgs); janela.appendChild(rodape)
 
   var palco = el("div", "palco"); palco.style.display = "none"
-  var palcoImg = el("img"); palcoImg.alt = ""; palco.appendChild(palcoImg)
+  var boneco = el("div", "boneco"), palcoImg = el("img"); palcoImg.alt = ""; boneco.appendChild(palcoImg); palco.appendChild(boneco)
   raiz.appendChild(lancador); raiz.appendChild(palco); raiz.appendChild(janela)
   // Com tela larga o MAX fica no palco; no celular (janela em tela cheia) as expressões vão na conversa.
   function temPalco() { return window.innerWidth > 900 }
-  function poseNoPalco(nome) { palcoImg.src = SERVIDOR + "/max/animated/" + nome + ".webp"; avImg.src = SERVIDOR + "/max/animated/" + nome + ".webp" }
+  function poseNoPalco(nome) { poseAtual = nome; if (camisaPalco) encaixar(camisaPalco, nome); palcoImg.src = SERVIDOR + "/max/animated/" + nome + ".webp"; avImg.src = SERVIDOR + "/max/animated/" + nome + ".webp" }
 
   // Voz: só com a janela aberta (o visitante já clicou, então o navegador deixa tocar).
   function pararFala() { if (audio) { audio.pause(); audio = null } av.classList.remove("falando"); palco.classList.remove("falando") }
@@ -338,34 +337,60 @@
     for (var i = 0; i < TIMES.length; i++) if (TIMES[i][0].test(n)) return TIMES[i]
     return null
   }
-  function svgCamisa(c) {
-    var a = c[1], b = c[2], padrao = c[3] || "", faixas = ""
-    if (padrao === "h") for (var y = 30; y < 100; y += 16) faixas += '<rect x="0" y="' + y + '" width="100" height="8" fill="' + b + '"/>'
-    if (padrao === "v") for (var x = 22; x < 80; x += 14) faixas += '<rect x="' + x + '" y="0" width="7" height="100" fill="' + b + '"/>'
-    if (padrao === "f") faixas = '<polygon points="20,18 34,18 84,92 70,92" fill="' + b + '"/>'
-    var forma = "M30 8 L42 8 Q50 16 58 8 L70 8 L94 24 L84 40 L76 34 L76 92 L24 92 L24 34 L16 40 L6 24 Z"
-    var num = padrao ? "" : '<text x="50" y="66" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="26" fill="' + b + '">10</text>'
-    return '<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true"><defs><clipPath id="frtCamisa"><path d="' + forma + '"/></clipPath></defs>' +
-      '<g clip-path="url(#frtCamisa)"><rect width="100" height="100" fill="' + a + '"/>' + faixas + "</g>" +
-      '<path d="' + forma + '" fill="none" stroke="#0003" stroke-width="2"/>' + num + "</svg>"
+  // Sigla do emblema (genérico — escudo oficial é marca do clube): "COR", "FLA", "SP", "AM".
+  function siglaDoTime(nome) {
+    var ps = String(nome).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().split(/\s+/).filter(function (w) { return w && !/^(DE|DA|DO|DOS|E|FC|EC|SC|CR|CLUBE|ESPORTE)$/.test(w) })
+    if (!ps.length) return "?"
+    return ps.length > 1 ? (ps[0][0] + ps[1][0]) : ps[0].slice(0, 3)
   }
-  // Peça (camisa colorida ou camiseta "I ❤️ time") — o nome do time entra só como texto.
-  function pecaDoTime(time) {
-    var c = corDoTime(time), p = el("div", "camisa")
-    if (c) p.innerHTML = svgCamisa(c)
-    else { p.className = "camisa amo"; p.appendChild(el("b", null, "I ❤️")); var nm = el("span", null, String(time).slice(0, 18).toUpperCase()); nm.style.fontSize = nm.textContent.length > 7 ? "8px" : "11px"; p.appendChild(nm) }
-    return p
+  // Camisa VESTIDA no MAX: desenho 100×70 que cobre o tronco (as mangas pegam os ombros).
+  // O nome do time só entra como texto (textContent), nunca como HTML.
+  function camisaVestida(time) {
+    var c = corDoTime(time), a = c ? c[1] : "#ffffff", b = c ? c[2] : "#111111", padrao = c ? (c[3] || "") : "", faixas = ""
+    if (padrao === "h") for (var y = 22; y < 70; y += 12) faixas += '<rect x="0" y="' + y + '" width="100" height="6" fill="' + b + '"/>'
+    if (padrao === "v") for (var x = 24; x < 80; x += 12) faixas += '<rect x="' + x + '" y="0" width="6" height="70" fill="' + b + '"/>'
+    if (padrao === "f") faixas = '<polygon points="22,6 34,6 80,62 68,70" fill="' + b + '"/>'
+    var forma = "M24 2 L38 2 Q50 12 62 2 L76 2 L99 16 L91 32 L79 26 L79 69 L21 69 L21 26 L9 32 L1 16 Z"
+    var marca = c
+      ? '<circle cx="64" cy="22" r="8" fill="' + b + '" stroke="' + a + '" stroke-width="1.5"/><text class="sigla" x="64" y="25" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="7" fill="' + a + '"></text>' +
+        '<rect x="34" y="38" width="32" height="11" rx="2" fill="#fff" opacity=".92"/><text x="50" y="46.5" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="8" fill="#0d3b66">FRT</text>'
+      : '<text x="50" y="30" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="12" fill="#111">I <tspan fill="#e11d48">\u2764</tspan></text><text class="nome" x="50" y="46" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" fill="#111"></text>'
+    var w = el("div", "vestida")
+    w.innerHTML = '<svg viewBox="0 0 100 70" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true"><defs><clipPath id="frtVest"><path d="' + forma + '"/></clipPath></defs>' +
+      '<g clip-path="url(#frtVest)"><rect width="100" height="70" fill="' + a + '"/>' + faixas + '<path d="M38 2 Q50 12 62 2" fill="none" stroke="' + b + '" stroke-width="3"/></g>' +
+      '<path d="' + forma + '" fill="none" stroke="#0004" stroke-width="1.2"/>' + marca + "</svg>"
+    var sg = w.querySelector(".sigla"); if (sg) sg.textContent = siglaDoTime(time)
+    var nm = w.querySelector(".nome")
+    if (nm) { var t = String(time).slice(0, 14).toUpperCase(); nm.textContent = t; nm.setAttribute("font-size", t.length > 9 ? "7" : t.length > 6 ? "9" : "11") }
+    return w
   }
-  var camisaPalco = null
+  // Posição do tronco em cada pose (medida nas imagens 512×512): [esquerda, topo, largura, altura] em %.
+  var TRONCO = { "03-comemoracao": [35, 46.5, 30, 20], "12-ano-novo": [35, 46.5, 30, 20], "04-joinha-piscando": [32, 47.5, 36, 24.5], "05-ajuda-com-a-meta": [32, 47.5, 36, 24.5] }
+  function encaixar(w, pose) { var t = TRONCO[pose] || [33, 47.5, 34, 23]; w.style.left = t[0] + "%"; w.style.top = t[1] + "%"; w.style.width = t[2] + "%"; w.style.height = t[3] + "%" }
+  // A camisa é SÓ desta conversa: fica no sessionStorage (some ao fechar a aba), presa ao id da
+  // sessão e vale no máximo 2 h. Outro cliente no mesmo computador nunca vê o time do anterior.
+  try { localStorage.removeItem("frtMaxTime") } catch (e) {} // limpa a versão antiga (guardava para sempre)
+  function guardarTime(time) { try { sessionStorage.setItem("frtMaxTime", JSON.stringify({ s: sessao, t: time, em: Date.now() })) } catch (e) {} }
+  function timeDaConversa() {
+    try {
+      var d = JSON.parse(sessionStorage.getItem("frtMaxTime") || "null")
+      if (d && d.s === sessao && Date.now() - d.em < 2 * 3600 * 1000) return d.t
+      sessionStorage.removeItem("frtMaxTime")
+    } catch (e) {}
+    return null
+  }
+  var camisaPalco = null, poseAtual = "01-aceno"
   function vestirNoPalco() {
     if (camisaPalco) { camisaPalco.remove(); camisaPalco = null }
-    var t = ler("frtMaxTime"); if (!t || !temPalco() || !aberto) return
-    camisaPalco = pecaDoTime(t); camisaPalco.classList.add("nopalco"); palco.appendChild(camisaPalco)
+    var t = timeDaConversa(); if (!t) return
+    camisaPalco = camisaVestida(t); encaixar(camisaPalco, poseAtual); boneco.appendChild(camisaPalco)
   }
   function vestirCamisa(time) {
-    guardar("frtMaxTime", time)
-    var c = el("div", "vestiu")
-    c.appendChild(pecaDoTime(time))
+    guardarTime(time)
+    var c = el("div", "vestiu"), mini = el("div", "boneco mini"), img = el("img"); img.alt = ""
+    img.src = SERVIDOR + "/max/animated/01-aceno.webp"; mini.appendChild(img)
+    var v = camisaVestida(time); encaixar(v, "01-aceno"); mini.appendChild(v)
+    c.appendChild(mini)
     c.appendChild(el("span", null, corDoTime(time) ? "Vesti a camisa do " + time + "! ⚽❤️" : "Olha eu de camiseta nova! 😄"))
     msgs.appendChild(c); rolar(); coracoes(); vestirNoPalco()
   }
