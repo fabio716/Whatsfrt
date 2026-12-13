@@ -36,21 +36,9 @@ const usd = (v: number) => `US$ ${v.toFixed(2).replace(".", ",")}`
 const ETAPAS = ["Boas-vindas", "Por que mudou", "Regra das 24 h", "Escolher modelo", "Trocar modelo", "Transmissão", "Prova", "Conclusão"]
 
 // ─── Certificado (assinado pelo MAX) ─────────────────────────────────────────
-const MAX_CERTIFICADO = "/max/animated/04-joinha-piscando.webp"
+// Foto fixa do MAX segurando o diploma (uma imagem só, não se mexe).
+const MAX_CERTIFICADO = "/max/certificado-max.webp"
 const dataBr = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" })
-
-// Diploma enrolado na mão do MAX (ele "entrega" o certificado).
-function Diploma({ className = "" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 64 40" className={className} aria-hidden>
-      <rect x="6" y="8" width="52" height="24" rx="3" fill="#fffaf0" stroke="#c9a227" strokeWidth="2" />
-      <ellipse cx="6" cy="20" rx="5" ry="12" fill="#f3e6c4" stroke="#c9a227" strokeWidth="2" />
-      <ellipse cx="58" cy="20" rx="5" ry="12" fill="#f3e6c4" stroke="#c9a227" strokeWidth="2" />
-      <rect x="28" y="6" width="8" height="28" fill="#0d5fb3" />
-      <circle cx="32" cy="20" r="6" fill="#c9a227" stroke="#a37f12" strokeWidth="1.5" />
-    </svg>
-  )
-}
 
 export function Certificado({ nome, data }: { nome: string; data: string }) {
   return (
@@ -62,11 +50,8 @@ export function Certificado({ nome, data }: { nome: string; data: string }) {
       <p className="mx-auto mt-2 max-w-md text-[13px] leading-relaxed text-zinc-700">concluiu o treinamento <strong>WhatsApp oficial da FRT</strong>: regra das 24 horas, uso de modelos aprovados, transmissão com aprovação e boas práticas para proteger o número da empresa.</p>
       <p className="mt-2 text-[12px] text-zinc-500">{dataBr(data)}</p>
       <div className="mt-3 flex items-end justify-between gap-3">
-        <div className="relative h-28 w-28 shrink-0">
-          {/* eslint-disable-next-line @next/next/no-img-element -- imagem animada pequena */}
-          <img src={MAX_CERTIFICADO} alt="MAX entregando o certificado" className="h-28 w-28 object-contain" />
-          <Diploma className="absolute -right-3 bottom-10 h-8 w-12 -rotate-[18deg] drop-shadow" />
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element -- imagem estática pequena */}
+        <img src={MAX_CERTIFICADO} alt="MAX entregando o certificado" className="h-32 w-auto shrink-0 object-contain" />
         <div className="flex-1 pb-2 text-right">
           <p className="text-[30px] leading-none text-[#0d5fb3]" style={{ fontFamily: "'Brush Script MT', 'Segoe Script', cursive" }}>Max</p>
           <div className="ml-auto mt-1 w-44 border-t border-zinc-400" />
@@ -90,11 +75,10 @@ export function imprimirCertificado(nome: string, data: string) {
 .n{font-family:Georgia,serif;font-size:36px;color:#0d5fb3;font-weight:bold;margin:6px 0 12px}.x{font-size:16px;color:#333;max-width:180mm;margin:0 auto;line-height:1.5}
 .d{color:#666;margin-top:12px}.r{position:absolute;left:22mm;right:22mm;bottom:14mm;display:flex;justify-content:space-between;align-items:flex-end}
 .s{text-align:right}.a{font-family:'Brush Script MT','Segoe Script',cursive;font-size:48px;color:#0d5fb3;line-height:1}.l{border-top:1px solid #888;width:70mm;margin:4px 0 4px auto}
-.m{position:relative;width:55mm;height:55mm}.m img{width:55mm;height:55mm;object-fit:contain}.m svg{position:absolute;right:-9mm;bottom:22mm;width:24mm;transform:rotate(-18deg)}</style></head>
+.m img{height:60mm;width:auto;display:block}</style></head>
 <body><div class="c"><div class="k">FRT Automação</div><div class="t">Certificado de Treinamento</div><div>Certificamos que</div>
 <div class="n">${esc(nome)}</div><div class="x">concluiu o treinamento <b>WhatsApp oficial da FRT</b>: regra das 24 horas, uso de modelos aprovados, transmissão com aprovação e boas práticas para proteger o número da empresa.</div>
-<div class="d">${esc(dataBr(data))}</div><div class="r"><div class="m"><img src="${max}" alt="MAX">
-<svg viewBox="0 0 64 40"><rect x="6" y="8" width="52" height="24" rx="3" fill="#fffaf0" stroke="#c9a227" stroke-width="2"/><ellipse cx="6" cy="20" rx="5" ry="12" fill="#f3e6c4" stroke="#c9a227" stroke-width="2"/><ellipse cx="58" cy="20" rx="5" ry="12" fill="#f3e6c4" stroke="#c9a227" stroke-width="2"/><rect x="28" y="6" width="8" height="28" fill="#0d5fb3"/><circle cx="32" cy="20" r="6" fill="#c9a227"/></svg></div>
+<div class="d">${esc(dataBr(data))}</div><div class="r"><div class="m"><img src="${max}" alt="MAX entregando o certificado"></div>
 <div class="s"><div class="a">Max</div><div class="l"></div><div style="font-size:13px;color:#555">MAX — assistente virtual da FRT</div></div></div></div>
 <script>window.onload=function(){setTimeout(function(){window.print()},400)}</script></body></html>`)
   w.document.close()
