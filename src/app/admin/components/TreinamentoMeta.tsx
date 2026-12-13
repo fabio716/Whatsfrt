@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { QUIZ, FRASE_FINAL, normalizarFrase } from "@/lib/treinamentoMeta"
 // Certificado (visual tecnológico, assinado pelo MAX).
 import { Certificado, imprimirCertificado } from "./CertificadoMeta"
+// Lição (a apresentação "o que mudou / como era x como é agora").
+import { LicaoNovidades } from "./Novidades"
 export { imprimirCertificado }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -36,7 +38,7 @@ const preencher = (corpo: string, v: string[]) => corpo.replace(/\{\{(\d+)\}\}/g
 const norm = (t: string) => normalizarFrase(t)
 const usd = (v: number) => `US$ ${v.toFixed(2).replace(".", ",")}`
 
-const ETAPAS = ["Boas-vindas", "Por que mudou", "Regra das 24 h", "Escolher modelo", "Trocar modelo", "Transmissão", "Prova", "Conclusão"]
+const ETAPAS = ["Boas-vindas", "Lição: o que mudou", "Regra das 24 h", "Escolher modelo", "Trocar modelo", "Transmissão", "Prova", "Conclusão"]
 
 // ─── Peças visuais ───────────────────────────────────────────────────────────
 function Tarefa({ children }: { children: React.ReactNode }) {
@@ -138,39 +140,13 @@ function EtapaBoasVindas({ nome, fim }: { nome: string; fim: Fim }) {
   return (
     <div className="space-y-4">
       <h2 className="text-[20px] font-bold text-zinc-900">Olá, {nome.split(" ")[0]}! 👋</h2>
-      <p className="text-[14px] leading-relaxed text-zinc-600">O WhatsApp da FRT agora é <strong>oficial</strong>. Este treinamento mostra, na prática, como trabalhar daqui para a frente. Leva uns <strong>10 minutos</strong>.</p>
+      <p className="text-[14px] leading-relaxed text-zinc-600">O WhatsApp da FRT agora é <strong>oficial</strong>. Primeiro uma <strong>lição</strong> explicando o que mudou (como era e como é agora). Depois, os <strong>testes práticos</strong>. Leva uns <strong>15 minutos</strong>.</p>
       <ul className="space-y-2 text-[13.5px] text-zinc-700">
         <li className="rounded-xl bg-zinc-50 px-3 py-2">🧪 É um <strong>simulador</strong>: clientes e mensagens são de exemplo. <strong>Nada é enviado de verdade.</strong></li>
         <li className="rounded-xl bg-zinc-50 px-3 py-2">✍️ Você vai <strong>fazer</strong> cada coisa: escolher modelo, trocar, preencher, montar transmissão.</li>
         <li className="rounded-xl bg-zinc-50 px-3 py-2">🔒 É <strong>obrigatório</strong> e não dá para pular. O sistema libera quando você concluir.</li>
       </ul>
       <Botao onClick={() => fim(0)}>Começar o treinamento</Botao>
-    </div>
-  )
-}
-
-const ANTES_AGORA: [string, string][] = [
-  ["Ligação pelo QR Code, não autorizada pela Meta", "API oficial do WhatsApp, autorizada"],
-  ["Número caía e era restringido", "Conexão estável"],
-  ["Chamava qualquer cliente a qualquer hora", "Depois de 24 h sem o cliente escrever: só modelo"],
-  ["Transmissão saía na hora", "Transmissão vai para aprovação, com custo"],
-  ["Dava para editar ou apagar mensagem", "Mensagem enviada não muda mais"],
-]
-function EtapaPorQue({ fim }: { fim: Fim }) {
-  const [ok, setOk] = useState(false)
-  return (
-    <div className="space-y-4">
-      <h2 className="text-[18px] font-bold text-zinc-900">Por que mudamos</h2>
-      <p className="text-[14px] leading-relaxed text-zinc-600">O modo antigo, pelo QR Code, não era autorizado pela Meta. Por isso o número foi restringido várias vezes e ficamos sem atender. Agora usamos a <strong>API oficial</strong>: o que conta é a <strong>qualidade</strong>. Se clientes denunciarem ou bloquearem, a Meta limita o número.</p>
-      <div className="overflow-hidden rounded-2xl border border-zinc-200">
-        <div className="grid grid-cols-2 bg-zinc-900 text-[12px] font-semibold uppercase text-white"><p className="px-3 py-2">❌ Como era</p><p className="border-l border-zinc-700 px-3 py-2">✅ Como é agora</p></div>
-        {ANTES_AGORA.map(([a, b]) => <div key={a} className="grid grid-cols-2 border-t border-zinc-100 text-[12.5px]"><p className="bg-red-50/60 px-3 py-2 text-zinc-600">{a}</p><p className="border-l border-zinc-100 bg-emerald-50/60 px-3 py-2 font-medium text-zinc-800">{b}</p></div>)}
-      </div>
-      <label className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-[13.5px] text-zinc-800">
-        <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} className="mt-0.5 h-4 w-4 accent-emerald-600" />
-        Entendi por que mudamos e que a qualidade do número depende de mim.
-      </label>
-      <Botao onClick={() => fim(0)} disabled={!ok}>Próximo</Botao>
     </div>
   )
 }
@@ -550,7 +526,7 @@ export default function TreinamentoMeta() {
           ) : (
             <>
               {etapa === 0 && <EtapaBoasVindas nome={nome || "equipe"} fim={avancar} />}
-              {etapa === 1 && <EtapaPorQue fim={avancar} />}
+              {etapa === 1 && <LicaoNovidades aoTerminar={() => avancar(0)} />}
               {etapa === 2 && <Etapa24h fim={avancar} />}
               {etapa === 3 && <EtapaEscolherModelo fim={avancar} />}
               {etapa === 4 && <EtapaTrocarModelo fim={avancar} />}

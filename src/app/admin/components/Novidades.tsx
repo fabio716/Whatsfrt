@@ -168,6 +168,76 @@ function marcarVisto(): void {
   try { localStorage.setItem(CHAVE, VERSAO_NOVIDADES) } catch { /* ok */ }
 }
 
+// Conteúdo de um passo (usado aqui e na lição do treinamento).
+function ConteudoPasso({ p, idTitulo }: { p: Passo; idTitulo?: string }) {
+  return (
+    <>
+      <h2 id={idTitulo} className="text-[17px] font-semibold text-zinc-900">{p.titulo}</h2>
+      <p className="mt-1.5 text-[13.5px] leading-relaxed text-zinc-600">{p.texto}</p>
+      {p.exemplo === "tarefa" && <ExemploTarefa />}
+      {p.exemplo === "antesAgora" && <ExemploAntesAgora />}
+      {p.imagem && (
+        <div className="mt-4 max-h-[46vh] overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50">
+          {/* eslint-disable-next-line @next/next/no-img-element -- imagem estática pequena, sem ganho com next/image */}
+          <img src={p.imagem.src} alt={p.imagem.alt} className="w-full object-cover object-top" />
+        </div>
+      )}
+      {p.itens && (
+        <ul className="mt-4 space-y-3">
+          {p.itens.map((it) => (
+            <li key={it.texto} className="flex gap-3 rounded-xl bg-zinc-50 px-3.5 py-3">
+              <span className="text-[18px] leading-none">{it.icone}</span>
+              <span className="text-[13px] leading-relaxed text-zinc-700">{it.texto}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
+}
+
+// LIÇÃO dentro do treinamento obrigatório: os mesmos passos desta
+// apresentação, um por vez, com tempo mínimo de leitura e sem pular.
+// No fim marca a apresentação como vista (não abre de novo sozinha).
+export function LicaoNovidades({ aoTerminar }: { aoTerminar: () => void }) {
+  const [passo, setPasso] = useState(0)
+  const [liberaEm, setLiberaEm] = useState(() => Date.now() + segundosDoPasso(PASSOS[0]) * 1000)
+  const [agora, setAgora] = useState(() => Date.now())
+  const [confirmou, setConfirmou] = useState(false)
+  useEffect(() => {
+    const t = setInterval(() => setAgora(Date.now()), 500)
+    return () => clearInterval(t)
+  }, [])
+  const espera = Math.max(0, Math.ceil((liberaEm - agora) / 1000))
+  const ultimo = passo === PASSOS.length - 1
+  const avancar = () => {
+    if (espera > 0) return
+    if (ultimo) { if (confirmou) { marcarVisto(); aoTerminar() } return }
+    const t = Date.now()
+    setPasso(passo + 1); setLiberaEm(t + segundosDoPasso(PASSOS[passo + 1]) * 1000); setAgora(t)
+  }
+  return (
+    <div className="space-y-4">
+      <p className="text-[11.5px] font-semibold uppercase tracking-wide text-sky-700">📖 Lição — o que mudou · {passo + 1} de {PASSOS.length}</p>
+      <div><ConteudoPasso p={PASSOS[passo]} /></div>
+      {ultimo && (
+        <label className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-3 ${espera > 0 ? "cursor-not-allowed border-zinc-200 bg-zinc-50 opacity-60" : "cursor-pointer border-emerald-200 bg-emerald-50"}`}>
+          <input type="checkbox" checked={confirmou} disabled={espera > 0} onChange={(e) => setConfirmou(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600" />
+          <span className="text-[13px] font-medium leading-relaxed text-zinc-800">Li e entendi todas as mudanças. Agora vou para os testes práticos.</span>
+        </label>
+      )}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex gap-1.5">
+          {PASSOS.map((x, i) => <span key={x.titulo} className={`h-2 rounded-full ${i === passo ? "w-5 bg-zinc-900" : i < passo ? "w-2 bg-zinc-400" : "w-2 bg-zinc-200"}`} />)}
+        </div>
+        <button type="button" onClick={avancar} disabled={espera > 0 || (ultimo && !confirmou)} className="min-w-[7.5rem] rounded-xl bg-zinc-900 px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40">
+          {espera > 0 ? `Leia… ${espera}s` : ultimo ? "Ir para os testes práticos" : "Próximo"}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export default function Novidades() {
   const [aberto, setAberto] = useState(false)
   const [passo, setPasso] = useState(0)
@@ -219,7 +289,12 @@ export default function Novidades() {
         .then((r) => (r.ok ? r.json() : null))
         .then((d: { ativo?: boolean } | null) => Boolean(d?.ativo))
         .catch(() => false)
-      if (ativa && !jaViu()) {
+      // Treinamento obrigatório pendente? A lição já está dentro dele.
+      const treino = ativa ? await fetch("/api/treinamento", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { obrigatorio?: boolean } | null) => Boolean(d?.obrigatorio))
+        .catch(() => false) : false
+      if (ativa && !treino && !jaViu()) {
         const inicio = Date.now()
         setPasso(0); setAlcancado(0); setConfirmou(false)
         setLiberaEm(inicio + segundosDoPasso(PASSOS[0]) * 1000)
@@ -270,26 +345,7 @@ export default function Novidades() {
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          <h2 id="novidades-titulo" className="text-[17px] font-semibold text-zinc-900">{p.titulo}</h2>
-          <p className="mt-1.5 text-[13.5px] leading-relaxed text-zinc-600">{p.texto}</p>
-          {p.exemplo === "tarefa" && <ExemploTarefa />}
-          {p.exemplo === "antesAgora" && <ExemploAntesAgora />}
-          {p.imagem && (
-            <div className="mt-4 max-h-[46vh] overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50">
-              {/* eslint-disable-next-line @next/next/no-img-element -- imagem estática pequena, sem ganho com next/image */}
-              <img src={p.imagem.src} alt={p.imagem.alt} className="w-full object-cover object-top" />
-            </div>
-          )}
-          {p.itens && (
-            <ul className="mt-4 space-y-3">
-              {p.itens.map((it) => (
-                <li key={it.texto} className="flex gap-3 rounded-xl bg-zinc-50 px-3.5 py-3">
-                  <span className="text-[18px] leading-none">{it.icone}</span>
-                  <span className="text-[13px] leading-relaxed text-zinc-700">{it.texto}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <ConteudoPasso p={p} idTitulo="novidades-titulo" />
           {obrigatorio && ultimo && (
             <label className={`mt-4 flex items-start gap-2.5 rounded-xl border px-3.5 py-3 ${aguardando ? "cursor-not-allowed border-zinc-200 bg-zinc-50 opacity-60" : "cursor-pointer border-emerald-200 bg-emerald-50"}`}>
               <input
