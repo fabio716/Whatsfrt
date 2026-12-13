@@ -10,6 +10,7 @@ import RetornosObrigatorio from "./RetornosObrigatorio"
 import GerenteAlerta from "./GerenteAlerta"
 import TarefaAlerta from "./TarefaAlerta"
 import AvisoAlerta from "./AvisoAlerta"
+import TreinamentoMeta from "./TreinamentoMeta"
 import ConcluirRetorno from "./ConcluirRetorno"
 import AlertaRetornosAtrasados from "./AlertaRetornosAtrasados"
 import ResumoAtendenteVirtual from "./ResumoAtendenteVirtual"
@@ -69,6 +70,7 @@ export default function AdminShell({
       {prefs && <GlobalNotifier onCounts={handleCounts} prefs={prefs} />}
 
       <Novidades />
+      <TreinamentoMeta />
       <RetornosObrigatorio />
       <GerenteAlerta />
       <TarefaAlerta />
