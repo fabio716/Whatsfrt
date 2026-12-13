@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { QUIZ, FRASE_FINAL, normalizarFrase } from "@/lib/treinamentoMeta"
+// Certificado (visual tecnológico, assinado pelo MAX).
+import { Certificado, imprimirCertificado } from "./CertificadoMeta"
+export { imprimirCertificado }
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Trilha de treinamento do WhatsApp oficial — OBRIGATÓRIA para a equipe.
@@ -34,55 +37,6 @@ const norm = (t: string) => normalizarFrase(t)
 const usd = (v: number) => `US$ ${v.toFixed(2).replace(".", ",")}`
 
 const ETAPAS = ["Boas-vindas", "Por que mudou", "Regra das 24 h", "Escolher modelo", "Trocar modelo", "Transmissão", "Prova", "Conclusão"]
-
-// ─── Certificado (assinado pelo MAX) ─────────────────────────────────────────
-// Foto fixa do MAX segurando o diploma (uma imagem só, não se mexe).
-const MAX_CERTIFICADO = "/max/certificado-max.webp"
-const dataBr = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" })
-
-export function Certificado({ nome, data }: { nome: string; data: string }) {
-  return (
-    <div className="relative mx-auto max-w-xl overflow-hidden rounded-2xl border-[6px] border-double border-[#c9a227] bg-gradient-to-br from-[#fffdf6] to-[#f6f0dc] px-6 pb-5 pt-6 text-center shadow-lg">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-[#0d5fb3]">FRT Automação</p>
-      <p className="mt-1 font-serif text-[26px] font-bold text-zinc-900">Certificado de Treinamento</p>
-      <p className="mt-3 text-[13px] text-zinc-600">Certificamos que</p>
-      <p className="mt-1 font-serif text-[24px] font-bold text-[#0d5fb3]">{nome}</p>
-      <p className="mx-auto mt-2 max-w-md text-[13px] leading-relaxed text-zinc-700">concluiu o treinamento <strong>WhatsApp oficial da FRT</strong>: regra das 24 horas, uso de modelos aprovados, transmissão com aprovação e boas práticas para proteger o número da empresa.</p>
-      <p className="mt-2 text-[12px] text-zinc-500">{dataBr(data)}</p>
-      <div className="mt-3 flex items-end justify-between gap-3">
-        {/* eslint-disable-next-line @next/next/no-img-element -- imagem estática pequena */}
-        <img src={MAX_CERTIFICADO} alt="MAX entregando o certificado" className="h-32 w-auto shrink-0 object-contain" />
-        <div className="flex-1 pb-2 text-right">
-          <p className="text-[30px] leading-none text-[#0d5fb3]" style={{ fontFamily: "'Brush Script MT', 'Segoe Script', cursive" }}>Max</p>
-          <div className="ml-auto mt-1 w-44 border-t border-zinc-400" />
-          <p className="mt-1 text-[11px] text-zinc-600">MAX — assistente virtual da FRT</p>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// Abre o certificado sozinho numa janela para imprimir ou salvar em PDF.
-export function imprimirCertificado(nome: string, data: string) {
-  const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c)
-  const w = window.open("", "_blank", "width=900,height=700")
-  if (!w) { alert("Libere as janelas (pop-up) do navegador para imprimir o certificado."); return }
-  const max = location.origin + MAX_CERTIFICADO
-  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Certificado - ${esc(nome)}</title>
-<style>@page{size:A4 landscape;margin:12mm}body{margin:0;font-family:Arial,sans-serif;background:#fff}
-.c{box-sizing:border-box;height:180mm;border:10px double #c9a227;border-radius:16px;background:linear-gradient(135deg,#fffdf6,#f6f0dc);padding:18mm 22mm;text-align:center;position:relative;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.k{color:#0d5fb3;letter-spacing:.3em;font-size:13px;font-weight:bold;text-transform:uppercase}.t{font-family:Georgia,serif;font-size:40px;font-weight:bold;margin:6px 0 18px}
-.n{font-family:Georgia,serif;font-size:36px;color:#0d5fb3;font-weight:bold;margin:6px 0 12px}.x{font-size:16px;color:#333;max-width:180mm;margin:0 auto;line-height:1.5}
-.d{color:#666;margin-top:12px}.r{position:absolute;left:22mm;right:22mm;bottom:14mm;display:flex;justify-content:space-between;align-items:flex-end}
-.s{text-align:right}.a{font-family:'Brush Script MT','Segoe Script',cursive;font-size:48px;color:#0d5fb3;line-height:1}.l{border-top:1px solid #888;width:70mm;margin:4px 0 4px auto}
-.m img{height:60mm;width:auto;display:block}</style></head>
-<body><div class="c"><div class="k">FRT Automação</div><div class="t">Certificado de Treinamento</div><div>Certificamos que</div>
-<div class="n">${esc(nome)}</div><div class="x">concluiu o treinamento <b>WhatsApp oficial da FRT</b>: regra das 24 horas, uso de modelos aprovados, transmissão com aprovação e boas práticas para proteger o número da empresa.</div>
-<div class="d">${esc(dataBr(data))}</div><div class="r"><div class="m"><img src="${max}" alt="MAX entregando o certificado"></div>
-<div class="s"><div class="a">Max</div><div class="l"></div><div style="font-size:13px;color:#555">MAX — assistente virtual da FRT</div></div></div></div>
-<script>window.onload=function(){setTimeout(function(){window.print()},400)}</script></body></html>`)
-  w.document.close()
-}
 
 // ─── Peças visuais ───────────────────────────────────────────────────────────
 function Tarefa({ children }: { children: React.ReactNode }) {
