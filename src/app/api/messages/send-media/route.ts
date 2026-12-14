@@ -4,6 +4,7 @@ import { ChatStatus, MessageDirection, MessageStatus } from "@/generated/prisma/
 import { broadcast } from "@/lib/sse-emitter"
 import { requireSession, isErrorResponse } from "@/lib/auth"
 import { sendMedia as sendWhatsAppMedia } from "@/lib/whatsapp"
+import { audioPrecisaConverter, converterAudioParaOgg } from "@/lib/audioMeta"
 import {
   isMimeAllowed,
   MAX_UPLOAD_BYTES,
@@ -59,7 +60,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     )
   }
 
-  const mediaType = file.type || "application/octet-stream"
+  let mediaType = file.type || "application/octet-stream"
   if (!isMimeAllowed(mediaType, file.name)) {
     return NextResponse.json({ error: `Tipo de arquivo não permitido: ${mediaType}` }, { status: 415 })
   }
@@ -83,7 +84,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   // se a entrega nao foi possivel.
 
   const bytes = await file.arrayBuffer()
-  const buffer = Buffer.from(bytes)
+  let buffer = Buffer.from(bytes)
+  let nomeArquivo = file.name
+
+  // Áudio gravado no navegador (WebM): a API oficial não aceita — converte
+  // para OGG/Opus (áudio de voz do WhatsApp) antes de salvar e enviar.
+  if (audioPrecisaConverter(mediaType)) {
+    const ogg = await converterAudioParaOgg(buffer)
+    if (ogg) {
+      buffer = Buffer.from(ogg)
+      mediaType = "audio/ogg"
+      nomeArquivo = `${(file.name || "audio").replace(/\.[^.]+$/, "")}.ogg`
+    } else {
+      return NextResponse.json({ error: "Não consegui preparar o áudio para envio. Grave de novo; se continuar, avise o administrador." }, { status: 500 })
+    }
+  }
 
   // Proteção do número: rajada, cliente que nunca respondeu, limite do dia,
   // mesma arte para muitos clientes e artes por hora (pessoa e número).
@@ -91,7 +106,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const ehAudio = mediaType.startsWith("audio/")
   const protecao = await conferirEnvioMidia({ agenteId: session.id, contatoId: contactId, artes: ehAudio ? [] : [idDaArte(buffer)], qtdMidias: ehAudio ? 0 : 1 })
   if (!protecao.ok) return NextResponse.json({ error: protecao.erro, code: protecao.codigo }, { status: protecao.status })
-  const saved = await saveMediaBuffer(buffer, mediaType, file.name)
+  const saved = await saveMediaBuffer(buffer, mediaType, nomeArquivo)
   const mediaUrl = saved.mediaUrl
 
   // Admin respondendo direto num contato que é carteira de outro agente:
@@ -137,7 +152,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     filename: saved.filename,
     mimetype: mediaType,
     caption,
-    fileName: file.name,
+    fileName: nomeArquivo,
     rawBase64: buffer.toString("base64"),
   })
   const finalStatus: MessageStatus = sendResult.ok ? MessageStatus.SENT : MessageStatus.FAILED
