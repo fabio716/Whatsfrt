@@ -13,12 +13,27 @@
 // Pra mudar algum limite, altere os números abaixo.
 // ═══════════════════════════════════════════════════════════════════════════
 
+import { activeProvider } from "@/lib/whatsapp"
+
 export const LIMITES_SEGUROS = {
   maxPorTransmissao: 50,
   maxPorDia: 100,
   diasConversa: 30,
   delayMin: 45,
   delayMax: 120,
+}
+
+// Na API oficial da Meta (14/12/2026, decisão da FRT) a espera longa não
+// protege o número — ela só deixava a transmissão lenta (~1 h para 50).
+// Lá vale 5–10 s entre envios e a transmissão inteira sai de uma vez (até 50
+// na mesma hora). Os outros limites (50, 100/dia, 30 dias) continuam iguais.
+// No modo antigo (QR Code), segue 45–120 s.
+export const RITMO_META = { delayMin: 5, delayMax: 10, maxPorHora: 50 }
+
+export function ritmoTransmissao(): { delayMin: number; delayMax: number; maxPorHora: number | null } {
+  return activeProvider() === "meta"
+    ? RITMO_META
+    : { delayMin: LIMITES_SEGUROS.delayMin, delayMax: LIMITES_SEGUROS.delayMax, maxPorHora: null }
 }
 
 // Meia-noite de hoje no horário de Brasília (contagem do limite diário).

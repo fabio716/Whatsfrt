@@ -4,7 +4,7 @@ import { getSessionFromRequest } from "@/lib/auth"
 import { processCampaign } from "@/lib/campaignQueue"
 import { carteiraDoAgente, chaveEmpresa } from "@/lib/broadcastScope"
 import { comprovanteValido } from "@/lib/comprovanteUpload"
-import { LIMITES_SEGUROS as L, inicioDoDiaBr } from "@/lib/bloqueioTransmissao"
+import { LIMITES_SEGUROS as L, inicioDoDiaBr, ritmoTransmissao } from "@/lib/bloqueioTransmissao"
 import type { Prisma } from "@/generated/prisma/client"
 import { activeProvider } from "@/lib/whatsapp"
 import { listarModelosMeta, preencherModelo } from "@/lib/meta"
@@ -237,6 +237,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   // Vendedora: fica aguardando o administrador aprovar. Admin: já sai aprovada.
   const aguardando = isAgent
+  const ritmo = ritmoTransmissao()
   const campaign = await prisma.campaign.create({
     data: {
       name: name.trim(),
@@ -248,8 +249,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       ...(aguardando ? {} : { approvedById: session.id, approvedAt: new Date() }),
       ...(modelo ? { templateName: modelo.nome, templateLang: modelo.idioma, templateCategory: modelo.categoria, templateParams: modelo.params } : {}),
       createdById: session.id,
-      delayMin: L.delayMin,
-      delayMax: L.delayMax,
+      delayMin: ritmo.delayMin,
+      delayMax: ritmo.delayMax,
+      ...(ritmo.maxPorHora ? { maxPerHour: ritmo.maxPorHora } : {}),
       logs: {
         createMany: { data: contacts.map((c) => ({ contactId: c.id, status: "PENDING" })) },
       },

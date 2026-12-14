@@ -4,7 +4,7 @@ import { sendMetaTemplateTexto } from "@/lib/meta"
 import { MessageDirection, MessageStatus } from "@/generated/prisma/enums"
 import { broadcast } from "@/lib/sse-emitter"
 import { redis } from "@/lib/redis"
-import { LIMITES_SEGUROS, inicioDoDiaBr } from "@/lib/bloqueioTransmissao"
+import { LIMITES_SEGUROS, inicioDoDiaBr, ritmoTransmissao } from "@/lib/bloqueioTransmissao"
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Campaign Queue com Proteções Avançadas
@@ -38,7 +38,7 @@ async function esperarVezGlobal(): Promise<void> {
     if ((await redis.incr(CHAVE_VEZ)) === 1) {
       await redis.expire(CHAVE_VEZ, 600) // trava esquecida (reinício no meio) se solta sozinha
       const ultimo = Number((await redis.get(CHAVE_ULTIMO)) ?? 0)
-      const falta = ultimo + LIMITES_SEGUROS.delayMin * 1000 - Date.now()
+      const falta = ultimo + ritmoTransmissao().delayMin * 1000 - Date.now()
       if (falta > 0) await new Promise((r) => setTimeout(r, falta))
       return
     }
