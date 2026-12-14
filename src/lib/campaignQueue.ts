@@ -170,6 +170,15 @@ export async function processCampaign(campaignId: string): Promise<void> {
     })
     if (tirados.count > 0) console.log(`[Campaign ${campaignId}] ${tirados.count} contato(s) pediram pra não receber — retirados`)
 
+    // Conferência de novo na hora do envio (a transmissão pode ter esperado
+    // aprovação): quem não mandou mensagem para a FRT nos últimos 30 dias —
+    // ou nunca conversou — sai da fila e NÃO recebe.
+    const desde = new Date(Date.now() - LIMITES_SEGUROS.diasConversa * 86_400_000)
+    const semConversa = await prisma.campaignLog.deleteMany({
+      where: { campaignId, status: "PENDING", contact: { messages: { none: { direction: MessageDirection.INBOUND, createdAt: { gte: desde } } } } },
+    })
+    if (semConversa.count > 0) console.warn(`[Campaign ${campaignId}] ${semConversa.count} contato(s) sem conversa nos últimos ${LIMITES_SEGUROS.diasConversa} dias — retirados (não recebem)`)
+
     const logs = await prisma.campaignLog.findMany({
       where: { campaignId, status: "PENDING" },
       include: { contact: { select: { id: true, whatsappId: true, name: true } } },

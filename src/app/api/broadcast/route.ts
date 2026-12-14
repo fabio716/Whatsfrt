@@ -178,7 +178,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   let contacts = await prisma.contact.findMany({
     where: contactWhere,
-    select: { id: true },
+    select: { id: true, name: true },
   })
 
   if (contacts.length === 0) {
@@ -195,6 +195,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     select: { contactId: true },
   })
   const idsAtivos = new Set(ativos.map((m) => m.contactId))
+  // Escolha à mão: se tiver alguém que não conversou com a FRT nos últimos
+  // 30 dias (ou nunca conversou), BLOQUEIA a transmissão inteira e diz quem é —
+  // nada de tirar calado. Ninguém recebe transmissão sem ter falado com a FRT.
+  if (filter.type === "manual") {
+    const fora = contacts.filter((c) => !idsAtivos.has(c.id))
+    if (fora.length > 0) {
+      const nomes = fora.slice(0, 10).map((c) => c.name || "sem nome").join(", ") + (fora.length > 10 ? ` e mais ${fora.length - 10}` : "")
+      return NextResponse.json({ error: `Transmissão bloqueada: ${fora.length === 1 ? "1 contato não conversou" : `${fora.length} contatos não conversaram`} com a FRT nos últimos ${L.diasConversa} dias (ou nunca conversou) e não pode${fora.length === 1 ? "" : "m"} receber transmissão: ${nomes}. Tire da lista e tente de novo.` }, { status: 400 })
+    }
+  }
   const antes = contacts.length
   contacts = contacts.filter((c) => idsAtivos.has(c.id))
   if (contacts.length === 0) {

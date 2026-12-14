@@ -67,6 +67,14 @@ const SAFETY = { maxPerHour: 30, maxPerDay: 200, delayMinSec: 3, delayMaxSec: 8 
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000
 
+// Na tela: quem nunca conversou ou sumiu há mais de 30 dias não pode ser
+// marcado (o servidor confere de novo pelas mensagens recebidas do cliente).
+function podeReceberTransmissao(iso: string | null, chatStatus: string): boolean {
+  if (chatStatus === "IN_SERVICE") return true
+  if (!iso) return false
+  return Date.now() - new Date(iso).getTime() <= 30 * 24 * 60 * 60 * 1000
+}
+
 function relativeActivity(iso: string | null, chatStatus: string): string {
   if (chatStatus === "IN_SERVICE") return "Conversando agora"
   if (!iso) return "Nunca conversou"
@@ -254,7 +262,7 @@ export default function BroadcastPage() {
   const selectAllVisible = () =>
     setSelected((prev) => {
       const next = new Set(prev)
-      manualFiltered.forEach((c) => next.add(c.id))
+      manualFiltered.forEach((c) => { if (podeReceberTransmissao(c.lastMessageAt, c.chatStatus)) next.add(c.id) })
       return next
     })
 
@@ -575,9 +583,11 @@ export default function BroadcastPage() {
               <div className="max-h-64 overflow-y-auto p-1">
                 {manualFiltered.length === 0
                   ? <p className="py-6 text-center text-[12px] text-zinc-400">Nenhum contato encontrado.</p>
-                  : manualFiltered.map((c) => (
-                    <label key={c.id} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 hover:bg-zinc-50">
-                      <input type="checkbox" checked={selected.has(c.id)} onChange={() => toggleContact(c.id)}
+                  : manualFiltered.map((c) => {
+                    const pode = podeReceberTransmissao(c.lastMessageAt, c.chatStatus)
+                    return (
+                    <label key={c.id} title={pode ? undefined : "Bloqueado: só recebe transmissão quem conversou com a FRT nos últimos 30 dias"} className={`flex items-center gap-3 rounded-lg px-2 py-2 ${pode ? "cursor-pointer hover:bg-zinc-50" : "cursor-not-allowed opacity-50"}`}>
+                      <input type="checkbox" checked={pode && selected.has(c.id)} disabled={!pode} onChange={() => { if (pode) toggleContact(c.id) }}
                         className="h-4 w-4 rounded border-zinc-300 accent-zinc-900" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] text-zinc-800">{c.name}</span>
@@ -586,9 +596,11 @@ export default function BroadcastPage() {
                       <span className={`flex-shrink-0 text-[10px] font-medium ${suggestedIds.includes(c.id) ? "text-emerald-600" : "text-zinc-400"}`}>
                         {relativeActivity(c.lastMessageAt, c.chatStatus)}
                       </span>
+                      {!pode && <span className="flex-shrink-0 rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-600">🚫 bloqueado</span>}
                       <span className="w-28 flex-shrink-0 truncate text-right text-[11px] text-zinc-400">{c.whatsappId.replace("@s.whatsapp.net", "")}</span>
                     </label>
-                  ))}
+                    )
+                  })}
               </div>
             </div>
           )}
