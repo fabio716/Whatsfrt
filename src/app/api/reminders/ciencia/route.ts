@@ -28,9 +28,13 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       contact: { select: { id: true, name: true, empresa: true } },
     },
   })
-  // Cliente que ela já respondeu não precisa mais da cobrança.
+  // Cliente que ela já respondeu não precisa mais da cobrança — MENOS horário marcado:
+  // retorno ainda por vir ou horário combinado com o cliente é agenda (ex.: visita/ligação
+  // do técnico amanhã às 9h) e a pessoa precisa ficar ciente mesmo que alguém já tenha falado com ele.
   const atendidos = await atendimentosHumanos(lista.map((l) => ({ id: l.id, contactId: l.contact.id, desde: l.createdAt })))
-  return NextResponse.json(lista.filter((l) => !atendidos.has(l.id)).map((l) => ({ ...l, dueAt: l.dueAt.toISOString(), atrasado: l.escalonadoAt !== null, escalonadoAt: undefined, createdAt: undefined })))
+  const agora = Date.now()
+  const ehAgenda = (l: (typeof lista)[number]) => l.dueAt.getTime() > agora || l.note.includes("pediu contato")
+  return NextResponse.json(lista.filter((l) => ehAgenda(l) || !atendidos.has(l.id)).map((l) => ({ ...l, dueAt: l.dueAt.toISOString(), atrasado: l.escalonadoAt !== null, escalonadoAt: undefined, createdAt: undefined })))
 }
 
 // POST { ids: string[] } → "estou ciente" desses retornos.

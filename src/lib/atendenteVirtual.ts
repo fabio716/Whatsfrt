@@ -592,7 +592,8 @@ function acharVendedora(citado: string, lista: { id: string; name: string }[]): 
 // Setor da IA → departamentos cadastrados que atendem esse assunto.
 const DEPARTAMENTOS_DO_SETOR: Record<string, Department[]> = {
   FINANCEIRO: ["FINANCEIRO", "COBRANCA"],
-  SUPORTE: ["SUPORTE", "SECRETARIA_ASSISTENCIA", "TECNICOS_ASSISTENCIA"],
+  // Agendamento de suporte/assistência fica só com o setor SUPORTE (Saymon), por decisão da diretoria.
+  SUPORTE: ["SUPORTE"],
 }
 
 // Quem fica com o retorno de um setor: se o cliente já tem retorno aberto, a
