@@ -410,15 +410,15 @@ export async function tentarAtendenteVirtual(
   aoFalhar: () => Promise<void>,
 ): Promise<boolean> {
   try {
-    if (!aiConfigured() || !redis.isReady()) return false
+    if (!aiConfigured() || !redis.isReady()) return desistiu(!aiConfigured() ? "chave da IA não configurada" : "Redis fora do ar")
     if (!contato.whatsappId.endsWith("@s.whatsapp.net")) return false // grupo, @lid etc.
     if (soDigitos(contato.whatsappId.split("@")[0]).length > 13) return false
 
     const cfg = await getAtendenteConfig()
     // AUSENCIA vale quando o assistente está ligado (noite ou almoço) e respeita a lista de teste.
-    if (periodo === "NOITE" ? !cfg.ativoNoite : periodo === "ALMOCO" ? !cfg.ativoAlmoco : !(cfg.ativoNoite || cfg.ativoAlmoco)) return false
+    if (periodo === "NOITE" ? !cfg.ativoNoite : periodo === "ALMOCO" ? !cfg.ativoAlmoco : !(cfg.ativoNoite || cfg.ativoAlmoco)) return desistiu(`desligado para o período ${periodo}`)
     // (FERIAS segue a mesma regra de AUSENCIA: vale com o assistente ligado e respeita a lista de teste.)
-    if (cfg.numerosTeste.trim() && !estaNaListaDeTeste(contato.whatsappId, cfg.numerosTeste)) return false
+    if (cfg.numerosTeste.trim() && !estaNaListaDeTeste(contato.whatsappId, cfg.numerosTeste)) return desistiu("modo teste ligado e o número não está na lista")
 
     // Vendedora trabalhando até mais tarde: a conversa é dela.
     const humano = await prisma.message.findFirst({
@@ -432,11 +432,11 @@ export async function tentarAtendenteVirtual(
       },
       select: { id: true },
     })
-    if (humano) return false
+    if (humano) return desistiu(`uma pessoa da equipe respondeu nos últimos ${HUMANO_RECENTE_MIN} min`)
 
     const doCliente = Number((await redis.get(`av:cli:${contato.id}`)) ?? 0)
     const doDia = Number((await redis.get(chaveDia())) ?? 0)
-    if (doCliente >= (periodo === "FERIAS" ? MAX_POR_CLIENTE_FERIAS : MAX_POR_CLIENTE) || doDia >= MAX_POR_DIA) return false
+    if (doCliente >= (periodo === "FERIAS" ? MAX_POR_CLIENTE_FERIAS : MAX_POR_CLIENTE) || doDia >= MAX_POR_DIA) return desistiu(`limite atingido (cliente ${doCliente}, dia ${doDia})`)
 
     // Agrupa mensagens seguidas: só a última dispara a resposta.
     const ficha = randomUUID()
@@ -621,6 +621,12 @@ async function donoDoSetor(setor: string, contactId: string, preferido?: string 
   return pessoas[0].id
 }
 
+// Quando o assistente desiste, vai o aviso fixo: registra o motivo no log para dar para descobrir depois.
+function desistiu(motivo: string): false {
+  console.warn(`[atendenteVirtual] não respondeu, foi o aviso fixo: ${motivo}`)
+  return false
+}
+
 async function responder(contactId: string, periodo: Periodo): Promise<boolean> {
   const contato = await prisma.contact.findUnique({
     where: { id: contactId },
@@ -630,7 +636,7 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
       assignedUser: { select: { name: true } },
     },
   })
-  if (!contato) return false
+  if (!contato) return desistiu("contato não encontrado")
 
   const ura = await getUraConfigCached()
   const dias = ura.businessHours as DiaExpediente[]
@@ -657,7 +663,7 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
     }),
   ])
   // A única fonte é a lista do site. Sem ela, fica o aviso padrão.
-  if (!site?.content.trim()) return false
+  if (!site?.content.trim()) return desistiu("lista de preços do site (ai_knowledge 'site') está vazia")
 
   // Pausa longa entre duas mensagens = o cliente voltou depois: marca um NOVO CONTATO,
   // para a IA não retomar sozinha a venda de horas atrás quando ele só diz "olá".
@@ -677,7 +683,7 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
     })
     .filter(Boolean)
     .join("\n")
-  if (!conversa) return false
+  if (!conversa) return desistiu("nenhuma mensagem de texto nos últimos 7 dias")
 
   // ── Cliente mandou SÓ áudio, imagem, vídeo ou arquivo (sem texto) ──
   // O assistente não ouve nem vê mídia: aviso FIXO pedindo texto, sem depender da IA.
@@ -745,7 +751,7 @@ ${blocoOfertas(ofertasMax)}`
     ...(maxLigado ? { figurinhas: instrucaoParaIa(cfgMax) } : {}),
     ...(jeitoMax ? { jeitoMax } : {}),
   })
-  if (!saida) return false
+  if (!saida) return desistiu("a IA não devolveu resposta válida (vazia, recusada ou fora do formato)")
   // A oferta para fechar agora vale uma vez por cliente: entregou o código, fica marcado.
   if (ofertasMax?.fecharAgora && saida.mensagem.toUpperCase().includes(ofertasMax.fecharAgora)) await marcarFecharAgora(`whats:${contactId}`)
 
@@ -781,7 +787,7 @@ ${blocoOfertas(ofertasMax)}`
       ...(envio.messageId ? { whatsappKeyId: envio.messageId } : {}),
     },
   })
-  if (!envio.ok) return false
+  if (!envio.ok) return desistiu("o WhatsApp recusou o envio da resposta")
 
   if ((await redis.incr(`av:cli:${contactId}`)) === 1) await redis.expire(`av:cli:${contactId}`, 12 * 60 * 60)
   if ((await redis.incr(chaveDia())) === 1) await redis.expire(chaveDia(), 26 * 60 * 60)
