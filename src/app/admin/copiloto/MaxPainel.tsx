@@ -85,7 +85,7 @@ export default function MaxPainel() {
         O MAX é o nome e o personagem do assistente virtual. Com as figurinhas ligadas, a IA sugere no máximo uma por resposta e o sistema confere antes de enviar: momento certo, assunto, limite por conversa e intervalo mínimo de {st.intervaloGlobal} segundos. A figurinha sai depois do texto e fica no histórico da conversa.
       </p>
 
-      {!st.provedorOk && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-[12.5px] text-red-700">⚠️ O envio de figurinha só funciona pela Z-API, e o sistema não está usando a Z-API agora. Nenhuma figurinha será enviada.</p>}
+      {!st.provedorOk && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-[12.5px] text-red-700">⚠️ O envio de figurinha não funciona com o provedor de WhatsApp em uso agora. Nenhuma figurinha será enviada.</p>}
       {!st.assistenteLigado && <p role="alert" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900">⚠️ O atendente virtual está desligado. As figurinhas só saem junto das respostas dele.</p>}
 
       <label className="mt-4 flex cursor-pointer items-start gap-2 text-[13.5px] text-zinc-800">

@@ -22,7 +22,7 @@ async function estado() {
     numerosTeste: cfg.maxNumerosTeste,
     porConversa: cfg.maxPorConversa,
     assistenteLigado: cfg.ativoNoite || cfg.ativoAlmoco,
-    provedorOk: activeProvider() === "zapi",
+    provedorOk: activeProvider() !== "evolution", // Z-API e Meta enviam figurinha; Evolution não
     intervaloGlobal: CATALOGO.intervaloGlobalSegundos,
     figurinhas: CATALOGO.expressoes.map((r) => ({
       id: r.id, nome: ROTULOS[r.id]?.nome ?? r.id, quando: ROTULOS[r.id]?.quando ?? "", arquivo: arquivoDe(r),

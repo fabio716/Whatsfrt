@@ -253,7 +253,7 @@ export async function sendMedia(args: SendMediaArgs): Promise<SendResult> {
 }
 
 // ─── Figurinha ───────────────────────────────────────────────────────────────
-// Só pela Z-API (o provedor em uso). filename = arquivo do nosso media storage.
+// Pela Z-API ou pela Meta (Evolution não envia). filename = arquivo do nosso media storage.
 export async function sendSticker(args: { whatsappId: string; filename: string; rawBase64: string }): Promise<SendResult> {
   const provedor = activeProvider()
   if (provedor === "evolution") return { ok: false, messageId: null, attempts: 0, errorMsg: "Figurinha não é enviada pelo provedor Evolution" }
