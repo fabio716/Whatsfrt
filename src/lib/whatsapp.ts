@@ -142,7 +142,14 @@ export async function sendTextOk(whatsappId: string, text: string): Promise<bool
 
 export async function getConnectionState(): Promise<EvolutionState> {
   if (activeProvider() === "meta") {
-    const s = await situacaoMeta()
+    // Uma consulta que falhou (Meta lenta, rede oscilando) não é queda: tenta de novo
+    // antes de dar "desconhecido", senão a faixa vermelha aparece por 2 min à toa.
+    let s = await situacaoMeta()
+    for (let tentativa = 1; tentativa <= 2 && s.status === "ERRO"; tentativa++) {
+      console.warn(`[meta] consulta do status falhou (tentativa ${tentativa}): ${s.erro ?? "erro"}`)
+      await new Promise((r) => setTimeout(r, tentativa * 5_000))
+      s = await situacaoMeta()
+    }
     return s.conectado ? "open" : s.status === "ERRO" || s.status === "NAO_CONFIGURADO" ? "unknown" : "close"
   }
   if (activeProvider() === "zapi") return getZapiConnectionState()
