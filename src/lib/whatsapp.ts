@@ -199,10 +199,18 @@ export async function sendMedia(args: SendMediaArgs): Promise<SendResult> {
 
   if (provider === "meta") {
     // Com endereço público a Meta baixa pela URL assinada; sem ele, sobe o arquivo antes.
-    if (url) return sendMetaMedia(args.whatsappId, { link: url, mimetype: args.mimetype, caption: args.caption, fileName: args.fileName })
+    // Áudio e vídeo SEMPRE sobem antes: pelo link a Meta baixava depois e falhava de vez em
+    // quando ("Media upload error", sem motivo). Subindo, o arquivo já está lá e, se a Meta
+    // recusar o formato, o erro volta na hora com o motivo.
+    const tipoBase = args.mimetype.split("/")[0].toLowerCase()
+    const sobeAntes = (tipoBase === "audio" || tipoBase === "video") && Boolean(args.rawBase64)
+    if (url && !sobeAntes) return sendMetaMedia(args.whatsappId, { link: url, mimetype: args.mimetype, caption: args.caption, fileName: args.fileName })
     if (!args.rawBase64) return { ok: false, messageId: null, attempts: 0, errorMsg: "Sem APP_PUBLIC_URL nem arquivo para enviar a mídia" }
     const up = await subirMidiaMeta(Buffer.from(args.rawBase64, "base64"), args.mimetype, args.fileName ?? args.filename)
-    if (!up.id) return { ok: false, messageId: null, attempts: 1, errorMsg: up.errorMsg }
+    if (!up.id) {
+      console.warn(`[meta] mídia recusada no envio do arquivo (${args.mimetype}): ${up.errorMsg ?? "erro"}`)
+      return { ok: false, messageId: null, attempts: 1, errorMsg: up.errorMsg }
+    }
     return sendMetaMedia(args.whatsappId, { mediaId: up.id, mimetype: args.mimetype, caption: args.caption, fileName: args.fileName })
   }
 
