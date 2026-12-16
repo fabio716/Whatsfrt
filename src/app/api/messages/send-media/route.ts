@@ -4,7 +4,7 @@ import { ChatStatus, MessageDirection, MessageStatus } from "@/generated/prisma/
 import { broadcast } from "@/lib/sse-emitter"
 import { requireSession, isErrorResponse } from "@/lib/auth"
 import { sendMedia as sendWhatsAppMedia } from "@/lib/whatsapp"
-import { audioPrecisaConverter, converterAudioParaOgg } from "@/lib/audioMeta"
+import { audioPrecisaConverter, converterAudioParaMp3 } from "@/lib/audioMeta"
 import {
   isMimeAllowed,
   MAX_UPLOAD_BYTES,
@@ -88,13 +88,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   let nomeArquivo = file.name
 
   // Áudio gravado no navegador (WebM): a API oficial não aceita — converte
-  // para OGG/Opus (áudio de voz do WhatsApp) antes de salvar e enviar.
+  // para MP3 (o OGG convertido falhava na Meta de vez em quando) antes de salvar e enviar.
   if (audioPrecisaConverter(mediaType)) {
-    const ogg = await converterAudioParaOgg(buffer)
-    if (ogg) {
-      buffer = Buffer.from(ogg)
-      mediaType = "audio/ogg"
-      nomeArquivo = `${(file.name || "audio").replace(/\.[^.]+$/, "")}.ogg`
+    const mp3 = await converterAudioParaMp3(buffer)
+    if (mp3) {
+      buffer = Buffer.from(mp3)
+      mediaType = "audio/mpeg"
+      nomeArquivo = `${(file.name || "audio").replace(/\.[^.]+$/, "")}.mp3`
     } else {
       return NextResponse.json({ error: "Não consegui preparar o áudio para envio. Grave de novo; se continuar, avise o administrador." }, { status: 500 })
     }

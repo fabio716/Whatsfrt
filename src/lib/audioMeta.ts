@@ -4,8 +4,11 @@ import { spawn } from "node:child_process"
 // Áudio gravado no navegador → formato aceito pela API oficial do WhatsApp.
 //
 // O Chrome/Edge gravam em WebM (Opus), que a Meta NÃO aceita (aceita OGG/Opus,
-// MP3, AAC, MP4 e AMR). Aqui o ffmpeg (instalado na imagem Docker) converte
-// para OGG/Opus mono — o mesmo formato do áudio de voz do WhatsApp.
+// MP3, AAC, MP4 e AMR). Converter para OGG não bastou: com microfone real a
+// gravação vem com pacotes defeitosos ("Error parsing Opus packet header") e a
+// Meta recebia o OGG mas falhava ao processar ("Media upload error") — uns iam,
+// outros não. Agora o ffmpeg (instalado na imagem Docker) descarta os pacotes
+// defeituosos e gera MP3 mono, que a Meta processa sem erro.
 // ═══════════════════════════════════════════════════════════════════════════
 
 const ACEITOS_META = ["audio/ogg", "audio/mpeg", "audio/mp3", "audio/aac", "audio/mp4", "audio/amr"]
@@ -15,13 +18,17 @@ export function audioPrecisaConverter(mimetype: string): boolean {
   return base.startsWith("audio/") && !ACEITOS_META.includes(base)
 }
 
-export function converterAudioParaOgg(entrada: Buffer): Promise<Buffer | null> {
+export function converterAudioParaMp3(entrada: Buffer): Promise<Buffer | null> {
   return new Promise((resolve) => {
     let fim = false
     const terminar = (v: Buffer | null) => { if (!fim) { fim = true; resolve(v) } }
     let proc: ReturnType<typeof spawn>
     try {
-      proc = spawn("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", "pipe:0", "-vn", "-ac", "1", "-ar", "48000", "-c:a", "libopus", "-b:a", "32k", "-f", "ogg", "pipe:1"])
+      proc = spawn("ffmpeg", [
+        "-hide_banner", "-loglevel", "error",
+        "-err_detect", "ignore_err", "-fflags", "+discardcorrupt+genpts", "-i", "pipe:0",
+        "-vn", "-map_metadata", "-1", "-ac", "1", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "64k", "-f", "mp3", "pipe:1",
+      ])
     } catch {
       return terminar(null)
     }
