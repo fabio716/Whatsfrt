@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { caiNoAlmoco, avisoAlmoco } from "@/lib/almoco"
 import { prisma } from "@/lib/prisma"
 import { requireSession, isErrorResponse } from "@/lib/auth"
 import { redis } from "@/lib/redis"
@@ -59,6 +60,8 @@ export async function PATCH(
     if (Number.isNaN(nova.getTime()) || nova.getTime() < Date.now() - 5 * 60_000) {
       return NextResponse.json({ error: "Escolha um horário daqui pra frente." }, { status: 400 })
     }
+    const almoco = await caiNoAlmoco(nova)
+    if (almoco) return NextResponse.json({ error: avisoAlmoco(almoco) }, { status: 400 })
     data.dueAt = nova
     data.notifiedAt = null // adiado: avisa de novo no novo horário
     data.escalonadoAt = null // novo prazo: o alerta de atraso volta a valer

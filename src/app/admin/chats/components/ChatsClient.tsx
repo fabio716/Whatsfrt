@@ -956,7 +956,10 @@ export default function ChatsClient({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ dueAt: adiarParaAmanha().toISOString() }),
           })
-      if (!res.ok && !handleSessionExpired(res.status)) alert("Não foi possível atualizar o lembrete. Tente de novo.")
+      if (!res.ok && !handleSessionExpired(res.status)) {
+        const data = await res.json().catch(() => ({})) as { error?: string }
+        alert(data.error ?? "Não foi possível atualizar o lembrete. Tente de novo.")
+      }
     } finally {
       await carregarLembretes()
     }

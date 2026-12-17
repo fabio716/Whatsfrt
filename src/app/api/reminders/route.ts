@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { caiNoAlmoco, avisoAlmoco } from "@/lib/almoco"
 import { prisma } from "@/lib/prisma"
 import { requireSession, isErrorResponse } from "@/lib/auth"
 
@@ -61,6 +62,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (dueAt.getTime() > Date.now() + 366 * 86_400_000) {
     return NextResponse.json({ error: "Escolha uma data dentro de 1 ano." }, { status: 400 })
   }
+  const almoco = await caiNoAlmoco(dueAt)
+  if (almoco) return NextResponse.json({ error: avisoAlmoco(almoco) }, { status: 400 })
 
   const contact = await prisma.contact.findUnique({
     where: { id: body.contactId },

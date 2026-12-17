@@ -14,6 +14,7 @@
 //   • qualquer falha → cai no aviso de "fora do horário" de sempre.
 // ═══════════════════════════════════════════════════════════════════════════
 import Anthropic from "@anthropic-ai/sdk"
+import { foraDoAlmoco } from "@/lib/almoco"
 import { randomUUID } from "node:crypto"
 import { prisma } from "@/lib/prisma"
 import { redis } from "@/lib/redis"
@@ -851,7 +852,8 @@ ${blocoOfertas(ofertasMax)}`
         })
         quando = new Date(base.getTime() + Math.floor(naFila / 30) * 24 * 60 * 60 * 1000 + (naFila % 30) * 10 * 60_000)
       } else {
-        quando = periodo === "AUSENCIA" ? new Date(agora.getTime() + 45 * 60_000) : janela?.inicio ?? new Date(agora.getTime() + 12 * 60 * 60 * 1000)
+        // Ausência: 45 min depois — mas nunca no almoço da FRT (passa para a volta).
+        quando = periodo === "AUSENCIA" ? await foraDoAlmoco(new Date(agora.getTime() + 45 * 60_000)) : janela?.inicio ?? new Date(agora.getTime() + 12 * 60 * 60 * 1000)
       }
     }
     const nota = `${MARCA_RETORNO} ${combinado ? "Cliente pediu contato neste horário" : periodo === "AUSENCIA" ? "Atendido pelo assistente enquanto o setor/atendente estava ausente" : ferias ? "Atendido pelo assistente nas férias coletivas" : "Atendido pelo assistente fora do horário"}${saida.resumo ? ` — ${saida.resumo}` : ""}`.slice(0, 500)
