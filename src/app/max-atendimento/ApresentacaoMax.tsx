@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { MARCAS_RECURSOS, RECURSOS_MONTAGEM } from "@/lib/apresentacaoMax"
+import { MARCAS_RECURSOS, RECURSOS_MONTAGEM, type ChaveCena } from "@/lib/apresentacaoMax"
 import FormInteresse from "./FormInteresse"
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -13,7 +13,7 @@ import FormInteresse from "./FormInteresse"
 // ═══════════════════════════════════════════════════════════════════════════
 
 // versao muda quando a fala muda: o celular não toca áudio antigo guardado.
-type Cena = { id: string; legenda: string; letras: number; versao: string }
+type Cena = { id: string; chave: ChaveCena; legenda: string; letras: number; versao: string; marcas: number[] }
 
 // Números reais da prova (painel de vendas da FRT). Atualizar antes do lançamento.
 const MESES_PROVA = [
@@ -22,48 +22,62 @@ const MESES_PROVA = [
 ]
 const FONTE_PROVA = "Faturamento online da FRT (site e marketplaces), cada mês de 2026 contra o mesmo mês de 2025. *Dezembro até o dia 20."
 
-const POSES = ["01-aceno", "07-pensando", "03-comemoracao", "10-de-plantao", "04-joinha-piscando", "08-assistencia-tecnica", "06-apontando-para-baixo", "04-joinha-piscando", "05-ajuda-com-a-meta", "02-coracao", "04-joinha-piscando", "03-comemoracao"]
-const TITULOS = [
-  "Oi, eu sou o MAX.",
-  "Quantos ficaram sem resposta ontem?",
-  "",
-  "24 horas. Todo dia.",
-  "No site, ele ajuda a vender.",
-  "Suporte técnico? Ele atende.",
-  "Prometeu? Vai cumprir.",
-  "Você no controle.",
-  "Marketing? Só com o seu ok.",
-  "Oficial e seguro.",
-  "+30 recursos.",
-  "5 empresas. 30 dias. Sem custo.",
-]
-
 // O MAX reage em cada cena: em certo ponto da fala (0 a 1) ele troca de pose,
 // fala um balão e, quando é o caso, veste a camisa do time do cliente.
 // destaque: o MAX vem para a frente da tela (ex.: quando fala da camisa).
 type Momento = { f: number; pose?: string; balao?: string; camisa?: boolean; destaque?: boolean }
-const MOMENTOS: Momento[][] = [
-  [{ f: 0, balao: "Oi! 👋" }, { f: 0.62, pose: "04-joinha-piscando", balao: "Som ligado?" }],
-  [{ f: 0, balao: "Hmm…" }, { f: 0.55, pose: "09-desculpas", balao: "Esse foi embora." }],
-  [{ f: 0, balao: "Olha isso!" }, { f: 0.72, pose: "05-ajuda-com-a-meta", balao: "Eu tenho meta! 🎯" }],
-  [{ f: 0, balao: "De plantão." }, { f: 0.6, balao: "Domingo também!" }],
-  [{ f: 0, balao: "Posso ajudar?" }, { f: 0.33, pose: "02-coracao", balao: "Cupom e frete grátis!" }, { f: 0.55, pose: "03-comemoracao", balao: "Vesti a camisa! ⚽", camisa: true, destaque: true }, { f: 0.74, pose: "04-joinha-piscando", balao: "Venda feita!", camisa: true }],
-  [{ f: 0, balao: "Deixa comigo." }, { f: 0.72, pose: "04-joinha-piscando", balao: "Técnico avisado!" }],
-  [{ f: 0, balao: "Olha o horário!" }, { f: 0.55, pose: "07-pensando", balao: "Carla, e o Marcos?" }],
-  [{ f: 0, balao: "Tudo sob controle." }, { f: 0.6, pose: "10-de-plantao", balao: "Resumo às 18h." }],
-  [{ f: 0, balao: "Calma!" }, { f: 0.22, balao: "Custo antes de enviar." }, { f: 0.6, pose: "04-joinha-piscando", balao: "Aprovado!" }],
-  [{ f: 0, balao: "Número protegido." }, { f: 0.6, pose: "04-joinha-piscando", balao: "Tudo no oficial." }],
-  [
-    { f: 0, balao: "Olha só!" },
-    ...RECURSOS_MONTAGEM.map((r, i) => ({ f: Math.max(0.01, MARCAS_RECURSOS[i] - 0.012), pose: r.pose, camisa: !!r.camisa, destaque: !!r.camisa })),
-    { f: MARCAS_RECURSOS[RECURSOS_MONTAGEM.length] - 0.01, pose: "03-comemoracao", balao: "Do seu jeito!", camisa: false },
-  ],
-  [{ f: 0, balao: "Vamos juntos?" }, { f: 0.62, pose: "06-apontando-para-baixo", balao: "É logo aqui embaixo!" }],
-]
+type ConfigCena = { titulo: string; pose: string; momentos: (marcas: number[]) => Momento[] }
+
+// Momento no ponto da marca k da fala (um pouco antes, para a tela acompanhar a voz).
+const em = (marcas: number[], k: number) => Math.max(0.01, (marcas[k] ?? 0) - 0.015)
+
+const CENAS_UI: Record<ChaveCena, ConfigCena> = {
+  oi: { titulo: "Oi, eu sou o MAX.", pose: "01-aceno", momentos: () => [{ f: 0, balao: "Oi! 👋" }, { f: 0.62, pose: "04-joinha-piscando", balao: "Som ligado?" }] },
+  somos: {
+    titulo: "A central de WhatsApp da sua empresa.", pose: "04-joinha-piscando",
+    momentos: (m) => [{ f: 0 }, { f: em(m, 0), balao: "Um número só." }, { f: em(m, 1), balao: "Todo mundo junto." }, { f: em(m, 2), pose: "10-de-plantao", balao: "E eu, 24h!" }],
+  },
+  oferecemos: {
+    titulo: "Atender. Organizar. Vender.", pose: "06-apontando-para-baixo",
+    momentos: (m) => [{ f: 0 }, { f: em(m, 0) }, { f: em(m, 1), pose: "07-pensando" }, { f: em(m, 2), pose: "05-ajuda-com-a-meta" }, { f: em(m, 3), pose: "04-joinha-piscando", balao: "Tudo no WhatsApp!" }],
+  },
+  funciona: {
+    titulo: "Como funciona.", pose: "06-apontando-para-baixo",
+    momentos: (m) => [{ f: 0 }, { f: em(m, 0) }, { f: em(m, 1), pose: "10-de-plantao", balao: "Respondo na hora." }, { f: em(m, 2), pose: "07-pensando", balao: "Setor certo." }, { f: em(m, 3), pose: "04-joinha-piscando" }, { f: em(m, 4), pose: "02-coracao", balao: "Tudo ao vivo." }],
+  },
+  dor: { titulo: "Quantos ficaram sem resposta ontem?", pose: "07-pensando", momentos: () => [{ f: 0, balao: "Hmm…" }, { f: 0.55, pose: "09-desculpas", balao: "Esse foi embora." }] },
+  prova: { titulo: "", pose: "03-comemoracao", momentos: (m) => [{ f: 0, balao: "Olha isso!" }, { f: em(m, 0), pose: "05-ajuda-com-a-meta", balao: "Eu tenho meta! 🎯" }] },
+  vende: {
+    titulo: "Ele vende no WhatsApp.", pose: "04-joinha-piscando",
+    momentos: (m) => [
+      { f: 0, balao: "Posso ajudar?" },
+      { f: em(m, 0), pose: "02-coracao", balao: "Cupom e frete grátis!" },
+      { f: em(m, 1), pose: "03-comemoracao", balao: "Vesti a camisa! ⚽", camisa: true, destaque: true },
+      { f: em(m, 2), pose: "04-joinha-piscando", balao: "Venda feita!", camisa: true },
+      { f: em(m, 3), pose: "04-joinha-piscando", balao: "No site também!", camisa: true },
+    ],
+  },
+  suporte: { titulo: "Suporte técnico.", pose: "08-assistencia-tecnica", momentos: () => [{ f: 0, balao: "Deixa comigo." }, { f: 0.72, pose: "04-joinha-piscando", balao: "Técnico avisado!" }] },
+  equipe: { titulo: "Prometeu? Vai cumprir.", pose: "06-apontando-para-baixo", momentos: () => [{ f: 0, balao: "Olha o horário!" }, { f: 0.55, pose: "07-pensando", balao: "Carla, e o Marcos?" }] },
+  controle: { titulo: "Você no controle.", pose: "04-joinha-piscando", momentos: () => [{ f: 0, balao: "Tudo sob controle." }, { f: 0.6, pose: "10-de-plantao", balao: "Resumo às 18h." }] },
+  marketing: { titulo: "Marketing? Só com o seu ok.", pose: "05-ajuda-com-a-meta", momentos: () => [{ f: 0, balao: "Calma!" }, { f: 0.22, balao: "Custo antes de enviar." }, { f: 0.6, pose: "04-joinha-piscando", balao: "Aprovado!" }] },
+  seguro: { titulo: "Oficial e seguro.", pose: "02-coracao", momentos: () => [{ f: 0, balao: "Número protegido." }, { f: 0.6, pose: "04-joinha-piscando", balao: "Tudo no oficial." }] },
+  recursos: {
+    titulo: "+30 recursos.", pose: "04-joinha-piscando",
+    momentos: () => [
+      { f: 0, balao: "Olha só!" },
+      ...RECURSOS_MONTAGEM.map((r, i) => ({ f: Math.max(0.01, MARCAS_RECURSOS[i] - 0.012), pose: r.pose, camisa: !!r.camisa, destaque: !!r.camisa })),
+      { f: MARCAS_RECURSOS[RECURSOS_MONTAGEM.length] - 0.01, pose: "03-comemoracao", balao: "Do seu jeito!", camisa: false },
+    ],
+  },
+  convite: { titulo: "5 empresas. 30 dias. Sem custo.", pose: "03-comemoracao", momentos: (m) => [{ f: 0, balao: "Vamos juntos?" }, { f: em(m, 0), pose: "06-apontando-para-baixo", balao: "No botão verde!" }] },
+}
+
 // Pose, camisa e balão em vigor no momento m da cena.
-function estadoDoMax(indice: number, m: number) {
-  let p = POSES[indice], camisa = false
-  const lista = MOMENTOS[indice] ?? []
+function estadoDoMax(c: Cena, m: number) {
+  const ui = CENAS_UI[c.chave]
+  let p = ui.pose, camisa = false
+  const lista = ui.momentos(c.marcas)
   for (let k = 0; k <= m && k < lista.length; k++) {
     if (lista[k].pose) p = lista[k].pose!
     if (lista[k].camisa !== undefined) camisa = lista[k].camisa!
@@ -155,7 +169,7 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
     if (prox) {
       void fetch(urlVoz(prox)).catch(() => {})
       const img = new Image()
-      img.src = pose(POSES[i + 1] ?? POSES[0])
+      img.src = pose(CENAS_UI[prox.chave].pose)
     }
   }, [cenas, total, usarRelogio])
 
@@ -201,7 +215,7 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
       const n = cenas[i].legenda.split(" ").length
       const visiveis = Math.min(n, Math.ceil(p * 1.12 * n))
       if (visiveis !== ultimaContagem) { ultimaContagem = visiveis; setPalavras((v) => Math.max(v, visiveis)) }
-      const lista = MOMENTOS[i] ?? []
+      const lista = CENAS_UI[cenas[i].chave].momentos(cenas[i].marcas)
       let m = 0
       for (let k = 0; k < lista.length; k++) if (lista[k].f <= p) m = k
       if (m !== ultimoMomento) { ultimoMomento = m; setMomento((v) => (indiceRef.current === i ? Math.max(v, m) : m)) }
@@ -227,7 +241,7 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
   function comecar() {
     contar("comecou")
     // Baixa todas as poses de uma vez: a troca de pose no meio da fala fica instantânea.
-    for (const nome of new Set([...POSES, ...MOMENTOS.flat().map((m) => m.pose).filter(Boolean) as string[]])) {
+    for (const nome of new Set(cenas.flatMap((c) => [CENAS_UI[c.chave].pose, ...CENAS_UI[c.chave].momentos(c.marcas).map((m) => m.pose ?? "")]).filter(Boolean))) {
       const img = new Image()
       img.src = pose(nome)
     }
@@ -267,7 +281,9 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
     setFormAberto(true)
   }
 
-  const max = estadoDoMax(indice, momento)
+  const cena = cenas[indice]
+  const ui = CENAS_UI[cena.chave]
+  const max = estadoDoMax(cena, momento)
 
   return (
     <div className="ma-palco">
@@ -278,7 +294,7 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
           <div className="ma-brilho" />
           <img className="ma-max ma-max-abertura" src={pose("01-aceno")} alt="MAX, o mascote da FRT, acenando" />
           <p className="ma-olho">MAX Atendimento</p>
-          <h1 className="ma-titulo-abertura">O MAX vai te apresentar.</h1>
+          <h1 className="ma-titulo-abertura">A central de WhatsApp da sua empresa.</h1>
           <p className="ma-sub">3 minutos · com som</p>
           <button className="ma-botao-comecar" onClick={comecar}>
             <IconePlay /> Começar
@@ -300,16 +316,16 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
           </div>
 
           <div className="ma-cena" key={indice}>
-            {TITULOS[indice] && <h2 className={`ma-titulo ${ultima ? "ma-titulo-convite" : ""}`}>{TITULOS[indice]}</h2>}
+            {ui.titulo && <h2 className={`ma-titulo ${ultima ? "ma-titulo-convite" : ""}`}>{ui.titulo}</h2>}
             <div className="ma-visual">
-              <Visual indice={indice} momento={momento} />
+              <Visual chave={cena.chave} momento={momento} />
             </div>
             {max.destaque && <div className="ma-foco" aria-hidden="true" />}
-            <div className={`ma-max ma-max-${indice + 1} ${max.destaque ? "ma-max-destaque" : ""}`} aria-hidden="true">
+            <div className={`ma-max ma-max-${cena.chave} ${max.destaque ? "ma-max-destaque" : ""}`} aria-hidden="true">
               <img src={pose(max.pose)} alt="" />
               {max.camisa && <CamisaDoTime pose={max.pose} />}
             </div>
-            {max.balao && <p key={`${indice}-${momento}`} className={`ma-balao ma-balao-${indice + 1} ${max.destaque ? "ma-balao-destaque" : ""}`}>{max.balao}</p>}
+            {max.balao && <p key={`${indice}-${momento}`} className={`ma-balao ma-balao-${cena.chave} ${max.destaque ? "ma-balao-destaque" : ""}`}>{max.balao}</p>}
           </div>
 
           {ultima && (
@@ -408,6 +424,65 @@ function CamisaDoTime({ pose: nome }: { pose: string }) {
   )
 }
 
+// ─── O que somos: um número oficial, a equipe junto e o MAX ─────────────────
+function VisualSomos({ momento }: { momento: number }) {
+  const v = (k: number) => (momento >= k ? "ma-on" : "")
+  return (
+    <div className="ma-somos">
+      <div className={`ma-numero-zap ${v(1)}`}>
+        <span className="ma-zap-icone" aria-hidden="true"><IconeZap /></span>
+        <div><b>WhatsApp da sua empresa</b><small>um número oficial · API da Meta</small></div>
+      </div>
+      <div className={`ma-ligacoes ${v(2)}`} aria-hidden="true"><i /><i /><i /><i /></div>
+      <div className="ma-pessoas">
+        {["Vendas", "Suporte", "Financeiro"].map((x) => <span key={x} className={`ma-pessoa ${v(2)}`}><i aria-hidden="true">👤</i>{x}</span>)}
+        <span className={`ma-pessoa ma-pessoa-max ${v(3)}`}><img src={pose("10-de-plantao")} alt="" />MAX · 24h</span>
+      </div>
+      <div className={`ma-publicos ${v(3)}`}><span>Clientes</span><span>Funcionários</span><span>Fornecedores</span></div>
+    </div>
+  )
+}
+
+// ─── O que oferecemos: três pilares, um de cada vez ───────────────────────────
+const PILARES = [
+  { icone: "💬", titulo: "Atender", texto: "Todo cliente respondido, na hora, 24h" },
+  { icone: "🗂️", titulo: "Organizar", texto: "Equipe, setores e retornos no lugar" },
+  { icone: "🚀", titulo: "Vender", texto: "Ofertas, cupons e marketing com custo aprovado" },
+]
+function VisualOferecemos({ momento }: { momento: number }) {
+  return (
+    <div className="ma-pilares">
+      {PILARES.map((p, i) => (
+        <div key={p.titulo} className={`ma-pilar ${momento >= i + 1 ? "ma-on" : ""} ${momento === i + 1 ? "ma-atual" : ""}`}>
+          <span className="ma-pilar-icone" aria-hidden="true">{p.icone}</span>
+          <div><b>{p.titulo}</b><span>{p.texto}</span></div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// ─── Como funciona: o caminho da mensagem, acendendo passo a passo ────────────
+const PASSOS = [
+  { icone: "📱", titulo: "O cliente manda mensagem", texto: "no WhatsApp da sua empresa" },
+  { icone: "🤖", titulo: "O MAX responde na hora", texto: "de dia ou de madrugada" },
+  { icone: "🗂️", titulo: "Precisa de gente? Setor certo", texto: "já com o resumo da conversa" },
+  { icone: "👩‍💼", titulo: "A equipe responde no painel", texto: "todo mundo no mesmo número" },
+  { icone: "📊", titulo: "Você acompanha tudo", texto: "ao vivo" },
+]
+function VisualFunciona({ momento }: { momento: number }) {
+  return (
+    <ol className="ma-passos">
+      {PASSOS.map((p, i) => (
+        <li key={p.titulo} className={`ma-passo ${momento >= i + 1 ? "ma-on" : ""} ${momento === i + 1 ? "ma-atual" : ""}`}>
+          <span className="ma-passo-icone" aria-hidden="true">{p.icone}</span>
+          <div><b>{p.titulo}</b><span>{p.texto}</span></div>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 // ─── Cena da assistência técnica: o MAX atende, testa e passa ao técnico ─────
 function VisualSuporte() {
   const d = (s: number) => ({ ["--d" as string]: `${s}s` })
@@ -431,14 +506,21 @@ function VisualSuporte() {
 }
 
 // ─── Visual de cada cena ─────────────────────────────────────────────────────
-function Visual({ indice, momento }: { indice: number; momento: number }) {
-  // Cena 6 (assistência técnica) entrou depois; as seguintes mantêm o visual de antes.
-  if (indice === 5) return <VisualSuporte />
-  if (indice === 10) return <VisualRecursos momento={momento} />
-  switch (indice > 5 ? indice - 1 : indice) {
-    case 0:
+function Visual({ chave, momento }: { chave: ChaveCena; momento: number }) {
+  switch (chave) {
+    case "somos":
+      return <VisualSomos momento={momento} />
+    case "oferecemos":
+      return <VisualOferecemos momento={momento} />
+    case "funciona":
+      return <VisualFunciona momento={momento} />
+    case "suporte":
+      return <VisualSuporte />
+    case "recursos":
+      return <VisualRecursos momento={momento} />
+    case "oi":
       return <div className="ma-v-abre"><div className="ma-brilho" /></div>
-    case 1:
+    case "dor":
       return (
         <div className="ma-celular">
           <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "0.2s" }}>Vocês têm esse sensor a pronta entrega?<small>seg 09:12</small></p>
@@ -447,7 +529,7 @@ function Visual({ indice, momento }: { indice: number; momento: number }) {
           <p className="ma-bolha ma-cli ma-perdeu" style={{ ["--d" as string]: "5.2s" }}>Obrigado, já fechei com outro fornecedor.<small>ter 16:47</small></p>
         </div>
       )
-    case 2:
+    case "prova":
       return (
         <div className="ma-prova">
           <p className="ma-numero-grande">+1.000%</p>
@@ -462,33 +544,22 @@ function Visual({ indice, momento }: { indice: number; momento: number }) {
           <p className="ma-fonte">{FONTE_PROVA}</p>
         </div>
       )
-    case 3:
+    case "vende":
       return (
-        <div className="ma-24h">
-          <div className="ma-relogio"><span className="ma-lua" />23:14</div>
-          <div className="ma-canais">
-            <span className="ma-canal" style={{ ["--d" as string]: "0.8s" }}>WhatsApp</span>
-            <span className="ma-canal" style={{ ["--d" as string]: "1.2s" }}>Site</span>
-            <span className="ma-canal" style={{ ["--d" as string]: "1.6s" }}>Domingo e feriado</span>
+        <div className="ma-celular ma-vende">
+          <div className="ma-zap-topo"><span className="ma-zap-avatar">MAX</span><div><b>Sua Empresa</b><small>online · WhatsApp</small></div></div>
+          <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "0.4s" }}>Vocês têm inversor para motor de 3 cv?</p>
+          <div className="ma-bolha ma-maxfala ma-zap-produto" style={{ ["--d" as string]: "1.8s" }}>
+            <span className="ma-produto-foto" />
+            <span><b>Inversor 2,2 kW</b><small>Serve sim! Te mando a ligação.</small></span>
           </div>
-        </div>
-      )
-    case 4:
-      return (
-        <div className="ma-navegador">
-          <div className="ma-nav-barra"><i /><i /><i /><span>sua-loja.com.br</span></div>
-          <div className="ma-produto">
-            <div className="ma-produto-foto" />
-            <div><b>Inversor de frequência 2,2 kW</b><span>220 V · trifásico</span></div>
-          </div>
-          <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "0.6s" }}>Serve para motor de 3 cv?</p>
-          <p className="ma-bolha ma-maxfala" style={{ ["--d" as string]: "1.8s" }}>Serve sim! Te mando o passo a passo da ligação.</p>
-          <p className="ma-bolha ma-maxfala ma-cupom" style={{ ["--d" as string]: "4.6s" }}>E toma um cupom de 5% 🎟️ com frete grátis!</p>
+          <p className="ma-bolha ma-maxfala" style={{ ["--d" as string]: "4.4s" }}>E toma um cupom de 5% 🎟️ com frete grátis!</p>
           <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "8s" }}>Fechado! E vai Brasil, hein? 😄</p>
-          <span className="ma-botao-produto" style={{ ["--d" as string]: "11s" }}>Comprar</span>
+          <span className="ma-venda-ok" style={{ ["--d" as string]: "11s" }}>✓ Pedido fechado</span>
+          <span className="ma-tambem-site" style={{ ["--d" as string]: "13.5s" }}>E o mesmo atendimento no site da sua empresa</span>
         </div>
       )
-    case 5:
+    case "equipe":
       return (
         <div className="ma-equipe">
           <div className="ma-retorno">
@@ -504,7 +575,7 @@ function Visual({ indice, momento }: { indice: number; momento: number }) {
           <p className="ma-ilustrativo">Tela ilustrativa, nomes fictícios</p>
         </div>
       )
-    case 6:
+    case "controle":
       return (
         <div className="ma-dono">
           {[["Conversas hoje", "128"], ["1ª resposta", "1min40"], ["Retornos cumpridos", "96%"], ["Nota do cliente", "4,8"]].map(([r, v], i) => (
@@ -514,7 +585,7 @@ function Visual({ indice, momento }: { indice: number; momento: number }) {
           <p className="ma-ilustrativo">Números ilustrativos</p>
         </div>
       )
-    case 7:
+    case "marketing":
       return (
         <div className="ma-aprovacao">
           <p className="ma-aprov-topo">Transmissão aguardando sua aprovação</p>
@@ -525,7 +596,7 @@ function Visual({ indice, momento }: { indice: number; momento: number }) {
           <p className="ma-ilustrativo">Valores ilustrativos</p>
         </div>
       )
-    case 8:
+    case "seguro":
       return (
         <div className="ma-selos">
           {[["API oficial do WhatsApp", "Conexão oficial da Meta"], ["Regras da Meta", "Sem disparo fora da regra"], ["LGPD", "Consentimento desde o formulário"]].map(([t, s], i) => (
@@ -542,6 +613,7 @@ function Visual({ indice, momento }: { indice: number; momento: number }) {
 function IconePlay() { return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor" /></svg> }
 function IconePausa() { return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor" /></svg> }
 function IconeVoltar() { return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z" fill="currentColor" /></svg> }
+function IconeZap() { return <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><path d="M9 8.5c.3 2.8 3 5.6 6 6.3l1-1.4-1.8-1-1 .8c-1-.5-2-1.5-2.4-2.5l.8-1-1-1.8z" fill="currentColor" /></svg> }
 function IconeAvancar() { return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z" fill="currentColor" /></svg> }
 function IconeSom() { return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg> }
 function IconeMudo() { return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg> }

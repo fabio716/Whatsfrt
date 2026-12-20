@@ -76,8 +76,8 @@ div.ma-max > img { display: block; width: 100%; height: 100%; object-fit: contai
   background: var(--ma-claro); color: var(--ma-noite); border-radius: 14px 4px 14px 14px; font-size: 13px; font-weight: 700; line-height: 1.25;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); animation: ma-balao 0.35s cubic-bezier(.2,1.4,.4,1) both;
 }
-.ma-balao-1 { right: auto; left: 50%; top: 21%; transform: translateX(-50%); border-radius: 14px; }
-.ma-balao-12 { right: auto; left: 50%; top: 18%; transform: translateX(-50%); border-radius: 14px; }
+.ma-balao-oi { right: auto; left: 50%; top: 21%; transform: translateX(-50%); border-radius: 14px; }
+.ma-balao-convite { right: auto; left: calc(50% + 46px); top: 30%; border-radius: 14px 14px 14px 4px; }
 @keyframes ma-balao { from { opacity: 0; scale: 0.6; } }
 
 /* O MAX vem para a frente da tela (camisa do time) */
@@ -108,6 +108,59 @@ div.ma-max > img { display: block; width: 100%; height: 100%; object-fit: contai
 .ma-mont-pontos i.ma-feito { background: var(--ma-verde); }
 @keyframes ma-troca { from { opacity: 0; transform: translateX(28px) scale(0.96); } }
 
+
+/* O que somos */
+.ma-somos { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.ma-somos .ma-on { opacity: 1 !important; transform: none !important; }
+.ma-numero-zap { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 18px; background: #e8f8ef; color: var(--ma-noite); opacity: 0; transform: translateY(10px); transition: all 0.45s ease-out; }
+.ma-numero-zap b { display: block; font-size: 17px; }
+.ma-numero-zap small { font-size: 13px; color: #3d5249; }
+.ma-zap-icone { width: 44px; height: 44px; flex: none; border-radius: 50%; background: #25d366; color: #fff; display: grid; place-items: center; }
+.ma-ligacoes { display: flex; justify-content: space-around; width: 80%; height: 22px; opacity: 0; transition: opacity 0.4s; }
+.ma-ligacoes i { width: 2px; height: 100%; background: linear-gradient(var(--ma-verde), transparent); }
+.ma-pessoas { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.ma-pessoa { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 14px; background: var(--ma-noite2); border: 1px solid var(--ma-linha); font-size: 12px; font-weight: 700; text-align: center; opacity: 0; transform: translateY(10px); transition: all 0.45s ease-out; }
+.ma-pessoa i { font-style: normal; font-size: 22px; }
+.ma-pessoa-max { border-color: var(--ma-verde); color: var(--ma-verde); }
+.ma-pessoa-max img { width: 34px; height: 34px; object-fit: contain; }
+.ma-publicos { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; opacity: 0; transition: opacity 0.5s 0.2s; }
+.ma-publicos span { padding: 5px 11px; border-radius: 999px; background: var(--ma-verde); color: var(--ma-noite); font-size: 12px; font-weight: 700; }
+
+/* O que oferecemos */
+.ma-pilares { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+.ma-pilar { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 18px; background: var(--ma-noite2); border: 1px solid var(--ma-linha); opacity: 0.25; transform: scale(0.97); transition: all 0.4s ease-out; }
+.ma-pilar.ma-on { opacity: 1; transform: none; }
+.ma-pilar.ma-atual { background: var(--ma-claro); color: var(--ma-noite); border-color: var(--ma-claro); }
+.ma-pilar-icone { font-size: 32px; line-height: 1; }
+.ma-pilar b { display: block; font-family: var(--ma-fonte-titulo), sans-serif; font-size: 24px; }
+.ma-pilar span { font-size: 14px; opacity: 0.85; }
+
+/* Como funciona */
+.ma-passos { width: 100%; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; position: relative; }
+.ma-passo { position: relative; display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 14px; opacity: 0.3; transition: all 0.4s ease-out; }
+.ma-passo:not(:last-child)::after { content: ""; position: absolute; left: 30px; top: 46px; width: 2px; height: calc(100% - 30px); background: var(--ma-linha); }
+.ma-passo.ma-on { opacity: 1; }
+.ma-passo.ma-on:not(:last-child)::after { background: var(--ma-verde); }
+.ma-passo.ma-atual { background: var(--ma-claro); color: var(--ma-noite); }
+.ma-passo-icone { width: 38px; height: 38px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--ma-noite2); border: 1px solid var(--ma-linha); font-size: 19px; position: relative; z-index: 1; }
+.ma-passo.ma-on .ma-passo-icone { border-color: var(--ma-verde); }
+.ma-passo b { display: block; font-size: 15px; }
+.ma-passo span { font-size: 13px; opacity: 0.8; }
+
+/* Vende no WhatsApp */
+.ma-vende { gap: 8px; padding-top: 0; overflow: hidden; }
+.ma-zap-topo { display: flex; align-items: center; gap: 10px; margin: 0 -16px 2px; padding: 10px 14px; background: #075e54; color: #fff; }
+.ma-zap-topo b { display: block; font-size: 14px; }
+.ma-zap-topo small { font-size: 11px; opacity: 0.8; }
+.ma-zap-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--ma-verde); color: var(--ma-noite); display: grid; place-items: center; font-size: 10px; font-weight: 800; }
+.ma-zap-produto { display: flex; align-items: center; gap: 10px; }
+.ma-zap-produto .ma-produto-foto { width: 40px; height: 40px; flex: none; border-radius: 8px; }
+.ma-zap-produto b { display: block; }
+.ma-zap-produto small { font-size: 13px; opacity: 0.9; }
+.ma-venda-ok, .ma-tambem-site { align-self: center; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; animation: ma-sobe 0.5s ease-out both; animation-delay: var(--d, 0s); }
+.ma-venda-ok { background: var(--ma-verde-esc); color: #fff; }
+.ma-tambem-site { background: var(--ma-noite); color: var(--ma-verde); }
+
 /* Formulário "Tenho interesse" */
 .ma-enviado { margin: 0; padding: 15px; border-radius: 16px; text-align: center; font-weight: 700; color: var(--ma-verde); background: var(--ma-noite2); border: 1px solid var(--ma-verde); }
 .ma-form-fundo { position: absolute; inset: 0; z-index: 20; background: rgba(5, 15, 12, 0.72); display: flex; align-items: flex-end; animation: ma-aparece 0.2s ease-out both; }
@@ -137,8 +190,8 @@ div.ma-max > img { display: block; width: 100%; height: 100%; object-fit: contai
 .ma-form-ok img { width: 150px; height: 150px; object-fit: contain; }
 .ma-form-ok p { margin: 0 0 8px; color: var(--ma-suave); font-size: 16px; }
 .ma-cena > .ma-max { position: absolute; right: -6px; top: -4px; width: 112px; height: 112px; animation: ma-surge 0.7s ease-out both; }
-.ma-cena > .ma-max-1 { position: absolute; left: 50%; right: auto; top: 50%; width: 250px; height: 250px; transform: translate(-50%, -46%); animation: ma-surge-centro 0.8s ease-out both; }
-.ma-cena > .ma-max-12 { position: absolute; left: 50%; right: auto; top: 46%; width: 200px; height: 200px; transform: translate(-50%, -50%); animation: ma-surge-centro 0.8s ease-out both; }
+.ma-cena > .ma-max-oi { position: absolute; left: 50%; right: auto; top: 50%; width: 250px; height: 250px; transform: translate(-50%, -46%); animation: ma-surge-centro 0.8s ease-out both; }
+.ma-cena > .ma-max-convite { position: absolute; left: 50%; right: auto; top: 46%; width: 200px; height: 200px; transform: translate(-50%, -50%); animation: ma-surge-centro 0.8s ease-out both; }
 .ma-v-abre, .ma-v-convite { position: absolute; inset: 0; }
 
 /* Bolhas */
@@ -299,6 +352,20 @@ div.ma-max > img { display: block; width: 100%; height: 100%; object-fit: contai
 .ma-chamado b { font-size: 14px; }
 
 @media (max-height: 700px) {
+  .ma-pilar { padding: 11px 13px; }
+  .ma-pilar b { font-size: 20px; }
+  .ma-passo { padding: 5px 10px; }
+  .ma-passo div span { display: none; }
+  .ma-passo-icone { width: 32px; height: 32px; font-size: 16px; }
+  .ma-vende .ma-zap-topo { display: none; }
+  .ma-vende { padding-top: 12px; }
+  .ma-zap-produto small { display: none; }
+  .ma-celular { padding: 12px; gap: 7px; }
+  .ma-celular .ma-bolha small { display: none; }
+  .ma-passo:not(:last-child)::after { top: 40px; }
+  .ma-pessoa { padding: 7px 3px; }
+  .ma-vende .ma-bolha { font-size: 13px; padding: 6px 10px; }
+  .ma-tambem-site { display: none; }
   .ma-cena > .ma-max.ma-max-destaque { width: 320px; height: 320px; }
   .ma-navegador .ma-nav-barra, .ma-produto span { display: none; }
   .ma-navegador { padding-top: 10px; }
@@ -314,9 +381,9 @@ div.ma-max > img { display: block; width: 100%; height: 100%; object-fit: contai
   .ma-chamado { font-size: 12px; padding: 8px 10px; }
   .ma-suporte .ma-bolha { font-size: 13px; padding: 6px 10px; }
   .ma-titulo { font-size: 25px; min-height: 54px; }
-  .ma-cena > .ma-max:not(.ma-max-1):not(.ma-max-12):not(.ma-max-destaque) { width: 92px; height: 92px; }
-  .ma-cena > .ma-max-1 { width: 200px; height: 200px; }
-  .ma-cena > .ma-max-12 { top: 58%; width: 130px; height: 130px; }
+  .ma-cena > .ma-max:not(.ma-max-oi):not(.ma-max-convite):not(.ma-max-destaque) { width: 92px; height: 92px; }
+  .ma-cena > .ma-max-oi { width: 200px; height: 200px; }
+  .ma-cena > .ma-max-convite { top: 58%; width: 130px; height: 130px; }
   .ma-numero-grande { font-size: 60px; }
   .ma-relogio { font-size: 64px; }
   .ma-legenda { min-height: 76px; }

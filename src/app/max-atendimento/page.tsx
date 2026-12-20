@@ -37,7 +37,7 @@ export default function PaginaApresentacao() {
   return (
     <main className={`${fonteTitulo.variable} ${fonteTexto.variable} ma-raiz`}>
       <ApresentacaoMax
-        cenas={CENAS_APRESENTACAO.map(({ id, legenda, fala }) => ({ id, legenda, letras: fala.length, versao: createHash("sha1").update(fala).digest("hex").slice(0, 8) }))}
+        cenas={CENAS_APRESENTACAO.map(({ id, chave, legenda, fala, marcas }) => ({ id, chave, legenda, marcas, letras: fala.length, versao: createHash("sha1").update(fala).digest("hex").slice(0, 8) }))}
       />
     </main>
   )

@@ -6,7 +6,6 @@
 // `fala` = o que a voz lê (escrito como se fala); `legenda` = o que aparece na tela.
 // ═══════════════════════════════════════════════════════════════════════════
 
-export type CenaApresentacao = { id: string; fala: string; legenda: string }
 
 // Cena dos recursos: um recurso por tela, no ritmo da fala (cada tela
 // entra quando o MAX diz o nome dela). Telas ilustrativas, sem dado real.
@@ -30,40 +29,77 @@ export const MARCAS_RECURSOS: number[] = [
   FALA_RECURSOS.indexOf("E o que for") / FALA_RECURSOS.length,
 ]
 
-const CENAS_BASE: { fala: string; legenda?: string }[] = [
-  { fala: "Oi! Eu sou o MAX. Hoje quero te apresentar algo que vai mudar a forma da sua empresa falar com clientes, funcionários e fornecedores. Deixa o som ligado!" },
-  { fala: "Me diz uma coisa: quantos clientes ficaram sem resposta na sua empresa ontem? Venda perdida não faz barulho. O cliente só compra de outro." },
+// Cada cena tem um nome (chave): a página escolhe o visual, o título e as reações do
+// MAX pelo nome, então dá para mudar a ordem só aqui. `marcas`: trechos da fala em que
+// algo acontece na tela (o ponto, de 0 a 1, é calculado sozinho).
+export type ChaveCena =
+  | "oi" | "somos" | "oferecemos" | "funciona" | "dor" | "prova" | "vende" | "suporte"
+  | "equipe" | "controle" | "marketing" | "seguro" | "recursos" | "convite"
+
+const CENAS_BASE: { chave: ChaveCena; fala: string; legenda?: string; marcas?: string[] }[] = [
+  { chave: "oi", fala: "Oi! Eu sou o MAX, da FRT. Hoje quero te apresentar algo que vai mudar a forma da sua empresa falar com clientes, funcionários e fornecedores. Deixa o som ligado!" },
   {
+    chave: "somos",
+    fala: "O MAX Atendimento é a central de WhatsApp da sua empresa. Um número oficial, a equipe toda atendendo junto, e eu, uma inteligência artificial, trabalhando com vocês vinte e quatro horas.",
+    legenda: "O MAX Atendimento é a central de WhatsApp da sua empresa. Um número oficial, a equipe toda atendendo junto, e eu, uma inteligência artificial, trabalhando com vocês 24 horas.",
+    marcas: ["Um número oficial", "a equipe toda", "e eu,"],
+  },
+  {
+    chave: "oferecemos",
+    fala: "O que eu ofereço são três coisas. Primeiro: atender todo mundo, na hora. Segundo: organizar a sua equipe. Terceiro: vender mais. Tudo num lugar só, no WhatsApp da sua empresa.",
+    marcas: ["Primeiro", "Segundo", "Terceiro", "Tudo num lugar"],
+  },
+  {
+    chave: "funciona",
+    fala: "Funciona assim. O cliente manda mensagem no WhatsApp da sua empresa. Eu respondo na hora, de dia ou de madrugada. Se precisar de uma pessoa, eu passo para o setor certo, já com o resumo da conversa. A sua equipe responde pelo painel, todo mundo no mesmo número. E você acompanha tudo, ao vivo.",
+    marcas: ["O cliente manda", "Eu respondo", "Se precisar", "A sua equipe", "E você acompanha"],
+  },
+  { chave: "dor", fala: "Agora me diz uma coisa: quantos clientes ficaram sem resposta na sua empresa ontem? Venda perdida não faz barulho. O cliente só compra de outro." },
+  {
+    chave: "prova",
     fala: "Eu nasci dentro da FRT Automação. Em sete dos últimos oito meses, o faturamento online cresceu mais de mil por cento sobre o mesmo mês do ano passado. Eu faço parte dessa virada. E sim: eu tenho meta, e trabalho para bater.",
     legenda: "Eu nasci dentro da FRT Automação. Em 7 dos últimos 8 meses, o faturamento online cresceu mais de 1.000% sobre o mesmo mês do ano passado. Eu faço parte dessa virada. E sim: eu tenho meta, e trabalho para bater.",
+    marcas: ["E sim"],
   },
   {
-    fala: "Eu atendo vinte e quatro horas, no WhatsApp e no site. De madrugada, no domingo, no feriado.",
-    legenda: "Eu atendo 24 horas, no WhatsApp e no site. De madrugada, no domingo, no feriado.",
+    chave: "vende",
+    fala: "No WhatsApp, eu ajudo o cliente a escolher o produto certo e tiro a dúvida na hora. Mando cupom, ofereço frete grátis e, se o papo esquentar, até visto a camisa do time dele. Tudo para garantir a venda! E faço o mesmo no site da sua empresa.",
+    marcas: ["Mando cupom", "até visto", "Tudo para garantir", "E faço o mesmo"],
   },
-  { fala: "No site, eu ajudo o cliente a escolher o produto certo e tiro a dúvida na hora. Mando cupom, ofereço frete grátis e, se o papo esquentar, até visto a camisa do time dele. Tudo para garantir a venda! Na sua empresa, eu aprendo o seu catálogo, do seu jeito." },
-  { fala: "E quando o cliente precisa de suporte técnico, no WhatsApp ou no site, eu atendo. Pergunto o modelo, peço a foto e passo o passo a passo. Se não resolver, chamo o técnico com o caso já resumido. Ninguém precisa perguntar tudo de novo." },
-  { fala: "Mas o meu trabalho mais importante é com a sua equipe. Prometeu retorno às duas? Eu marco. Passou da hora? Eu cobro. O que está parado pisca na tela." },
-  { fala: "E você não precisa morar no WhatsApp. Vê a equipe ao vivo, recebe o resumo do dia e só é chamado no que é urgente." },
-  { fala: "E o marketing, a lista de transmissão? Calma: nada é enviado sem você aprovar o custo antes. A equipe monta, você vê quanto vai custar e aprova. Só vai para quem já conversou com a empresa. Sem fatura surpresa e sem número bloqueado." },
+  { chave: "suporte", fala: "E quando o cliente precisa de suporte técnico, no WhatsApp ou no site, eu atendo. Pergunto o modelo, peço a foto e passo o passo a passo. Se não resolver, chamo o técnico com o caso já resumido. Ninguém precisa perguntar tudo de novo." },
+  { chave: "equipe", fala: "Mas o meu trabalho mais importante é com a sua equipe. Prometeu retorno às duas? Eu marco. Passou da hora? Eu cobro. O que está parado pisca na tela." },
+  { chave: "controle", fala: "E você não precisa morar no WhatsApp. Vê a equipe ao vivo, recebe o resumo do dia e só é chamado no que é urgente." },
+  { chave: "marketing", fala: "E o marketing, a lista de transmissão? Calma: nada é enviado sem você aprovar o custo antes. A equipe monta, você vê quanto vai custar e aprova. Só vai para quem já conversou com a empresa. Sem fatura surpresa e sem número bloqueado." },
   {
+    chave: "seguro",
     fala: "Tudo na conexão oficial do WhatsApp, dentro das regras da Meta e da lei de proteção de dados.",
     legenda: "Tudo na conexão oficial do WhatsApp, dentro das regras da Meta e da LGPD.",
   },
   {
+    chave: "recursos",
     fala: FALA_RECURSOS,
     legenda: "São mais de 30 recursos. Olha alguns, um em cada tela. E o que for específico do seu negócio, a gente personaliza.",
   },
   {
-    fala: "Agora, o convite: vamos escolher cinco empresas deste grupo para usar tudo isso por trinta dias, sem custo. Ficou interessado em fazer o teste piloto? Toque abaixo e preencha o formulário. Se a sua empresa for uma das escolhidas, nós, da FRT, falamos com você.",
-    legenda: "Agora, o convite: vamos escolher 5 empresas deste grupo para usar tudo isso por 30 dias, sem custo. Ficou interessado em fazer o teste piloto? Toque abaixo e preencha o formulário. Se a sua empresa for uma das escolhidas, nós, da FRT, falamos com você.",
+    chave: "convite",
+    fala: "Agora, o convite: vamos escolher cinco empresas deste grupo para usar tudo isso por trinta dias, sem custo. Ficou interessado em fazer o teste piloto? Toque no botão verde e preencha o formulário. Se a sua empresa for uma das escolhidas, nós, da FRT, falamos com você.",
+    legenda: "Agora, o convite: vamos escolher 5 empresas deste grupo para usar tudo isso por 30 dias, sem custo. Ficou interessado em fazer o teste piloto? Toque no botão verde e preencha o formulário. Se a sua empresa for uma das escolhidas, nós, da FRT, falamos com você.",
+    marcas: ["Toque no botão"],
   },
 ]
 
-export const CENAS_APRESENTACAO: CenaApresentacao[] = CENAS_BASE.map((c, i) => ({
-  id: `apres-${i + 1}`,
+export type CenaApresentacao = { id: string; chave: ChaveCena; fala: string; legenda: string; marcas: number[] }
+
+export const CENAS_APRESENTACAO: CenaApresentacao[] = CENAS_BASE.map((c) => ({
+  id: `apres-${c.chave}`,
+  chave: c.chave,
   fala: c.fala,
   legenda: c.legenda ?? c.fala,
+  marcas: (c.marcas ?? []).map((m) => {
+    const k = c.fala.indexOf(m)
+    if (k < 0) throw new Error(`apresentacaoMax: marca "${m}" não está na fala da cena ${c.chave}`)
+    return k / c.fala.length
+  }),
 }))
 
 // Para o vozMax: id → texto falado.
