@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { usePathname, useRouter } from "next/navigation"
+import { useRouter } from "next/navigation"
 import Mascote from "@/components/ui/Mascote"
 
 // ─── Conferência de spam: apresentação + selo ───────────────────────────────
@@ -17,7 +17,6 @@ export default function SpamConferencia() {
   const [r, setR] = useState<Resumo | null>(null)
   const [fechando, setFechando] = useState(false)
   const router = useRouter()
-  const pathname = usePathname()
 
   const carregar = useCallback(async () => {
     try {
@@ -82,19 +81,6 @@ export default function SpamConferencia() {
     )
   }
 
-  if (r.pendentes === 0 || pathname === "/admin/spam") return null
-  return (
-    <button
-      type="button"
-      onClick={() => router.push("/admin/spam")}
-      className="fixed bottom-4 left-4 z-[60] flex animate-pulse items-center gap-2 rounded-full bg-red-600 px-5 py-3 text-[15px] font-bold uppercase tracking-wide text-white shadow-xl ring-4 ring-red-300 hover:bg-red-700 hover:[animation:none] md:left-[296px]"
-      aria-label={`Analisar spam: ${r.pendentes} conversas para conferir`}
-    >
-      <span className="relative flex h-3 w-3" aria-hidden="true">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
-        <span className="relative inline-flex h-3 w-3 rounded-full bg-white" />
-      </span>
-      🛡️ Analisar spam ({r.pendentes})
-    </button>
-  )
+  // O aviso de casos pendentes fica na faixa de pendências (FaixaPendencias).
+  return null
 }

@@ -9,6 +9,7 @@ import Novidades from "./Novidades"
 import RetornosObrigatorio from "./RetornosObrigatorio"
 import AlarmeRetorno from "./AlarmeRetorno"
 import SpamConferencia from "./SpamConferencia"
+import FaixaPendencias from "./FaixaPendencias"
 import GerenteAlerta from "./GerenteAlerta"
 import TarefaAlerta from "./TarefaAlerta"
 import AvisoAlerta from "./AvisoAlerta"
@@ -120,6 +121,7 @@ export default function AdminShell({
 
         <VersaoNova />
         <EvolutionStatusBanner />
+        <FaixaPendencias />
         {userRole === "ADMIN" && <AlertaRetornosAtrasados />}
         <NotificationsPrompt />
         <div className="flex-1 overflow-y-auto">{children}</div>
