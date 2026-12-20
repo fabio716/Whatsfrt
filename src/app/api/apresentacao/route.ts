@@ -9,7 +9,7 @@ const PERMITIDOS = new Set<string>(EVENTOS_APRESENTACAO)
 
 export async function POST(req: NextRequest) {
   const origem = req.headers.get("origin")
-  if (origem && !/^https?:\/\/(frtwhats\.com|localhost(:\d+)?)$/.test(origem)) return new NextResponse(null, { status: 403 })
+  if (origem && !/^https?:\/\/((www\.)?frtwhats\.com|localhost(:\d+)?)$/.test(origem)) return new NextResponse(null, { status: 403 })
   let evento = ""
   try {
     const corpo = await req.text()
