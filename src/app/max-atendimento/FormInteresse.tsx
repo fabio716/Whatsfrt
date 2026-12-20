@@ -52,8 +52,8 @@ export default function FormInteresse({ onFechar, onEnviado }: { onFechar: () =>
         {estado === "enviado" ? (
           <div className="ma-form-ok">
             <img src="/max/animated/03-comemoracao.webp" alt="" aria-hidden="true" />
-            <h2 id="ma-form-titulo">Recebi!</h2>
-            <p>A nossa equipe vai analisar a sua empresa e fala com você pelo WhatsApp.</p>
+            <h2 id="ma-form-titulo">Recebido!</h2>
+            <p>Se a sua empresa for uma das escolhidas para o teste piloto, a gente te avisa pelo WhatsApp.</p>
             <button type="button" className="ma-botao ma-botao-vaga" onClick={onFechar}>Fechar</button>
           </div>
         ) : (
@@ -62,7 +62,7 @@ export default function FormInteresse({ onFechar, onEnviado }: { onFechar: () =>
               <h2 id="ma-form-titulo">Tenho interesse</h2>
               <button type="button" className="ma-form-fechar" onClick={onFechar} aria-label="Fechar">×</button>
             </div>
-            <p className="ma-form-sub">Conte um pouco da sua empresa. São 5 vagas, e a nossa equipe analisa cada pedido.</p>
+            <p className="ma-form-sub">Preencha para concorrer ao teste piloto de 30 dias. São 5 vagas.</p>
 
             <label>Seu nome<input name="nome" autoComplete="name" maxLength={80} required /></label>
             <label>WhatsApp com DDD<input name="whatsapp" type="tel" inputMode="tel" autoComplete="tel" placeholder="(11) 99999-9999" maxLength={20} required /></label>

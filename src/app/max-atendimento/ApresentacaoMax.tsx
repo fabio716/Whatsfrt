@@ -56,7 +56,7 @@ const MOMENTOS: Momento[][] = [
     ...RECURSOS_MONTAGEM.map((r, i) => ({ f: Math.max(0.01, MARCAS_RECURSOS[i] - 0.012), pose: r.pose, camisa: !!r.camisa })),
     { f: MARCAS_RECURSOS[RECURSOS_MONTAGEM.length] - 0.01, pose: "03-comemoracao", balao: "Do seu jeito!", camisa: false },
   ],
-  [{ f: 0, balao: "Vamos juntos?" }],
+  [{ f: 0, balao: "Vamos juntos?" }, { f: 0.62, pose: "06-apontando-para-baixo", balao: "É logo aqui embaixo!" }],
 ]
 // Pose, camisa e balão em vigor no momento m da cena.
 function estadoDoMax(indice: number, m: number) {
@@ -312,7 +312,7 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
           {ultima && (
             <div className="ma-acoes">
               {interesseEnviado
-                ? <p className="ma-enviado">Pedido enviado ✓ Em breve falamos com você.</p>
+                ? <p className="ma-enviado">Pedido enviado ✓ Se for escolhida, avisamos você.</p>
                 : <button className="ma-botao ma-botao-vaga" onClick={abrirFormulario}>Tenho interesse</button>}
             </div>
           )}

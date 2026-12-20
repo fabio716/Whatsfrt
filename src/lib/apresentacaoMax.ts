@@ -8,27 +8,22 @@
 
 export type CenaApresentacao = { id: string; fala: string; legenda: string }
 
-// Cena dos recursos: um recurso por tela, rapidinho, no ritmo da fala (cada tela
+// Cena dos recursos: um recurso por tela, no ritmo da fala (cada tela
 // entra quando o MAX diz o nome dela). Telas ilustrativas, sem dado real.
-export type RecursoMontagem = { falado: string; titulo: string; linha: string; icone: string; pose: string; camisa?: boolean }
+export type RecursoMontagem = { falado: string; frase: string; titulo: string; linha: string; icone: string; pose: string; camisa?: boolean }
 export const RECURSOS_MONTAGEM: RecursoMontagem[] = [
-  { falado: "retorno com alarme", titulo: "Retorno com alarme", linha: "14:00 · ligar para o Marcos", icone: "⏰", pose: "06-apontando-para-baixo" },
-  { falado: "gerente virtual", titulo: "Gerente virtual", linha: "“Carla, o retorno do Marcos venceu.”", icone: "🧑‍💼", pose: "07-pensando" },
-  { falado: "fila por setor", titulo: "Fila por setor", linha: "Vendas 3 · Suporte 2 · Financeiro 1", icone: "🗂️", pose: "04-joinha-piscando" },
-  { falado: "equipe ao vivo", titulo: "Equipe ao vivo", linha: "4 atendendo agora", icone: "🟢", pose: "10-de-plantao" },
-  { falado: "copiloto do atendente", titulo: "Copiloto do atendente", linha: "Resposta sugerida, pronta para enviar", icone: "✍️", pose: "04-joinha-piscando" },
-  { falado: "suporte técnico", titulo: "Suporte técnico N1 e N2", linha: "Passo a passo → técnico com o caso resumido", icone: "🛠️", pose: "08-assistencia-tecnica" },
-  { falado: "ofertas e cupons", titulo: "Ofertas e cupons", linha: "Cupom certo para quem pediu", icone: "🎟️", pose: "02-coracao" },
-  { falado: "meta de vendas", titulo: "Meta de vendas", linha: "O MAX tem meta, e corre atrás", icone: "🎯", pose: "05-ajuda-com-a-meta" },
-  { falado: "camisa do time", titulo: "Veste a camisa", linha: "Cliente torcedor? O MAX veste a camisa do time", icone: "⚽", pose: "03-comemoracao", camisa: true },
-  { falado: "relatório do dia", titulo: "Relatório do dia", linha: "128 conversas · 96% no prazo", icone: "📊", pose: "04-joinha-piscando" },
-  { falado: "avaliações", titulo: "Avaliações", linha: "★★★★★ 4,8 de nota", icone: "⭐", pose: "02-coracao" },
-  { falado: "conferência de spam", titulo: "Conferência de spam", linha: "Nada importante vai para o lixo", icone: "🛡️", pose: "07-pensando" },
-  { falado: "treinamento", titulo: "Treinamento", linha: "Atendente novo aprende com o MAX", icone: "🎓", pose: "05-ajuda-com-a-meta" },
-  { falado: "URA por setor", titulo: "URA por setor", linha: "1 Vendas · 2 Suporte · 3 Financeiro", icone: "☎️", pose: "10-de-plantao" },
+  { falado: "Retorno com alarme", frase: "ninguém esquece o cliente", titulo: "Retorno com alarme", linha: "14:00 · ligar para o Marcos", icone: "⏰", pose: "06-apontando-para-baixo" },
+  { falado: "Gerente virtual", frase: "eu cobro a equipe por você", titulo: "Gerente virtual", linha: "“Carla, o retorno do Marcos venceu.”", icone: "🧑‍💼", pose: "07-pensando" },
+  { falado: "Fila por setor", frase: "cada assunto vai para a pessoa certa", titulo: "Fila por setor", linha: "Vendas 3 · Suporte 2 · Financeiro 1", icone: "🗂️", pose: "04-joinha-piscando" },
+  { falado: "Equipe ao vivo", frase: "você vê quem está atendendo agora", titulo: "Equipe ao vivo", linha: "4 atendendo agora", icone: "🟢", pose: "10-de-plantao" },
+  { falado: "Copiloto do atendente", frase: "a resposta já vem sugerida", titulo: "Copiloto do atendente", linha: "Resposta sugerida, pronta para enviar", icone: "✍️", pose: "04-joinha-piscando" },
+  { falado: "Meta de vendas", frase: "eu corro atrás junto com a equipe", titulo: "Meta de vendas", linha: "O MAX tem meta, e corre atrás", icone: "🎯", pose: "05-ajuda-com-a-meta" },
+  { falado: "Camisa do time", frase: "cliente torcedor? Eu visto a camisa", titulo: "Veste a camisa", linha: "O MAX veste a camisa do time do cliente", icone: "⚽", pose: "03-comemoracao", camisa: true },
+  { falado: "Relatório do dia", frase: "o resumo chega no fim do expediente", titulo: "Relatório do dia", linha: "128 conversas · 96% no prazo", icone: "📊", pose: "04-joinha-piscando" },
+  { falado: "Avaliações", frase: "o cliente dá nota e você acompanha", titulo: "Avaliações", linha: "★★★★★ 4,8 de nota", icone: "⭐", pose: "02-coracao" },
 ]
 
-const FALA_RECURSOS = `São mais de trinta recursos. ${RECURSOS_MONTAGEM.map((r) => r.falado).join(", ")}. E o que for específico do seu negócio, a gente personaliza.`
+const FALA_RECURSOS = `São mais de trinta recursos. Olha alguns. ${RECURSOS_MONTAGEM.map((r) => `${r.falado}: ${r.frase}.`).join(" ")} E o que for específico do seu negócio, a gente personaliza.`
 // Em que ponto da fala (0 a 1) cada recurso é dito; a última marca é o "E o que for específico".
 export const MARCAS_RECURSOS: number[] = [
   ...RECURSOS_MONTAGEM.map((r) => FALA_RECURSOS.indexOf(r.falado) / FALA_RECURSOS.length),
@@ -57,11 +52,11 @@ const CENAS_BASE: { fala: string; legenda?: string }[] = [
   },
   {
     fala: FALA_RECURSOS,
-    legenda: "São mais de 30 recursos, um em cada tela. E o que for específico do seu negócio, a gente personaliza.",
+    legenda: "São mais de 30 recursos. Olha alguns, um em cada tela. E o que for específico do seu negócio, a gente personaliza.",
   },
   {
-    fala: "Agora, o convite: vamos escolher cinco empresas deste grupo para usar tudo isso por trinta dias, sem custo. Tem interesse? Toque no botão e me conte um pouco da sua empresa. A nossa equipe analisa cada pedido.",
-    legenda: "Agora, o convite: vamos escolher 5 empresas deste grupo para usar tudo isso por 30 dias, sem custo. Tem interesse? Toque no botão e me conte um pouco da sua empresa. A nossa equipe analisa cada pedido.",
+    fala: "Agora, o convite: vamos escolher cinco empresas deste grupo para usar tudo isso por trinta dias, sem custo. Ficou interessado em fazer o teste piloto? Toque abaixo e preencha o formulário. Se a sua empresa for uma das escolhidas, a gente te avisa.",
+    legenda: "Agora, o convite: vamos escolher 5 empresas deste grupo para usar tudo isso por 30 dias, sem custo. Ficou interessado em fazer o teste piloto? Toque abaixo e preencha o formulário. Se a sua empresa for uma das escolhidas, a gente te avisa.",
   },
 ]
 
