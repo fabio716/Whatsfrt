@@ -13,6 +13,9 @@ import { listarCasos, podeConferirSpam } from "@/lib/spamRevisao"
 //  • retornos atrasados: retornos agendados dela que já passaram da hora;
 //  • spam para conferir: só administradores e a Júlia.
 const ESPERA_RESPOSTA_MIN = 5
+// Administrador vê só o urgente: cliente parado na fila há 15 min ou mais (e o
+// spam para conferir). Conversas sem resposta e retornos ficam com cada agente.
+const URGENTE_ADMIN_MIN = 15
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const auth = await requireSession(request)
@@ -53,17 +56,21 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     podeConferirSpam(auth) ? listarCasos().then((l) => l.filter((c) => c.status === "PENDENTE").length).catch(() => 0) : Promise.resolve(0),
   ])
 
+  const admin = auth.role === "ADMIN"
+  const limiteUrgente = agora.getTime() - URGENTE_ADMIN_MIN * 60_000
+  const filaVisivel = admin ? fila.filter((c) => c.waitingAgentSince && c.waitingAgentSince.getTime() <= limiteUrgente) : fila
+  const retornosVisiveis = admin ? [] : retornos
   const limite = agora.getTime() - ESPERA_RESPOSTA_MIN * 60_000
-  const semResposta = minhas
+  const semResposta = admin ? [] : minhas
     .filter((c) => c.messages[0]?.direction === MessageDirection.INBOUND && c.messages[0].createdAt.getTime() <= limite)
     .sort((a, b) => a.messages[0].createdAt.getTime() - b.messages[0].createdAt.getTime())
 
   const minutos = (d: Date | null | undefined) => (d ? Math.max(0, Math.round((agora.getTime() - d.getTime()) / 60_000)) : 0)
 
   return NextResponse.json({
-    atendimento: { total: fila.length, maisAntigoMin: minutos(fila[0]?.waitingAgentSince), contactId: fila[0]?.id ?? null },
+    atendimento: { total: filaVisivel.length, maisAntigoMin: minutos(filaVisivel[0]?.waitingAgentSince), contactId: filaVisivel[0]?.id ?? null },
     resposta: { total: semResposta.length, maisAntigoMin: minutos(semResposta[0]?.messages[0]?.createdAt), contactId: semResposta[0]?.id ?? null },
-    retornos: { total: retornos.length, maisAntigoMin: minutos(retornos[0]?.dueAt), contactId: retornos[0]?.contactId ?? null },
+    retornos: { total: retornosVisiveis.length, maisAntigoMin: minutos(retornosVisiveis[0]?.dueAt), contactId: retornosVisiveis[0]?.contactId ?? null },
     spam,
   })
 }
