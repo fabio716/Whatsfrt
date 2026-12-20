@@ -19,13 +19,14 @@ const MESES_PROVA = [
 ]
 const FONTE_PROVA = "Faturamento online da FRT (site e marketplaces), cada mês de 2026 contra o mesmo mês de 2025. *Dezembro até o dia 20."
 
-const POSES = ["01-aceno", "07-pensando", "03-comemoracao", "10-de-plantao", "08-assistencia-tecnica", "06-apontando-para-baixo", "04-joinha-piscando", "05-ajuda-com-a-meta", "02-coracao", "04-joinha-piscando", "03-comemoracao"]
+const POSES = ["01-aceno", "07-pensando", "03-comemoracao", "10-de-plantao", "04-joinha-piscando", "08-assistencia-tecnica", "06-apontando-para-baixo", "04-joinha-piscando", "05-ajuda-com-a-meta", "02-coracao", "04-joinha-piscando", "03-comemoracao"]
 const TITULOS = [
   "Oi, eu sou o MAX.",
   "Quantos ficaram sem resposta ontem?",
   "",
   "24 horas. Todo dia.",
-  "No site, ele vende e dá suporte.",
+  "No site, ele ajuda a vender.",
+  "Deu defeito? Ele atende.",
   "Prometeu? Vai cumprir.",
   "Você no controle.",
   "Promoção com aprovação.",
@@ -53,7 +54,12 @@ function contar(evento: string) {
   }
 }
 
-export default function ApresentacaoMax({ cenas, whatsapp }: { cenas: Cena[]; whatsapp: string }) {
+// "Quero minha vaga" abre um e-mail pronto para a caixa do MAX Atendimento.
+const EMAIL_VAGA = "frtwhats@frtautomacao.com.br"
+const ASSUNTO_VAGA = "Quero uma vaga no teste do MAX Atendimento"
+const CORPO_VAGA = "Oi, Fabio!\n\nVi a apresentação do MAX Atendimento e quero concorrer a uma das 5 vagas do teste de 30 dias.\n\nEmpresa:\nMeu nome:\nWhatsApp para contato:\n"
+
+export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
   const [iniciado, setIniciado] = useState(false)
   const [indice, setIndice] = useState(0)
   const [pausado, setPausado] = useState(false)
@@ -233,9 +239,7 @@ export default function ApresentacaoMax({ cenas, whatsapp }: { cenas: Cena[]; wh
     document.body.appendChild(s)
   }
 
-  const linkVaga = whatsapp
-    ? `https://wa.me/${whatsapp}?text=${encodeURIComponent("Oi, Fabio! Vi a apresentação do MAX Atendimento e quero concorrer a uma das 5 vagas do teste de 30 dias.")}`
-    : ""
+  const linkVaga = `mailto:${EMAIL_VAGA}?subject=${encodeURIComponent(ASSUNTO_VAGA)}&body=${encodeURIComponent(CORPO_VAGA)}`
 
   return (
     <div className="ma-palco">
@@ -277,13 +281,10 @@ export default function ApresentacaoMax({ cenas, whatsapp }: { cenas: Cena[]; wh
 
           {ultima && (
             <div className="ma-acoes">
-              {linkVaga ? (
-                <a className="ma-botao ma-botao-vaga" href={linkVaga} target="_blank" rel="noopener" onClick={() => contar("vaga")}>
-                  <IconeWhats /> Quero minha vaga
-                </a>
-              ) : (
-                <p className="ma-sem-numero">Quer uma vaga? Responda no grupo que o Fabio fala com você.</p>
-              )}
+              <a className="ma-botao ma-botao-vaga" href={linkVaga} onClick={() => contar("vaga")}>
+                <IconeEmail /> Quero minha vaga
+              </a>
+              <p className="ma-email-vaga">ou escreva para <b>{EMAIL_VAGA}</b></p>
               <button className="ma-botao ma-botao-conversar" onClick={conversarComMax}>Conversar com o MAX agora</button>
               <button className="ma-botao-texto" onClick={repetir}>Assistir de novo</button>
             </div>
@@ -318,9 +319,33 @@ export default function ApresentacaoMax({ cenas, whatsapp }: { cenas: Cena[]; wh
   )
 }
 
+// ─── Cena da assistência técnica: o MAX atende, testa e passa ao técnico ─────
+function VisualSuporte() {
+  const d = (s: number) => ({ ["--d" as string]: `${s}s` })
+  return (
+    <div className="ma-celular ma-suporte">
+      <div className="ma-canais-suporte" style={d(0)}><span>WhatsApp</span><span>Site da empresa</span></div>
+      <p className="ma-bolha ma-cli" style={d(0.3)}>O inversor parou e aparece erro de sobrecorrente.</p>
+      <p className="ma-bolha ma-maxfala" style={d(2.6)}>Vamos resolver! Qual o modelo? Me manda uma foto da etiqueta.</p>
+      <p className="ma-bolha ma-cli ma-foto" style={d(4.6)}><span aria-hidden="true">▣</span> foto da etiqueta</p>
+      <p className="ma-bolha ma-maxfala" style={d(6.2)}>Passo 1: confira o cabo do motor. Passo 2: aumente o tempo de aceleração.</p>
+      <p className="ma-bolha ma-cli ma-opcional" style={d(8.6)}>Fiz os dois e continua.</p>
+      <div className="ma-chamado" style={d(10.4)}>
+        <b>Chamado para o técnico (N2)</b>
+        <span>Inversor 2,2 kW · erro de sobrecorrente</span>
+        <span>Já testado: cabo do motor e aceleração</span>
+        <span className="ma-opcional">Foto da etiqueta anexada</span>
+      </div>
+      <p className="ma-ilustrativo ma-opcional">Conversa ilustrativa</p>
+    </div>
+  )
+}
+
 // ─── Visual de cada cena ─────────────────────────────────────────────────────
 function Visual({ indice }: { indice: number }) {
-  switch (indice) {
+  // Cena 6 (assistência técnica) entrou depois; as seguintes mantêm o visual de antes.
+  if (indice === 5) return <VisualSuporte />
+  switch (indice > 5 ? indice - 1 : indice) {
     case 0:
       return <div className="ma-v-abre"><div className="ma-brilho" /></div>
     case 1:
@@ -436,4 +461,4 @@ function IconeAvancar() { return <svg viewBox="0 0 24 24" width="22" height="22"
 function IconeSom() { return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg> }
 function IconeMudo() { return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg> }
 function IconeEscudo() { return <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg> }
-function IconeWhats() { return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><path d="M9 8.5c.3 2.8 3 5.6 6 6.3l1-1.4-1.8-1-1 .8c-1-.5-2-1.5-2.4-2.5l.8-1-1-1.8z" fill="currentColor" /></svg> }
+function IconeEmail() { return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M4 7l8 6 8-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg> }

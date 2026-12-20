@@ -147,7 +147,6 @@ services:
       ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
       ELEVENLABS_VOZ_ID: ${ELEVENLABS_VOZ_ID:-}
       ELEVENLABS_MODELO: ${ELEVENLABS_MODELO:-}
-      APRESENTACAO_WHATSAPP: ${APRESENTACAO_WHATSAPP:-}
       VOZ_MAX_CARACTERES_DIA: ${VOZ_MAX_CARACTERES_DIA:-}
       # E-mail (SMTP) dos avisos: proposta pedida no site → vendedora e administradores.
       SMTP_HOST: ${SMTP_HOST:-}

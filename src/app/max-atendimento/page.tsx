@@ -5,9 +5,7 @@ import ApresentacaoMax from "./ApresentacaoMax"
 import "./apresentacao.css"
 
 // Página pública: o MAX apresenta o MAX Atendimento, com a voz dele.
-// Não usa login, não guarda dado pessoal. O número do botão "Quero minha vaga"
-// vem de APRESENTACAO_WHATSAPP (com DDI, ex.: 5511999999999); sem ele, o botão
-// vira "responda no grupo".
+// Não usa login, não guarda dado pessoal. "Quero minha vaga" abre um e-mail.
 export const dynamic = "force-dynamic"
 
 const fonteTitulo = Space_Grotesk({ subsets: ["latin"], weight: ["500", "700"], variable: "--ma-fonte-titulo" })
@@ -35,12 +33,10 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#0B1F19" }
 
 export default function PaginaApresentacao() {
-  const numero = (process.env.APRESENTACAO_WHATSAPP || "").replace(/\D/g, "")
   return (
     <main className={`${fonteTitulo.variable} ${fonteTexto.variable} ma-raiz`}>
       <ApresentacaoMax
         cenas={CENAS_APRESENTACAO.map(({ id, legenda }) => ({ id, legenda }))}
-        whatsapp={numero.length >= 12 && numero.length <= 13 ? numero : ""}
       />
     </main>
   )

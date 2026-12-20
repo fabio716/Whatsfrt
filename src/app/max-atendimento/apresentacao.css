@@ -69,7 +69,7 @@
 .ma-max { object-fit: contain; pointer-events: none; }
 .ma-cena > .ma-max { position: absolute; right: -6px; top: -4px; width: 112px; height: 112px; animation: ma-surge 0.7s ease-out both; }
 .ma-cena > .ma-max-1 { position: absolute; left: 50%; right: auto; top: 50%; width: 250px; height: 250px; transform: translate(-50%, -46%); animation: ma-surge-centro 0.8s ease-out both; }
-.ma-cena > .ma-max-11 { position: absolute; left: 50%; right: auto; top: 46%; width: 200px; height: 200px; transform: translate(-50%, -50%); animation: ma-surge-centro 0.8s ease-out both; }
+.ma-cena > .ma-max-12 { position: absolute; left: 50%; right: auto; top: 46%; width: 200px; height: 200px; transform: translate(-50%, -50%); animation: ma-surge-centro 0.8s ease-out both; }
 .ma-v-abre, .ma-v-convite { position: absolute; inset: 0; }
 
 /* Bolhas */
@@ -206,7 +206,8 @@
 .ma-botao-vaga { background: var(--ma-verde); color: var(--ma-noite); box-shadow: 0 0 0 0 rgba(43, 227, 138, 0.55); animation: ma-chama 1.8s ease-out infinite; }
 .ma-botao-conversar { background: var(--ma-noite2) !important; border: 1px solid var(--ma-verde) !important; color: var(--ma-verde) !important; }
 .ma-botao-texto { align-self: center; font-size: 14px; color: var(--ma-suave) !important; text-decoration: underline; padding: 4px 8px !important; }
-.ma-sem-numero { margin: 0; text-align: center; padding: 14px; border-radius: 16px; background: var(--ma-noite2); border: 1px solid var(--ma-verde); font-weight: 600; font-size: 16px; }
+.ma-email-vaga { margin: -4px 0 0; text-align: center; font-size: 13px; color: var(--ma-suave); word-break: break-all; }
+.ma-email-vaga b { color: var(--ma-claro); font-weight: 600; }
 
 /* Legenda */
 .ma-legenda { min-height: 92px; display: flex; align-items: flex-end; padding: 6px 0 8px; }
@@ -223,11 +224,28 @@
 .ma-cc { font-family: var(--ma-fonte-titulo), sans-serif; font-weight: 700; font-size: 15px; border: 2px solid currentColor; border-radius: 6px; padding: 1px 5px; }
 
 /* Telas baixas (navegador do WhatsApp com barras): compacta. */
+/* Assistência técnica */
+.ma-suporte { gap: 6px; padding: 12px; }
+.ma-canais-suporte { display: flex; gap: 6px; animation: ma-aparece 0.4s ease-out both; }
+.ma-canais-suporte span { padding: 3px 10px; border-radius: 999px; background: var(--ma-noite); color: var(--ma-verde); font-size: 12px; font-weight: 700; }
+.ma-suporte .ma-bolha { font-size: 14px; padding: 8px 12px; }
+.ma-foto { font-style: italic; opacity: 0.85; }
+.ma-suporte .ma-ilustrativo { color: #4a5e56; text-align: right; }
+.ma-chamado {
+  margin-top: 4px; padding: 10px 12px; border-radius: 14px; background: #fff4e0; color: #4a3200; border-left: 4px solid #e6a100;
+  display: flex; flex-direction: column; gap: 2px; font-size: 13px;
+  animation: ma-sobe 0.5s ease-out both; animation-delay: var(--d, 0s);
+}
+.ma-chamado b { font-size: 14px; }
+
 @media (max-height: 700px) {
+  .ma-suporte .ma-foto, .ma-suporte .ma-opcional { display: none; }
+  .ma-chamado { font-size: 12px; padding: 8px 10px; }
+  .ma-suporte .ma-bolha { font-size: 13px; padding: 6px 10px; }
   .ma-titulo { font-size: 25px; min-height: 54px; }
-  .ma-cena > .ma-max:not(.ma-max-1):not(.ma-max-11) { width: 92px; height: 92px; }
+  .ma-cena > .ma-max:not(.ma-max-1):not(.ma-max-12) { width: 92px; height: 92px; }
   .ma-cena > .ma-max-1 { width: 200px; height: 200px; }
-  .ma-cena > .ma-max-11 { top: 58%; width: 130px; height: 130px; }
+  .ma-cena > .ma-max-12 { top: 58%; width: 130px; height: 130px; }
   .ma-recursos { gap: 5px; }
   .ma-recurso { padding: 5px 9px; font-size: 12px; }
   .ma-recurso:nth-child(n+13):not(.ma-recurso-extra) { display: none; }
