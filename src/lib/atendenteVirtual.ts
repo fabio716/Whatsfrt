@@ -15,6 +15,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 import Anthropic from "@anthropic-ai/sdk"
 import { foraDoAlmoco } from "@/lib/almoco"
+import { chaveSpam, exemplosSpamParaIa, registrarSpam } from "@/lib/spamRevisao"
 import { randomUUID } from "node:crypto"
 import { prisma } from "@/lib/prisma"
 import { redis } from "@/lib/redis"
@@ -356,6 +357,8 @@ async function perguntarIa(dados: {
   figurinhas?: string
   // MAX ligado: o mesmo jeito do MAX do site (persona, venda, acolhimento, ofertas). Prevalece sobre REGRAS.
   jeitoMax?: string
+  // Casos de spam conferidos pela equipe (exemplos do que é e do que não é spam).
+  exemplosSpam?: string
 }): Promise<SaidaIa | null> {
   const client = new Anthropic()
   const response = await client.beta.messages.create({
@@ -367,6 +370,7 @@ async function perguntarIa(dados: {
       { type: "text", text: REGRAS },
       { type: "text", text: FATOS_PRODUTOS },
       ...(dados.jeitoMax ? [{ type: "text" as const, text: dados.jeitoMax }] : []),
+      ...(dados.exemplosSpam ? [{ type: "text" as const, text: dados.exemplosSpam }] : []),
       {
         type: "text",
         text: dados.precos || "PREÇOS DO SITE: (lista indisponível no momento — não informe preço; ofereça o retorno da vendedora)",
@@ -634,11 +638,9 @@ async function donoDoSetor(setor: string, contactId: string, preferido?: string 
 
 // ── Spam (propaganda, golpe, bolão…) ── uma frase fixa, conversa encerrada, sem dono e sem
 // retorno. O número fica marcado por 30 dias: fora do horário, as próximas mensagens nem passam pela IA.
-const chaveSpam = (contactId: string) => `av:spam:${contactId}`
-
 const AVISO_SPAM = "Olá! Este canal é somente para atendimento da FRT Automação. Esta conversa foi encerrada."
 
-async function encerrarSpam(contactId: string, whatsappId: string, resumo: string): Promise<void> {
+async function encerrarSpam(contactId: string, whatsappId: string, nome: string, texto: string, resumo: string): Promise<void> {
   await redis.setex(chaveSpam(contactId), 30 * 24 * 60 * 60, new Date().toISOString())
   // Uma frase fixa, uma vez só (as próximas mensagens do número ficam sem resposta).
   const envio = await sendText(whatsappId, AVISO_SPAM).catch(() => null)
@@ -655,6 +657,8 @@ async function encerrarSpam(contactId: string, whatsappId: string, resumo: strin
     where: { contactId, doneAt: null, note: { startsWith: MARCA_RETORNO } },
     data: { doneAt: new Date(), relato: "Spam: encerrado automaticamente pelo MAX." },
   })
+  // Vai para a lista de conferência (administrador e Júlia confirmam ou desfazem).
+  await registrarSpam({ contactId, nome, numero: whatsappId, texto, resumo }).catch((e: unknown) => console.error("[atendenteVirtual] caso de spam não registrado:", e instanceof Error ? e.message : e))
   console.warn(`[atendenteVirtual] spam encerrado com aviso (${contactId})${resumo ? `: ${resumo.slice(0, 120)}` : ""}`)
 }
 
@@ -787,12 +791,14 @@ ${blocoOfertas(ofertasMax)}`
     vendedoras: periodo === "FERIAS" ? [] : vendedoras.map((v) => v.name),
     ...(maxLigado ? { figurinhas: instrucaoParaIa(cfgMax) } : {}),
     ...(jeitoMax ? { jeitoMax } : {}),
+    exemplosSpam: await exemplosSpamParaIa().catch(() => ""),
   })
   if (!saida) return desistiu("a IA não devolveu resposta válida (vazia, recusada ou fora do formato)")
   if (saida.setor === "SPAM") {
     // Só número que a equipe nunca atendeu: cliente conhecido mandando corrente segue normal.
     if (contato.assignedUserId || contato.lastAgentUserId) return desistiu("a IA achou spam, mas o contato já foi atendido pela equipe")
-    await encerrarSpam(contactId, contato.whatsappId, saida.resumo)
+    const ultimas = mensagens.filter((m) => m.direction === MessageDirection.INBOUND).slice(-3).map((m) => m.body.trim()).filter(Boolean).join(" / ")
+    await encerrarSpam(contactId, contato.whatsappId, contato.name, ultimas || "(sem texto)", saida.resumo)
     return true
   }
   // A oferta para fechar agora vale uma vez por cliente: entregou o código, fica marcado.

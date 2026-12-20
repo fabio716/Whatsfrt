@@ -8,6 +8,7 @@ import VersaoNova from "./VersaoNova"
 import Novidades from "./Novidades"
 import RetornosObrigatorio from "./RetornosObrigatorio"
 import AlarmeRetorno from "./AlarmeRetorno"
+import SpamConferencia from "./SpamConferencia"
 import GerenteAlerta from "./GerenteAlerta"
 import TarefaAlerta from "./TarefaAlerta"
 import AvisoAlerta from "./AvisoAlerta"
@@ -74,6 +75,7 @@ export default function AdminShell({
       <TreinamentoMeta />
       <RetornosObrigatorio />
       <AlarmeRetorno />
+      <SpamConferencia />
       <GerenteAlerta />
       <TarefaAlerta />
       <AvisoAlerta />
