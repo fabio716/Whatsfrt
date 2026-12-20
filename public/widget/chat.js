@@ -596,6 +596,7 @@
     })
     setTimeout(function () { campo.focus() }, 50)
   }
+  window.frtMaxAbrir = function () { if (ligado && !aberto) abrir() }
   function fecharJanela() { pararFala(); tirarAdereco(); aberto = false; janela.style.display = "none"; palco.style.display = "none"; lancador.style.display = "flex" }
 
   function armarSilencio() {
@@ -921,6 +922,9 @@
       if (!ligado) return
       botaoMax.style.display = "block"
       if (EQUIPE) { prepararEquipe(info); return }
+      // P\u00e1gina da apresenta\u00e7\u00e3o (/max-atendimento): o MAX s\u00f3 \u00e9 carregado quando o visitante
+      // pede para conversar, e j\u00e1 abre com a janela aberta.
+      if (script && script.getAttribute("data-abrir") === "1") { guardar("frtMaxEntrada", hoje()); abrir() }
       armarParado()
       setInterval(function () { if (!aberto) { pose = (pose + 1) % POSES.length; trocarPose(POSES[pose]); pular() } }, 15000)
       // O MAX entra na tela: uma vez por dia, depois de alguns segundos na p\u00e1gina.
