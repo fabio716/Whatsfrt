@@ -55,8 +55,8 @@ const CENAS_BASE: { fala: string; legenda?: string }[] = [
     legenda: "São mais de 30 recursos. Olha alguns, um em cada tela. E o que for específico do seu negócio, a gente personaliza.",
   },
   {
-    fala: "Agora, o convite: vamos escolher cinco empresas deste grupo para usar tudo isso por trinta dias, sem custo. Ficou interessado em fazer o teste piloto? Toque abaixo e preencha o formulário. Se a sua empresa for uma das escolhidas, a gente te avisa.",
-    legenda: "Agora, o convite: vamos escolher 5 empresas deste grupo para usar tudo isso por 30 dias, sem custo. Ficou interessado em fazer o teste piloto? Toque abaixo e preencha o formulário. Se a sua empresa for uma das escolhidas, a gente te avisa.",
+    fala: "Agora, o convite: vamos escolher cinco empresas deste grupo para usar tudo isso por trinta dias, sem custo. Ficou interessado em fazer o teste piloto? Toque abaixo e preencha o formulário. Se a sua empresa for uma das escolhidas, nós, da FRT, falamos com você.",
+    legenda: "Agora, o convite: vamos escolher 5 empresas deste grupo para usar tudo isso por 30 dias, sem custo. Ficou interessado em fazer o teste piloto? Toque abaixo e preencha o formulário. Se a sua empresa for uma das escolhidas, nós, da FRT, falamos com você.",
   },
 ]
 

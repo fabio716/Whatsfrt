@@ -53,7 +53,7 @@ export default function FormInteresse({ onFechar, onEnviado }: { onFechar: () =>
           <div className="ma-form-ok">
             <img src="/max/animated/03-comemoracao.webp" alt="" aria-hidden="true" />
             <h2 id="ma-form-titulo">Recebido!</h2>
-            <p>Se a sua empresa for uma das escolhidas para o teste piloto, a gente te avisa pelo WhatsApp.</p>
+            <p>Se a sua empresa for uma das escolhidas para o teste piloto, nós, da FRT, falamos com você pelo WhatsApp.</p>
             <button type="button" className="ma-botao ma-botao-vaga" onClick={onFechar}>Fechar</button>
           </div>
         ) : (

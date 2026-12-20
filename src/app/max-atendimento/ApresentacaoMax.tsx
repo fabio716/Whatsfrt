@@ -312,7 +312,7 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
           {ultima && (
             <div className="ma-acoes">
               {interesseEnviado
-                ? <p className="ma-enviado">Pedido enviado ✓ Se for escolhida, avisamos você.</p>
+                ? <p className="ma-enviado">Pedido enviado ✓ Se for escolhida, a FRT fala com você.</p>
                 : <button className="ma-botao ma-botao-vaga" onClick={abrirFormulario}>Tenho interesse</button>}
             </div>
           )}

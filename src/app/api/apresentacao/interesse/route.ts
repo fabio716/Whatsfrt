@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { redis } from "@/lib/redis"
 import { checkRateLimit } from "@/lib/rateLimit"
-import { enviarEmail } from "@/lib/email"
+import { emailConfigurado, enviarEmail } from "@/lib/email"
 
 // "Tenho interesse" da apresentação pública /max-atendimento.
 // Chega por e-mail na caixa do MAX Atendimento e fica guardado no Redis
@@ -68,6 +68,7 @@ export async function POST(req: NextRequest) {
     guardou = false
   }
   const mandou = await enviarEmail([DESTINO], `MAX Atendimento: interesse de ${d.empresa}`, texto).catch(() => false)
+  if (!mandou) console.warn(`[APRESENTACAO] interesse recebido (guardado: ${guardou ? "sim" : "não"}), mas o e-mail não saiu: ${emailConfigurado() ? "falha no envio (ver [EMAIL])" : "SMTP não configurado no servidor"}`)
   if (!guardou && !mandou) return erro("Não consegui enviar agora. Tente de novo em instantes.", 500)
   return NextResponse.json({ ok: true })
 }
