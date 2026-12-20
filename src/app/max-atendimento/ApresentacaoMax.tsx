@@ -40,13 +40,14 @@ const TITULOS = [
 
 // O MAX reage em cada cena: em certo ponto da fala (0 a 1) ele troca de pose,
 // fala um balão e, quando é o caso, veste a camisa do time do cliente.
-type Momento = { f: number; pose?: string; balao?: string; camisa?: boolean }
+// destaque: o MAX vem para a frente da tela (ex.: quando fala da camisa).
+type Momento = { f: number; pose?: string; balao?: string; camisa?: boolean; destaque?: boolean }
 const MOMENTOS: Momento[][] = [
   [{ f: 0, balao: "Oi! 👋" }, { f: 0.62, pose: "04-joinha-piscando", balao: "Som ligado?" }],
   [{ f: 0, balao: "Hmm…" }, { f: 0.55, pose: "09-desculpas", balao: "Esse foi embora." }],
   [{ f: 0, balao: "Olha isso!" }, { f: 0.72, pose: "05-ajuda-com-a-meta", balao: "Eu tenho meta! 🎯" }],
   [{ f: 0, balao: "De plantão." }, { f: 0.6, balao: "Domingo também!" }],
-  [{ f: 0, balao: "Posso ajudar?" }, { f: 0.36, pose: "03-comemoracao", balao: "Vesti a camisa! ⚽", camisa: true }, { f: 0.72, pose: "04-joinha-piscando", balao: "Venda feita!", camisa: true }],
+  [{ f: 0, balao: "Posso ajudar?" }, { f: 0.33, pose: "02-coracao", balao: "Cupom e frete grátis!" }, { f: 0.55, pose: "03-comemoracao", balao: "Vesti a camisa! ⚽", camisa: true, destaque: true }, { f: 0.74, pose: "04-joinha-piscando", balao: "Venda feita!", camisa: true }],
   [{ f: 0, balao: "Deixa comigo." }, { f: 0.72, pose: "04-joinha-piscando", balao: "Técnico avisado!" }],
   [{ f: 0, balao: "Olha o horário!" }, { f: 0.55, pose: "07-pensando", balao: "Carla, e o Marcos?" }],
   [{ f: 0, balao: "Tudo sob controle." }, { f: 0.6, pose: "10-de-plantao", balao: "Resumo às 18h." }],
@@ -54,7 +55,7 @@ const MOMENTOS: Momento[][] = [
   [{ f: 0, balao: "Número protegido." }, { f: 0.6, pose: "04-joinha-piscando", balao: "Tudo no oficial." }],
   [
     { f: 0, balao: "Olha só!" },
-    ...RECURSOS_MONTAGEM.map((r, i) => ({ f: Math.max(0.01, MARCAS_RECURSOS[i] - 0.012), pose: r.pose, camisa: !!r.camisa })),
+    ...RECURSOS_MONTAGEM.map((r, i) => ({ f: Math.max(0.01, MARCAS_RECURSOS[i] - 0.012), pose: r.pose, camisa: !!r.camisa, destaque: !!r.camisa })),
     { f: MARCAS_RECURSOS[RECURSOS_MONTAGEM.length] - 0.01, pose: "03-comemoracao", balao: "Do seu jeito!", camisa: false },
   ],
   [{ f: 0, balao: "Vamos juntos?" }, { f: 0.62, pose: "06-apontando-para-baixo", balao: "É logo aqui embaixo!" }],
@@ -67,7 +68,7 @@ function estadoDoMax(indice: number, m: number) {
     if (lista[k].pose) p = lista[k].pose!
     if (lista[k].camisa !== undefined) camisa = lista[k].camisa!
   }
-  return { pose: p, camisa, balao: lista[m]?.balao }
+  return { pose: p, camisa, balao: lista[m]?.balao, destaque: !!lista[m]?.destaque }
 }
 
 const pose = (nome: string) => `/max/animated/${nome}.webp`
@@ -303,11 +304,12 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
             <div className="ma-visual">
               <Visual indice={indice} momento={momento} />
             </div>
-            <div className={`ma-max ma-max-${indice + 1}`} aria-hidden="true">
+            {max.destaque && <div className="ma-foco" aria-hidden="true" />}
+            <div className={`ma-max ma-max-${indice + 1} ${max.destaque ? "ma-max-destaque" : ""}`} aria-hidden="true">
               <img src={pose(max.pose)} alt="" />
               {max.camisa && <CamisaDoTime pose={max.pose} />}
             </div>
-            {max.balao && <p key={`${indice}-${momento}`} className={`ma-balao ma-balao-${indice + 1}`}>{max.balao}</p>}
+            {max.balao && <p key={`${indice}-${momento}`} className={`ma-balao ma-balao-${indice + 1} ${max.destaque ? "ma-balao-destaque" : ""}`}>{max.balao}</p>}
           </div>
 
           {ultima && (
@@ -481,8 +483,9 @@ function Visual({ indice, momento }: { indice: number; momento: number }) {
           </div>
           <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "0.6s" }}>Serve para motor de 3 cv?</p>
           <p className="ma-bolha ma-maxfala" style={{ ["--d" as string]: "1.8s" }}>Serve sim! Te mando o passo a passo da ligação.</p>
-          <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "4.4s" }}>Fechado! E vai Brasil, hein? 😄</p>
-          <span className="ma-botao-produto" style={{ ["--d" as string]: "9s" }}>Comprar</span>
+          <p className="ma-bolha ma-maxfala ma-cupom" style={{ ["--d" as string]: "4.6s" }}>E toma um cupom de 5% 🎟️ com frete grátis!</p>
+          <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "8s" }}>Fechado! E vai Brasil, hein? 😄</p>
+          <span className="ma-botao-produto" style={{ ["--d" as string]: "11s" }}>Comprar</span>
         </div>
       )
     case 5:

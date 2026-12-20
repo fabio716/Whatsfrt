@@ -41,7 +41,7 @@ const CENAS_BASE: { fala: string; legenda?: string }[] = [
     fala: "Eu atendo vinte e quatro horas, no WhatsApp e no site. De madrugada, no domingo, no feriado.",
     legenda: "Eu atendo 24 horas, no WhatsApp e no site. De madrugada, no domingo, no feriado.",
   },
-  { fala: "No site, eu ajudo o cliente a escolher o produto certo e tiro a dúvida na hora. Se o papo esquentar, eu até visto a camisa do time dele. Tudo para garantir a venda! Na sua empresa, eu aprendo o seu catálogo, do seu jeito." },
+  { fala: "No site, eu ajudo o cliente a escolher o produto certo e tiro a dúvida na hora. Mando cupom, ofereço frete grátis e, se o papo esquentar, até visto a camisa do time dele. Tudo para garantir a venda! Na sua empresa, eu aprendo o seu catálogo, do seu jeito." },
   { fala: "E quando o cliente precisa de suporte técnico, no WhatsApp ou no site, eu atendo. Pergunto o modelo, peço a foto e passo o passo a passo. Se não resolver, chamo o técnico com o caso já resumido. Ninguém precisa perguntar tudo de novo." },
   { fala: "Mas o meu trabalho mais importante é com a sua equipe. Prometeu retorno às duas? Eu marco. Passou da hora? Eu cobro. O que está parado pisca na tela." },
   { fala: "E você não precisa morar no WhatsApp. Vê a equipe ao vivo, recebe o resumo do dia e só é chamado no que é urgente." },
