@@ -31,7 +31,7 @@ const TITULOS = [
   "Suporte técnico? Ele atende.",
   "Prometeu? Vai cumprir.",
   "Você no controle.",
-  "Promoção com aprovação.",
+  "Marketing? Só com o seu ok.",
   "Oficial e seguro.",
   "+30 recursos.",
   "5 empresas. 30 dias. Sem custo.",
@@ -49,7 +49,7 @@ const MOMENTOS: Momento[][] = [
   [{ f: 0, balao: "Deixa comigo." }, { f: 0.72, pose: "04-joinha-piscando", balao: "Técnico avisado!" }],
   [{ f: 0, balao: "Olha o horário!" }, { f: 0.55, pose: "07-pensando", balao: "Carla, e o Marcos?" }],
   [{ f: 0, balao: "Tudo sob controle." }, { f: 0.6, pose: "10-de-plantao", balao: "Resumo às 18h." }],
-  [{ f: 0, balao: "Custo antes de enviar." }, { f: 0.6, pose: "04-joinha-piscando", balao: "Aprovado!" }],
+  [{ f: 0, balao: "Calma!" }, { f: 0.22, balao: "Custo antes de enviar." }, { f: 0.6, pose: "04-joinha-piscando", balao: "Aprovado!" }],
   [{ f: 0, balao: "Número protegido." }, { f: 0.6, pose: "04-joinha-piscando", balao: "Tudo no oficial." }],
   [
     { f: 0, balao: "Olha só!" },

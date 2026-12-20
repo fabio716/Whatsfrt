@@ -50,7 +50,7 @@ const CENAS_BASE: { fala: string; legenda?: string }[] = [
   { fala: "E quando o cliente precisa de suporte técnico, no WhatsApp ou no site, eu atendo. Pergunto o modelo, peço a foto e passo o passo a passo. Se não resolver, chamo o técnico com o caso já resumido. Ninguém precisa perguntar tudo de novo." },
   { fala: "Mas o meu trabalho mais importante é com a sua equipe. Prometeu retorno às duas? Eu marco. Passou da hora? Eu cobro. O que está parado pisca na tela." },
   { fala: "E você não precisa morar no WhatsApp. Vê a equipe ao vivo, recebe o resumo do dia e só é chamado no que é urgente." },
-  { fala: "Promoção, ninguém dispara para todo mundo. A equipe monta, você vê o custo e aprova. Só vai para quem já conversou com a empresa. Sem fatura surpresa e sem número bloqueado." },
+  { fala: "E o marketing, a lista de transmissão? Calma: nada é enviado sem você aprovar o custo antes. A equipe monta, você vê quanto vai custar e aprova. Só vai para quem já conversou com a empresa. Sem fatura surpresa e sem número bloqueado." },
   {
     fala: "Tudo na conexão oficial do WhatsApp, dentro das regras da Meta e da lei de proteção de dados.",
     legenda: "Tudo na conexão oficial do WhatsApp, dentro das regras da Meta e da LGPD.",
