@@ -1,6 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import { MARCAS_RECURSOS, RECURSOS_MONTAGEM } from "@/lib/apresentacaoMax"
+import FormInteresse from "./FormInteresse"
 
 // ═══════════════════════════════════════════════════════════════════════════
 // O MAX apresenta o MAX Atendimento: cenas curtas, o MAX animado, a voz dele
@@ -10,7 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 // Telas e números das cenas 6 a 8 são ILUSTRATIVOS (nomes e valores fictícios).
 // ═══════════════════════════════════════════════════════════════════════════
 
-type Cena = { id: string; legenda: string }
+type Cena = { id: string; legenda: string; letras: number }
 
 // Números reais da prova (painel de vendas da FRT). Atualizar antes do lançamento.
 const MESES_PROVA = [
@@ -34,11 +36,38 @@ const TITULOS = [
   "+30 recursos.",
   "5 empresas. 30 dias. Sem custo.",
 ]
-const RECURSOS = [
-  "Retorno com alarme", "Gerente virtual", "Faixa do que está parado", "Fila por setor", "Equipe ao vivo", "Tarefas com feedback",
-  "Avisos com ciência", "MAX no site", "MAX no WhatsApp 24h", "Suporte técnico N1 e N2", "Copiloto do atendente", "Ofertas e cupons",
-  "Transmissão aprovada", "Custo previsto", "Relatório do dia", "Métricas", "Avaliações", "URA por setor", "Conferência de spam", "Treinamento",
+
+// O MAX reage em cada cena: em certo ponto da fala (0 a 1) ele troca de pose,
+// fala um balão e, quando é o caso, veste a camisa do time do cliente.
+type Momento = { f: number; pose?: string; balao?: string; camisa?: boolean }
+const MOMENTOS: Momento[][] = [
+  [{ f: 0, balao: "Oi! 👋" }, { f: 0.62, pose: "04-joinha-piscando", balao: "Som ligado?" }],
+  [{ f: 0, balao: "Hmm…" }, { f: 0.55, pose: "09-desculpas", balao: "Esse foi embora." }],
+  [{ f: 0, balao: "Olha isso!" }, { f: 0.72, pose: "05-ajuda-com-a-meta", balao: "Eu tenho meta! 🎯" }],
+  [{ f: 0, balao: "De plantão." }, { f: 0.6, balao: "Domingo também!" }],
+  [{ f: 0, balao: "Posso ajudar?" }, { f: 0.36, pose: "03-comemoracao", balao: "Vesti a camisa! ⚽", camisa: true }, { f: 0.72, pose: "04-joinha-piscando", balao: "Venda feita!", camisa: true }],
+  [{ f: 0, balao: "Deixa comigo." }, { f: 0.72, pose: "04-joinha-piscando", balao: "Técnico avisado!" }],
+  [{ f: 0, balao: "Olha o horário!" }, { f: 0.55, pose: "07-pensando", balao: "Carla, e o Marcos?" }],
+  [{ f: 0, balao: "Tudo sob controle." }, { f: 0.6, pose: "10-de-plantao", balao: "Resumo às 18h." }],
+  [{ f: 0, balao: "Custo antes de enviar." }, { f: 0.6, pose: "04-joinha-piscando", balao: "Aprovado!" }],
+  [{ f: 0, balao: "Número protegido." }, { f: 0.6, pose: "04-joinha-piscando", balao: "Tudo no oficial." }],
+  [
+    { f: 0, balao: "Olha só!" },
+    ...RECURSOS_MONTAGEM.map((r, i) => ({ f: Math.max(0.01, MARCAS_RECURSOS[i] - 0.012), pose: r.pose, camisa: !!r.camisa })),
+    { f: MARCAS_RECURSOS[RECURSOS_MONTAGEM.length] - 0.01, pose: "03-comemoracao", balao: "Do seu jeito!", camisa: false },
+  ],
+  [{ f: 0, balao: "Vamos juntos?" }],
 ]
+// Pose, camisa e balão em vigor no momento m da cena.
+function estadoDoMax(indice: number, m: number) {
+  let p = POSES[indice], camisa = false
+  const lista = MOMENTOS[indice] ?? []
+  for (let k = 0; k <= m && k < lista.length; k++) {
+    if (lista[k].pose) p = lista[k].pose!
+    if (lista[k].camisa !== undefined) camisa = lista[k].camisa!
+  }
+  return { pose: p, camisa, balao: lista[m]?.balao }
+}
 
 const pose = (nome: string) => `/max/animated/${nome}.webp`
 const urlVoz = (id: string) => `/api/site/voz?id=${encodeURIComponent(id)}`
@@ -54,10 +83,6 @@ function contar(evento: string) {
   }
 }
 
-// "Quero minha vaga" abre um e-mail pronto para a caixa do MAX Atendimento.
-const EMAIL_VAGA = "frtwhats@frtautomacao.com.br"
-const ASSUNTO_VAGA = "Quero uma vaga no teste do MAX Atendimento"
-const CORPO_VAGA = "Oi, Fabio!\n\nVi a apresentação do MAX Atendimento e quero concorrer a uma das 5 vagas do teste de 30 dias.\n\nEmpresa:\nMeu nome:\nWhatsApp para contato:\n"
 
 export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
   const [iniciado, setIniciado] = useState(false)
@@ -67,6 +92,9 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
   const [somLigado, setSomLigado] = useState(true)
   const [palavras, setPalavras] = useState(0)
   const [cenaAcabou, setCenaAcabou] = useState(false)
+  const [momento, setMomento] = useState(0)
+  const [formAberto, setFormAberto] = useState(false)
+  const [interesseEnviado, setInteresseEnviado] = useState(false)
 
   const audio = useRef<HTMLAudioElement | null>(null)
   const barra = useRef<HTMLDivElement | null>(null)
@@ -85,7 +113,7 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
 
   const usarRelogio = useCallback((i: number) => {
     modo.current = "relogio"
-    const letras = cenas[i].legenda.length
+    const letras = cenas[i].letras // tamanho da FALA (a dos recursos é bem maior que a legenda)
     relogio.current = { inicio: performance.now(), acumulado: 0, duracao: Math.max(5000, letras * 62) }
   }, [cenas])
 
@@ -111,6 +139,7 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
     indiceRef.current = i
     setIndice(i)
     setPalavras(0)
+    setMomento(0)
     setCenaAcabou(false)
     contar(`viu-${cenas[i].id}`)
     const a = audio.current
@@ -144,6 +173,7 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
     if (!iniciado) return
     let quadro = 0
     let ultimaContagem = -1
+    let ultimoMomento = -1
     const passo = () => {
       const i = indiceRef.current
       let p = 0
@@ -169,6 +199,10 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
       const n = cenas[i].legenda.split(" ").length
       const visiveis = Math.min(n, Math.ceil(p * 1.12 * n))
       if (visiveis !== ultimaContagem) { ultimaContagem = visiveis; setPalavras((v) => Math.max(v, visiveis)) }
+      const lista = MOMENTOS[i] ?? []
+      let m = 0
+      for (let k = 0; k < lista.length; k++) if (lista[k].f <= p) m = k
+      if (m !== ultimoMomento) { ultimoMomento = m; setMomento((v) => (indiceRef.current === i ? Math.max(v, m) : m)) }
       quadro = requestAnimationFrame(passo)
     }
     quadro = requestAnimationFrame(passo)
@@ -190,6 +224,11 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
 
   function comecar() {
     contar("comecou")
+    // Baixa todas as poses de uma vez: a troca de pose no meio da fala fica instantânea.
+    for (const nome of new Set([...POSES, ...MOMENTOS.flat().map((m) => m.pose).filter(Boolean) as string[]])) {
+      const img = new Image()
+      img.src = pose(nome)
+    }
     setIniciado(true)
     pausadoRef.current = false
     setPausado(false)
@@ -218,28 +257,15 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
     if (audio.current) audio.current.muted = !ligar
   }
 
-  function repetir() {
-    contar("repetiu")
-    fimContado.current = false
-    pausadoRef.current = false
-    setPausado(false)
-    irPara(0)
+  function abrirFormulario() {
+    contar("interesse")
+    pausadoRef.current = true
+    setPausado(true)
+    audio.current?.pause()
+    setFormAberto(true)
   }
 
-  function conversarComMax() {
-    contar("conversa")
-    if (audio.current) audio.current.pause()
-    const w = window as unknown as { frtMaxAbrir?: () => void }
-    if (w.frtMaxAbrir) { w.frtMaxAbrir(); return }
-    if (document.querySelector('script[src*="/widget/chat.js"]')) return
-    const s = document.createElement("script")
-    s.src = "/widget/chat.js"
-    s.async = true
-    s.setAttribute("data-abrir", "1")
-    document.body.appendChild(s)
-  }
-
-  const linkVaga = `mailto:${EMAIL_VAGA}?subject=${encodeURIComponent(ASSUNTO_VAGA)}&body=${encodeURIComponent(CORPO_VAGA)}`
+  const max = estadoDoMax(indice, momento)
 
   return (
     <div className="ma-palco">
@@ -274,19 +300,20 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
           <div className="ma-cena" key={indice}>
             {TITULOS[indice] && <h2 className={`ma-titulo ${ultima ? "ma-titulo-convite" : ""}`}>{TITULOS[indice]}</h2>}
             <div className="ma-visual">
-              <Visual indice={indice} />
+              <Visual indice={indice} momento={momento} />
             </div>
-            <img className={`ma-max ma-max-${indice + 1}`} src={pose(POSES[indice])} alt="" aria-hidden="true" />
+            <div className={`ma-max ma-max-${indice + 1}`} aria-hidden="true">
+              <img src={pose(max.pose)} alt="" />
+              {max.camisa && <CamisaDoTime pose={max.pose} />}
+            </div>
+            {max.balao && <p key={`${indice}-${momento}`} className={`ma-balao ma-balao-${indice + 1}`}>{max.balao}</p>}
           </div>
 
           {ultima && (
             <div className="ma-acoes">
-              <a className="ma-botao ma-botao-vaga" href={linkVaga} onClick={() => contar("vaga")}>
-                <IconeEmail /> Quero minha vaga
-              </a>
-              <p className="ma-email-vaga">ou escreva para <b>{EMAIL_VAGA}</b></p>
-              <button className="ma-botao ma-botao-conversar" onClick={conversarComMax}>Conversar com o MAX agora</button>
-              <button className="ma-botao-texto" onClick={repetir}>Assistir de novo</button>
+              {interesseEnviado
+                ? <p className="ma-enviado">Pedido enviado ✓ O Fabio fala com você.</p>
+                : <button className="ma-botao ma-botao-vaga" onClick={abrirFormulario}>Tenho interesse</button>}
             </div>
           )}
 
@@ -299,6 +326,8 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
               </p>
             </div>
           )}
+
+          {formAberto && <FormInteresse onFechar={() => setFormAberto(false)} onEnviado={() => { contar("enviou"); setInteresseEnviado(true) }} />}
 
           <div className="ma-controles">
             <button onClick={() => irPara(indice - 1)} disabled={indice === 0} aria-label="Cena anterior"><IconeVoltar /></button>
@@ -316,6 +345,63 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
         </>
       )}
     </div>
+  )
+}
+
+// ─── Cena dos recursos: um por tela, entrando quando o MAX diz o nome ─────────
+function VisualRecursos({ momento }: { momento: number }) {
+  const n = RECURSOS_MONTAGEM.length
+  if (momento === 0) {
+    return (
+      <div className="ma-montagem">
+        <div className="ma-mont-card ma-mont-abre" key="abre"><b>30+</b><span>recursos, um em cada tela</span></div>
+      </div>
+    )
+  }
+  if (momento > n) {
+    return (
+      <div className="ma-montagem">
+        <div className="ma-mont-card ma-mont-extra" key="extra"><b>+</b><span>o que a sua empresa precisar</span></div>
+      </div>
+    )
+  }
+  const r = RECURSOS_MONTAGEM[momento - 1]
+  return (
+    <div className="ma-montagem">
+      <div className="ma-mont-card" key={r.titulo}>
+        <span className="ma-mont-icone" aria-hidden="true">{r.icone}</span>
+        <b>{r.titulo}</b>
+        <span>{r.linha}</span>
+      </div>
+      <div className="ma-mont-pontos" aria-hidden="true">
+        {RECURSOS_MONTAGEM.map((x, i) => <i key={x.titulo} className={i < momento ? "ma-feito" : ""} />)}
+      </div>
+    </div>
+  )
+}
+
+// ─── Camisa do time vestida no MAX (o mesmo desenho do chat do site) ─────────
+// Na demonstração é a da Seleção: une todo mundo e não tem rival no grupo.
+// Posição do tronco em cada pose (imagens 512×512): [esquerda, topo, largura, altura] em %.
+const TRONCO: Record<string, [number, number, number, number]> = {
+  "03-comemoracao": [35, 46.5, 30, 20], "04-joinha-piscando": [32, 47.5, 36, 24.5], "05-ajuda-com-a-meta": [32, 47.5, 36, 24.5],
+}
+function CamisaDoTime({ pose: nome }: { pose: string }) {
+  const t = TRONCO[nome]
+  if (!t) return null
+  const a = "#ffdf00", b = "#009c3b"
+  const forma = "M24 2 L38 2 Q50 12 62 2 L76 2 L99 16 L91 32 L79 26 L79 69 L21 69 L21 26 L9 32 L1 16 Z"
+  return (
+    <svg className="ma-camisa" viewBox="0 0 100 70" preserveAspectRatio="none"
+      style={{ left: `${t[0]}%`, top: `${t[1]}%`, width: `${t[2]}%`, height: `${t[3]}%` }}>
+      <defs><clipPath id="maCamisa"><path d={forma} /></clipPath></defs>
+      <g clipPath="url(#maCamisa)"><rect width="100" height="70" fill={a} /><path d="M38 2 Q50 12 62 2" fill="none" stroke={b} strokeWidth="3" /></g>
+      <path d={forma} fill="none" stroke="#0004" strokeWidth="1.2" />
+      <circle cx="64" cy="22" r="8" fill={b} stroke={a} strokeWidth="1.5" />
+      <text x="64" y="25" textAnchor="middle" fontFamily="Arial Black,Arial" fontWeight="900" fontSize="7" fill={a}>BR</text>
+      <rect x="34" y="38" width="32" height="11" rx="2" fill="#fff" opacity=".92" />
+      <text x="50" y="46.5" textAnchor="middle" fontFamily="Arial Black,Arial" fontWeight="900" fontSize="8" fill="#0d3b66">FRT</text>
+    </svg>
   )
 }
 
@@ -342,9 +428,10 @@ function VisualSuporte() {
 }
 
 // ─── Visual de cada cena ─────────────────────────────────────────────────────
-function Visual({ indice }: { indice: number }) {
+function Visual({ indice, momento }: { indice: number; momento: number }) {
   // Cena 6 (assistência técnica) entrou depois; as seguintes mantêm o visual de antes.
   if (indice === 5) return <VisualSuporte />
+  if (indice === 10) return <VisualRecursos momento={momento} />
   switch (indice > 5 ? indice - 1 : indice) {
     case 0:
       return <div className="ma-v-abre"><div className="ma-brilho" /></div>
@@ -393,7 +480,8 @@ function Visual({ indice }: { indice: number }) {
           </div>
           <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "0.6s" }}>Serve para motor de 3 cv?</p>
           <p className="ma-bolha ma-maxfala" style={{ ["--d" as string]: "1.8s" }}>Serve sim! Te mando o passo a passo da ligação.</p>
-          <span className="ma-botao-produto" style={{ ["--d" as string]: "3s" }}>Ver produto</span>
+          <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "4.4s" }}>Fechado! E vai Brasil, hein? 😄</p>
+          <span className="ma-botao-produto" style={{ ["--d" as string]: "9s" }}>Comprar</span>
         </div>
       )
     case 5:
@@ -441,13 +529,6 @@ function Visual({ indice }: { indice: number }) {
           ))}
         </div>
       )
-    case 9:
-      return (
-        <div className="ma-recursos">
-          {RECURSOS.map((r, i) => <span key={r} className="ma-recurso" style={{ ["--d" as string]: `${0.15 + i * 0.12}s` }}>{r}</span>)}
-          <span className="ma-recurso ma-recurso-extra" style={{ ["--d" as string]: `${0.15 + RECURSOS.length * 0.12}s` }}>+ o que a sua empresa precisar</span>
-        </div>
-      )
     default:
       return <div className="ma-v-convite"><div className="ma-brilho" /></div>
   }
@@ -461,4 +542,3 @@ function IconeAvancar() { return <svg viewBox="0 0 24 24" width="22" height="22"
 function IconeSom() { return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg> }
 function IconeMudo() { return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg> }
 function IconeEscudo() { return <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg> }
-function IconeEmail() { return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M4 7l8 6 8-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg> }

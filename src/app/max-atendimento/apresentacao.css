@@ -67,6 +67,66 @@
 .ma-titulo-convite { width: 100%; text-align: center; font-size: 32px; color: var(--ma-claro); }
 .ma-visual { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 10px 0; }
 .ma-max { object-fit: contain; pointer-events: none; }
+div.ma-max > img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ma-camisa { position: absolute; pointer-events: none; animation: ma-aparece 0.35s ease-out both; }
+
+/* Balão do MAX: ele reage durante a fala */
+.ma-balao {
+  position: absolute; right: 2px; top: 112px; z-index: 3; max-width: 150px; margin: 0; padding: 7px 11px; text-align: center;
+  background: var(--ma-claro); color: var(--ma-noite); border-radius: 14px 4px 14px 14px; font-size: 13px; font-weight: 700; line-height: 1.25;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); animation: ma-balao 0.35s cubic-bezier(.2,1.4,.4,1) both;
+}
+.ma-balao-1 { right: auto; left: 50%; top: 21%; transform: translateX(-50%); border-radius: 14px; }
+.ma-balao-12 { right: auto; left: 50%; top: 18%; transform: translateX(-50%); border-radius: 14px; }
+@keyframes ma-balao { from { opacity: 0; scale: 0.6; } }
+
+/* Recursos: um por tela */
+.ma-montagem { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.ma-mont-card {
+  width: 100%; min-height: 190px; padding: 22px; border-radius: 24px; background: var(--ma-claro); color: var(--ma-noite);
+  display: flex; flex-direction: column; justify-content: center; gap: 8px; animation: ma-troca 0.32s ease-out both;
+}
+.ma-mont-icone { font-size: 44px; line-height: 1; }
+.ma-mont-card b { font-family: var(--ma-fonte-titulo), sans-serif; font-size: 28px; line-height: 1.1; }
+.ma-mont-card span { font-size: 16px; color: #3d5249; }
+.ma-mont-abre, .ma-mont-extra { align-items: center; text-align: center; background: var(--ma-noite2); color: var(--ma-claro); border: 1px solid var(--ma-linha); }
+.ma-mont-abre b, .ma-mont-extra b { font-size: 72px; color: var(--ma-verde); }
+.ma-mont-abre span, .ma-mont-extra span { color: var(--ma-claro); font-size: 20px; font-weight: 600; }
+.ma-mont-extra { background: var(--ma-verde); color: var(--ma-noite); border-color: var(--ma-verde); }
+.ma-mont-extra b, .ma-mont-extra span { color: var(--ma-noite); }
+.ma-mont-pontos { display: flex; gap: 5px; }
+.ma-mont-pontos i { width: 7px; height: 7px; border-radius: 50%; background: var(--ma-linha); }
+.ma-mont-pontos i.ma-feito { background: var(--ma-verde); }
+@keyframes ma-troca { from { opacity: 0; transform: translateX(28px) scale(0.96); } }
+
+/* Formulário "Tenho interesse" */
+.ma-enviado { margin: 0; padding: 15px; border-radius: 16px; text-align: center; font-weight: 700; color: var(--ma-verde); background: var(--ma-noite2); border: 1px solid var(--ma-verde); }
+.ma-form-fundo { position: absolute; inset: 0; z-index: 20; background: rgba(5, 15, 12, 0.72); display: flex; align-items: flex-end; animation: ma-aparece 0.2s ease-out both; }
+.ma-form { width: 100%; max-height: 100%; overflow-y: auto; background: var(--ma-noite2); border-radius: 24px 24px 0 0; padding: 18px 18px 22px; animation: ma-sobe 0.3s ease-out both; }
+.ma-form form { display: flex; flex-direction: column; gap: 11px; }
+.ma-form-topo { display: flex; align-items: center; justify-content: space-between; }
+.ma-form h2 { margin: 0; font-family: var(--ma-fonte-titulo), sans-serif; font-size: 24px; }
+.ma-form-fechar { background: none; border: 0; color: var(--ma-suave); font-size: 30px; line-height: 1; padding: 0 4px; cursor: pointer; }
+.ma-form-sub { margin: -4px 0 2px; color: var(--ma-suave); font-size: 14px; }
+.ma-form label, .ma-form legend { display: flex; flex-direction: column; gap: 5px; font-size: 14px; font-weight: 600; color: var(--ma-claro); }
+.ma-form label small { font-weight: 400; color: var(--ma-suave); }
+.ma-form input:not([type="checkbox"]), .ma-form select {
+  width: 100%; padding: 12px 13px; border-radius: 12px; border: 1px solid var(--ma-linha); background: var(--ma-noite); color: var(--ma-claro); font-size: 16px; font-family: inherit;
+}
+.ma-form input:focus, .ma-form select:focus { outline: 2px solid var(--ma-verde); outline-offset: 1px; }
+.ma-form fieldset { border: 0; padding: 0; margin: 0; }
+.ma-form-opcoes { display: flex; gap: 8px; margin-top: 5px; }
+.ma-form-opcoes button { flex: 1; padding: 11px; border-radius: 12px; border: 1px solid var(--ma-linha); background: var(--ma-noite); color: var(--ma-claro); font-size: 15px; font-weight: 600; cursor: pointer; }
+.ma-form-opcoes .ma-marcado { background: var(--ma-verde); color: var(--ma-noite); border-color: var(--ma-verde); }
+.ma-form .ma-form-lgpd { flex-direction: row; align-items: flex-start; gap: 10px; font-weight: 400; font-size: 13px; color: var(--ma-suave); }
+.ma-form-lgpd input { margin-top: 2px; width: 20px; height: 20px; accent-color: var(--ma-verde); flex: none; }
+.ma-form-isca { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.ma-form-erro { margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(255, 107, 74, 0.14); color: #ffb3a3; font-size: 14px; }
+.ma-form button[type="submit"] { animation: none; margin-top: 4px; }
+.ma-form button[type="submit"]:disabled { opacity: 0.7; }
+.ma-form-ok { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 10px 4px 6px; }
+.ma-form-ok img { width: 150px; height: 150px; object-fit: contain; }
+.ma-form-ok p { margin: 0 0 8px; color: var(--ma-suave); font-size: 16px; }
 .ma-cena > .ma-max { position: absolute; right: -6px; top: -4px; width: 112px; height: 112px; animation: ma-surge 0.7s ease-out both; }
 .ma-cena > .ma-max-1 { position: absolute; left: 50%; right: auto; top: 50%; width: 250px; height: 250px; transform: translate(-50%, -46%); animation: ma-surge-centro 0.8s ease-out both; }
 .ma-cena > .ma-max-12 { position: absolute; left: 50%; right: auto; top: 46%; width: 200px; height: 200px; transform: translate(-50%, -50%); animation: ma-surge-centro 0.8s ease-out both; }
@@ -193,21 +253,12 @@
 .ma-selo span { color: var(--ma-suave); font-size: 14px; }
 
 /* Recursos */
-.ma-recursos { width: 100%; display: flex; flex-wrap: wrap; gap: 7px; align-content: center; }
-.ma-recurso {
-  padding: 8px 12px; border-radius: 999px; background: var(--ma-noite2); border: 1px solid var(--ma-linha); font-size: 13px; font-weight: 600;
-  animation: ma-surge 0.4s ease-out both; animation-delay: var(--d, 0s);
-}
-.ma-recurso-extra { background: var(--ma-verde); color: var(--ma-noite); border-color: var(--ma-verde); }
 
 /* Convite */
 .ma-acoes { display: flex; flex-direction: column; gap: 10px; padding: 6px 0 4px; animation: ma-sobe 0.6s ease-out 0.4s both; }
 .ma-botao { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 16px; border-radius: 16px; font-weight: 700; font-size: 18px; text-decoration: none; }
-.ma-botao-vaga { background: var(--ma-verde); color: var(--ma-noite); box-shadow: 0 0 0 0 rgba(43, 227, 138, 0.55); animation: ma-chama 1.8s ease-out infinite; }
-.ma-botao-conversar { background: var(--ma-noite2) !important; border: 1px solid var(--ma-verde) !important; color: var(--ma-verde) !important; }
+.ma-botao-vaga { background: var(--ma-verde) !important; color: var(--ma-noite) !important; border: 0 !important; cursor: pointer; font-family: inherit; font-weight: 800 !important; box-shadow: 0 0 0 0 rgba(43, 227, 138, 0.55); animation: ma-chama 1.8s ease-out infinite; }
 .ma-botao-texto { align-self: center; font-size: 14px; color: var(--ma-suave) !important; text-decoration: underline; padding: 4px 8px !important; }
-.ma-email-vaga { margin: -4px 0 0; text-align: center; font-size: 13px; color: var(--ma-suave); word-break: break-all; }
-.ma-email-vaga b { color: var(--ma-claro); font-weight: 600; }
 
 /* Legenda */
 .ma-legenda { min-height: 92px; display: flex; align-items: flex-end; padding: 6px 0 8px; }
@@ -239,6 +290,11 @@
 .ma-chamado b { font-size: 14px; }
 
 @media (max-height: 700px) {
+  .ma-balao { top: 90px; font-size: 12px; padding: 5px 9px; }
+  .ma-mont-card { min-height: 150px; padding: 16px; }
+  .ma-mont-icone { font-size: 34px; }
+  .ma-mont-card b { font-size: 23px; }
+  .ma-navegador .ma-botao-produto { display: none; }
   .ma-suporte .ma-foto, .ma-suporte .ma-opcional { display: none; }
   .ma-chamado { font-size: 12px; padding: 8px 10px; }
   .ma-suporte .ma-bolha { font-size: 13px; padding: 6px 10px; }
@@ -246,9 +302,6 @@
   .ma-cena > .ma-max:not(.ma-max-1):not(.ma-max-12) { width: 92px; height: 92px; }
   .ma-cena > .ma-max-1 { width: 200px; height: 200px; }
   .ma-cena > .ma-max-12 { top: 58%; width: 130px; height: 130px; }
-  .ma-recursos { gap: 5px; }
-  .ma-recurso { padding: 5px 9px; font-size: 12px; }
-  .ma-recurso:nth-child(n+13):not(.ma-recurso-extra) { display: none; }
   .ma-numero-grande { font-size: 60px; }
   .ma-relogio { font-size: 64px; }
   .ma-legenda { min-height: 76px; }
