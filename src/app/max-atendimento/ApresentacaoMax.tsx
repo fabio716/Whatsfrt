@@ -12,7 +12,8 @@ import FormInteresse from "./FormInteresse"
 // Telas e números das cenas 6 a 8 são ILUSTRATIVOS (nomes e valores fictícios).
 // ═══════════════════════════════════════════════════════════════════════════
 
-type Cena = { id: string; legenda: string; letras: number }
+// versao muda quando a fala muda: o celular não toca áudio antigo guardado.
+type Cena = { id: string; legenda: string; letras: number; versao: string }
 
 // Números reais da prova (painel de vendas da FRT). Atualizar antes do lançamento.
 const MESES_PROVA = [
@@ -70,7 +71,7 @@ function estadoDoMax(indice: number, m: number) {
 }
 
 const pose = (nome: string) => `/max/animated/${nome}.webp`
-const urlVoz = (id: string) => `/api/site/voz?id=${encodeURIComponent(id)}`
+const urlVoz = (c: Cena) => `/api/site/voz?id=${encodeURIComponent(c.id)}&v=${c.versao}`
 const PAUSA_ENTRE_CENAS_MS = 900
 
 function contar(evento: string) {
@@ -145,13 +146,13 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
     const a = audio.current
     if (!a) return
     modo.current = "voz"
-    a.src = urlVoz(cenas[i].id)
+    a.src = urlVoz(cenas[i])
     a.currentTime = 0
     if (!pausadoRef.current) a.play().catch(() => usarRelogio(i))
     // Prepara a próxima cena: gera/aquece a voz no servidor e baixa a pose.
     const prox = cenas[i + 1]
     if (prox) {
-      void fetch(urlVoz(prox.id)).catch(() => {})
+      void fetch(urlVoz(prox)).catch(() => {})
       const img = new Image()
       img.src = pose(POSES[i + 1] ?? POSES[0])
     }

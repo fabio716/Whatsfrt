@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import type { Metadata, Viewport } from "next"
 import { Inter, Space_Grotesk } from "next/font/google"
 import { CENAS_APRESENTACAO } from "@/lib/apresentacaoMax"
@@ -36,7 +37,7 @@ export default function PaginaApresentacao() {
   return (
     <main className={`${fonteTitulo.variable} ${fonteTexto.variable} ma-raiz`}>
       <ApresentacaoMax
-        cenas={CENAS_APRESENTACAO.map(({ id, legenda, fala }) => ({ id, legenda, letras: fala.length }))}
+        cenas={CENAS_APRESENTACAO.map(({ id, legenda, fala }) => ({ id, legenda, letras: fala.length, versao: createHash("sha1").update(fala).digest("hex").slice(0, 8) }))}
       />
     </main>
   )
