@@ -36,7 +36,7 @@ export const MARCAS_RECURSOS: number[] = [
 ]
 
 const CENAS_BASE: { fala: string; legenda?: string }[] = [
-  { fala: "Oi! Eu sou o MAX. O Fabio me pediu para te mostrar, em três minutos, como eu trabalho. Deixa o som ligado!" },
+  { fala: "Oi! Eu sou o MAX. Hoje quero te apresentar algo que vai mudar a forma da sua empresa falar com clientes, funcionários e fornecedores. Deixa o som ligado!" },
   { fala: "Me diz uma coisa: quantos clientes ficaram sem resposta na sua empresa ontem? Venda perdida não faz barulho. O cliente só compra de outro." },
   {
     fala: "Eu nasci dentro da FRT Automação. Em sete dos últimos oito meses, o faturamento online cresceu mais de mil por cento sobre o mesmo mês do ano passado. Eu faço parte dessa virada. E sim: eu tenho meta, e trabalho para bater.",
@@ -47,7 +47,7 @@ const CENAS_BASE: { fala: string; legenda?: string }[] = [
     legenda: "Eu atendo 24 horas, no WhatsApp e no site. De madrugada, no domingo, no feriado.",
   },
   { fala: "No site, eu ajudo o cliente a escolher o produto certo e tiro a dúvida na hora. Se o papo esquentar, eu até visto a camisa do time dele. Tudo para garantir a venda! Na sua empresa, eu aprendo o seu catálogo, do seu jeito." },
-  { fala: "E quando o cliente chega com defeito, no WhatsApp ou no site, eu viro assistência técnica. Pergunto o modelo, peço a foto e passo o passo a passo. Se não resolver, chamo o técnico com o caso já resumido. Ninguém precisa perguntar tudo de novo." },
+  { fala: "E quando o cliente precisa de suporte técnico, no WhatsApp ou no site, eu atendo. Pergunto o modelo, peço a foto e passo o passo a passo. Se não resolver, chamo o técnico com o caso já resumido. Ninguém precisa perguntar tudo de novo." },
   { fala: "Mas o meu trabalho mais importante é com a sua equipe. Prometeu retorno às duas? Eu marco. Passou da hora? Eu cobro. O que está parado pisca na tela." },
   { fala: "E você não precisa morar no WhatsApp. Vê a equipe ao vivo, recebe o resumo do dia e só é chamado no que é urgente." },
   { fala: "Promoção, ninguém dispara para todo mundo. A equipe monta, você vê o custo e aprova. Só vai para quem já conversou com a empresa. Sem fatura surpresa e sem número bloqueado." },
@@ -60,8 +60,8 @@ const CENAS_BASE: { fala: string; legenda?: string }[] = [
     legenda: "São mais de 30 recursos, um em cada tela. E o que for específico do seu negócio, a gente personaliza.",
   },
   {
-    fala: "Agora, o convite: vamos escolher cinco empresas deste grupo para usar tudo isso por trinta dias, sem custo. Tem interesse? Toque no botão e me conte um pouco da sua empresa. O Fabio analisa cada pedido pessoalmente.",
-    legenda: "Agora, o convite: vamos escolher 5 empresas deste grupo para usar tudo isso por 30 dias, sem custo. Tem interesse? Toque no botão e me conte um pouco da sua empresa. O Fabio analisa cada pedido pessoalmente.",
+    fala: "Agora, o convite: vamos escolher cinco empresas deste grupo para usar tudo isso por trinta dias, sem custo. Tem interesse? Toque no botão e me conte um pouco da sua empresa. A nossa equipe analisa cada pedido.",
+    legenda: "Agora, o convite: vamos escolher 5 empresas deste grupo para usar tudo isso por 30 dias, sem custo. Tem interesse? Toque no botão e me conte um pouco da sua empresa. A nossa equipe analisa cada pedido.",
   },
 ]
 

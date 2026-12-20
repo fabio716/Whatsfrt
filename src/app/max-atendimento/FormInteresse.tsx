@@ -32,7 +32,7 @@ export default function FormInteresse({ onFechar, onEnviado }: { onFechar: () =>
     if (!dados.funcionarios) return setErro("Escolha a quantidade de funcionários.")
     if (!usaSolucao) return setErro("Diga se já usa alguma solução parecida.")
     if (usaSolucao === "sim" && dados.qualSolucao.length < 2) return setErro("Diga qual solução vocês usam hoje.")
-    if (!dados.consentimento) return setErro("Marque a autorização para o Fabio entrar em contato.")
+    if (!dados.consentimento) return setErro("Marque a autorização para entrarmos em contato.")
     setEstado("enviando")
     try {
       const r = await fetch("/api/apresentacao/interesse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados) })
@@ -53,7 +53,7 @@ export default function FormInteresse({ onFechar, onEnviado }: { onFechar: () =>
           <div className="ma-form-ok">
             <img src="/max/animated/03-comemoracao.webp" alt="" aria-hidden="true" />
             <h2 id="ma-form-titulo">Recebi!</h2>
-            <p>O Fabio vai analisar a sua empresa pessoalmente e fala com você pelo WhatsApp.</p>
+            <p>A nossa equipe vai analisar a sua empresa e fala com você pelo WhatsApp.</p>
             <button type="button" className="ma-botao ma-botao-vaga" onClick={onFechar}>Fechar</button>
           </div>
         ) : (
@@ -62,7 +62,7 @@ export default function FormInteresse({ onFechar, onEnviado }: { onFechar: () =>
               <h2 id="ma-form-titulo">Tenho interesse</h2>
               <button type="button" className="ma-form-fechar" onClick={onFechar} aria-label="Fechar">×</button>
             </div>
-            <p className="ma-form-sub">Conte um pouco da sua empresa. São 5 vagas, e o Fabio analisa cada pedido.</p>
+            <p className="ma-form-sub">Conte um pouco da sua empresa. São 5 vagas, e a nossa equipe analisa cada pedido.</p>
 
             <label>Seu nome<input name="nome" autoComplete="name" maxLength={80} required /></label>
             <label>WhatsApp com DDD<input name="whatsapp" type="tel" inputMode="tel" autoComplete="tel" placeholder="(11) 99999-9999" maxLength={20} required /></label>

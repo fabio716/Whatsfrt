@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
 
   // Campo isca: pessoa não vê, robô preenche. Responde "ok" para não ensinar o robô.
   if (txt(b.sobrenome, 80)) return NextResponse.json({ ok: true })
-  if (b.consentimento !== true) return erro("Marque a autorização para o Fabio entrar em contato.")
+  if (b.consentimento !== true) return erro("Marque a autorização para entrarmos em contato.")
 
   const d = {
     nome: txt(b.nome, 80), whatsapp: txt(b.whatsapp, 20).replace(/\D/g, ""), empresa: txt(b.empresa, 120), ramo: txt(b.ramo, 120),

@@ -28,7 +28,7 @@ const TITULOS = [
   "",
   "24 horas. Todo dia.",
   "No site, ele ajuda a vender.",
-  "Deu defeito? Ele atende.",
+  "Suporte técnico? Ele atende.",
   "Prometeu? Vai cumprir.",
   "Você no controle.",
   "Promoção com aprovação.",
@@ -312,7 +312,7 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
           {ultima && (
             <div className="ma-acoes">
               {interesseEnviado
-                ? <p className="ma-enviado">Pedido enviado ✓ O Fabio fala com você.</p>
+                ? <p className="ma-enviado">Pedido enviado ✓ Em breve falamos com você.</p>
                 : <button className="ma-botao ma-botao-vaga" onClick={abrirFormulario}>Tenho interesse</button>}
             </div>
           )}
