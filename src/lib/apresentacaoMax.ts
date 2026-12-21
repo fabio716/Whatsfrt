@@ -34,7 +34,7 @@ export const MARCAS_RECURSOS: number[] = [
 // algo acontece na tela (o ponto, de 0 a 1, é calculado sozinho).
 export type ChaveCena =
   | "oi" | "somos" | "oferecemos" | "funciona" | "dor" | "prova" | "vende" | "suporte"
-  | "equipe" | "controle" | "marketing" | "seguro" | "recursos" | "convite"
+  | "equipe" | "pausa" | "controle" | "marketing" | "seguro" | "recursos" | "convite"
 
 const CENAS_BASE: { chave: ChaveCena; fala: string; legenda?: string; marcas?: string[] }[] = [
   { chave: "oi", fala: "Oi! Eu sou o MAX, da FRT. Hoje quero te apresentar algo que vai mudar a forma da sua empresa falar com clientes, funcionários e fornecedores. Deixa o som ligado!" },
@@ -63,11 +63,16 @@ const CENAS_BASE: { chave: ChaveCena; fala: string; legenda?: string; marcas?: s
   },
   {
     chave: "vende",
-    fala: "No WhatsApp, eu ajudo o cliente a escolher o produto certo e tiro a dúvida na hora. Mando cupom, ofereço frete grátis e, se o papo esquentar, até visto a camisa do time dele. Tudo para garantir a venda! E faço o mesmo no site da sua empresa.",
-    marcas: ["Mando cupom", "até visto", "Tudo para garantir", "E faço o mesmo"],
+    fala: "No WhatsApp, eu ajudo o cliente a escolher o produto certo. Pediu desconto? Eu negocio do jeito que a sua empresa me ensinar: não saio dando tudo, ofereço o que faz sentido para fechar. E, se o papo esquentar, até visto a camisa do time dele. No site da sua empresa, a mesma coisa.",
+    marcas: ["Pediu desconto", "até visto", "No site da sua"],
   },
   { chave: "suporte", fala: "E quando o cliente precisa de suporte técnico, no WhatsApp ou no site, eu atendo. Pergunto o modelo, peço a foto e passo o passo a passo. Se não resolver, chamo o técnico com o caso já resumido. Ninguém precisa perguntar tudo de novo." },
   { chave: "equipe", fala: "Mas o meu trabalho mais importante é com a sua equipe. Prometeu retorno às duas? Eu marco. Passou da hora? Eu cobro. O que está parado pisca na tela." },
+  {
+    chave: "pausa",
+    fala: "E quando o atendente aperta pausar, para tomar um café ou ir ao banheiro, eu assumo as conversas dele. Quando ele volta, devolvo tudo do jeito que estava. Assim ninguém para, e nenhum cliente fica esperando.",
+    marcas: ["eu assumo", "Quando ele volta", "Assim ninguém"],
+  },
   { chave: "controle", fala: "E você não precisa morar no WhatsApp. Vê a equipe ao vivo, recebe o resumo do dia e só é chamado no que é urgente." },
   { chave: "marketing", fala: "E o marketing, a lista de transmissão? Calma: nada é enviado sem você aprovar o custo antes. A equipe monta, você vê quanto vai custar e aprova. Só vai para quem já conversou com a empresa. Sem fatura surpresa e sem número bloqueado." },
   {

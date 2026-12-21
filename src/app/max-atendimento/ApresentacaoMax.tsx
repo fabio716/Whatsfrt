@@ -51,14 +51,18 @@ const CENAS_UI: Record<ChaveCena, ConfigCena> = {
     titulo: "Ele vende no WhatsApp.", pose: "04-joinha-piscando",
     momentos: (m) => [
       { f: 0, balao: "Posso ajudar?" },
-      { f: em(m, 0), pose: "02-coracao", balao: "Cupom e frete grátis!" },
+      { f: em(m, 0), pose: "07-pensando", balao: "Sei negociar." },
       { f: em(m, 1), pose: "03-comemoracao", balao: "Vesti a camisa! ⚽", camisa: true, destaque: true },
-      { f: em(m, 2), pose: "04-joinha-piscando", balao: "Venda feita!", camisa: true },
-      { f: em(m, 3), pose: "04-joinha-piscando", balao: "No site também!", camisa: true },
+      { f: (m[1] + m[2]) / 2, pose: "04-joinha-piscando", balao: "Venda feita!", camisa: true },
+      { f: em(m, 2), pose: "04-joinha-piscando", balao: "No site também!", camisa: true },
     ],
   },
   suporte: { titulo: "Suporte técnico.", pose: "08-assistencia-tecnica", momentos: () => [{ f: 0, balao: "Deixa comigo." }, { f: 0.72, pose: "04-joinha-piscando", balao: "Técnico avisado!" }] },
   equipe: { titulo: "Prometeu? Vai cumprir.", pose: "06-apontando-para-baixo", momentos: () => [{ f: 0, balao: "Olha o horário!" }, { f: 0.55, pose: "07-pensando", balao: "Carla, e o Marcos?" }] },
+  pausa: {
+    titulo: "Pausou? O MAX assume.", pose: "07-pensando",
+    momentos: (m) => [{ f: 0, balao: "Pausa pro café?" }, { f: em(m, 0), pose: "10-de-plantao", balao: "Eu assumo!" }, { f: em(m, 1), pose: "04-joinha-piscando", balao: "Devolvido!" }, { f: em(m, 2), pose: "02-coracao", balao: "Ninguém para." }],
+  },
   controle: { titulo: "Você no controle.", pose: "04-joinha-piscando", momentos: () => [{ f: 0, balao: "Tudo sob controle." }, { f: 0.6, pose: "10-de-plantao", balao: "Resumo às 18h." }] },
   marketing: { titulo: "Marketing? Só com o seu ok.", pose: "05-ajuda-com-a-meta", momentos: () => [{ f: 0, balao: "Calma!" }, { f: 0.22, balao: "Custo antes de enviar." }, { f: 0.6, pose: "04-joinha-piscando", balao: "Aprovado!" }] },
   seguro: { titulo: "Oficial e seguro.", pose: "02-coracao", momentos: () => [{ f: 0, balao: "Número protegido." }, { f: 0.6, pose: "04-joinha-piscando", balao: "Tudo no oficial." }] },
@@ -483,6 +487,30 @@ function VisualFunciona({ momento }: { momento: number }) {
   )
 }
 
+// ─── Pausa: o atendente sai, o MAX assume as conversas e devolve na volta ─────
+function VisualPausa({ momento }: { momento: number }) {
+  const status = momento >= 2 ? ["Voltou", "ma-st-ok"] : momento >= 1 ? ["Em pausa · ☕ café", "ma-st-pausa"] : ["Atendendo", "ma-st-ok"]
+  return (
+    <div className="ma-pausa">
+      <div className="ma-atendente">
+        <span className="ma-atendente-foto" aria-hidden="true">C</span>
+        <div><b>Carla</b><small>3 conversas</small></div>
+        <span className={`ma-st ${status[1]}`} key={status[0]}>{status[0]}</span>
+      </div>
+      <div className={`ma-botao-pausa ${momento >= 1 && momento < 2 ? "ma-apertado" : ""}`}>{momento >= 1 && momento < 2 ? "▶ Voltar" : "⏸ Pausar"}</div>
+      <div className={`ma-assumiu ${momento === 1 ? "ma-on" : ""}`}>
+        <img src={pose("10-de-plantao")} alt="" />
+        <div><b>MAX atendendo</b><small>as 3 conversas da Carla</small></div>
+      </div>
+      <div className="ma-clientes-pausa">
+        {["Marcos", "Ana", "João"].map((n) => <span key={n} className={momento === 1 ? "ma-com-max" : ""}>{n}</span>)}
+      </div>
+      <p className={`ma-pausa-fim ${momento >= 2 ? "ma-on" : ""}`}>{momento >= 3 ? "Ninguém fica sem resposta ✓" : "3 conversas devolvidas para a Carla ✓"}</p>
+      <p className="ma-ilustrativo">Tela ilustrativa, nomes fictícios</p>
+    </div>
+  )
+}
+
 // ─── Cena da assistência técnica: o MAX atende, testa e passa ao técnico ─────
 function VisualSuporte() {
   const d = (s: number) => ({ ["--d" as string]: `${s}s` })
@@ -516,6 +544,8 @@ function Visual({ chave, momento }: { chave: ChaveCena; momento: number }) {
       return <VisualFunciona momento={momento} />
     case "suporte":
       return <VisualSuporte />
+    case "pausa":
+      return <VisualPausa momento={momento} />
     case "recursos":
       return <VisualRecursos momento={momento} />
     case "oi":
@@ -547,16 +577,16 @@ function Visual({ chave, momento }: { chave: ChaveCena; momento: number }) {
     case "vende":
       return (
         <div className="ma-celular ma-vende">
-          <div className="ma-zap-topo"><span className="ma-zap-avatar">MAX</span><div><b>Sua Empresa</b><small>online · WhatsApp</small></div></div>
-          <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "0.4s" }}>Vocês têm inversor para motor de 3 cv?</p>
+          <div className="ma-canais-suporte"><span>WhatsApp</span></div>
+          <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "0.4s" }}>Tem inversor para motor de 3 cv?</p>
           <div className="ma-bolha ma-maxfala ma-zap-produto" style={{ ["--d" as string]: "1.8s" }}>
             <span className="ma-produto-foto" />
-            <span><b>Inversor 2,2 kW</b><small>Serve sim! Te mando a ligação.</small></span>
+            <span><b>Inversor 2,2 kW</b><small>É o ideal para 3 cv.</small></span>
           </div>
-          <p className="ma-bolha ma-maxfala" style={{ ["--d" as string]: "4.4s" }}>E toma um cupom de 5% 🎟️ com frete grátis!</p>
-          <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "8s" }}>Fechado! E vai Brasil, hein? 😄</p>
-          <span className="ma-venda-ok" style={{ ["--d" as string]: "11s" }}>✓ Pedido fechado</span>
-          <span className="ma-tambem-site" style={{ ["--d" as string]: "13.5s" }}>E o mesmo atendimento no site da sua empresa</span>
+          <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "4.5s" }}>Faz um desconto?</p>
+          <p className="ma-bolha ma-maxfala" style={{ ["--d" as string]: "7s" }}>O preço eu seguro, mas no Pix hoje o frete fica por nossa conta. 😉</p>
+          <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "11.5s" }}>Fechado! Vai Brasil! 😄</p>
+          <span className="ma-venda-ok" style={{ ["--d" as string]: "14s" }}>✓ Pedido fechado</span>
         </div>
       )
     case "equipe":
