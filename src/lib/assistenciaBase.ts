@@ -2,7 +2,7 @@
 // Base de ASSISTÊNCIA do atendente virtual: o que ele pode orientar o cliente a
 // fazer sozinho. Tirada dos manuais (HT-08F PLUS, HT880 MIX e guia rápido da S8000 Plus), dos
 // vídeos oficiais da FRT (HT-8000 Plus: limpeza e ajuste do sensor CIS) e de documentos da FRT
-// (identificador IC2402 e configuração do ESTERELIZE) e dos manuais da HT 09 MIX (rev. 2026) e da HT06.
+// (identificador IC2402 e configuração do ESTERELIZE) dos manuais da HT 09 MIX (rev. 2026) e da HT06 e do procedimento de sensores da AS-1610.
 // O administrador complementa pela tela (ajustes que os técnicos costumam fazer).
 // REGRA: cada procedimento vale SÓ para o modelo em que está escrito.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -135,4 +135,13 @@ AJUSTE DO ALIMENTADOR (vale SÓ para a HT06): girar para a DIREITA reduz o atrit
 ERROS AO LIGAR (autoteste): Hopper ir Err! (sensor de início), Left ir sensor Err! (sensor IR esquerdo), Right ir sensor Err! (sensor IR direito), Middle ir sensor Err! (sensor IR central): sensor coberto. Desligue, tire da tomada e limpe com a escova a poeira ou o que estiver obstruindo o sensor. Stacker ir Err!: sensor da bandeja de saída coberto ou obstruído: limpe e retire o que estiver na bandeja. Big mag Err!: pulsos magnéticos múltiplos: veja se há notas no canal de contagem e retire. UV Err!, IR no calibration! (precisa calibrar no modo de depuração) e Encode ir Err! (disco/sensor de velocidade): é assistência.
 CUIDADOS: limpar só desligada e fora da tomada, sem produto líquido ou aerossol. Não desmontar (risco de choque): manutenção é na assistência. Usar só o cabo que acompanha. Não usar em lugar úmido, quente ou perto de líquido.
 ACOMPANHA: tela auxiliar de contagem, cabo, manual, rolo de borracha, fusível 2A, chave de fenda, escova de limpeza, correia do motor e placa de borracha.
-ESPECIFICAÇÕES: 1.000 cédulas por minuto; detecção UV e MG (com IR, DD e dupla); alimentador 250 notas usadas ou 300 novas; bandeja de saída 200 usadas ou 250 novas; notas de 50×100 a 100×185 mm (papel ou polímero); 110–220 V, até 75 W; 288×248×180 mm; 4,1 kg; 0 a 40 °C.`
+ESPECIFICAÇÕES: 1.000 cédulas por minuto; detecção UV e MG (com IR, DD e dupla); alimentador 250 notas usadas ou 300 novas; bandeja de saída 200 usadas ou 250 novas; notas de 50×100 a 100×185 mm (papel ou polímero); 110–220 V, até 75 W; 288×248×180 mm; 4,1 kg; 0 a 40 °C.
+═══ MODELO AS-1610 (também escrito AS 1610 ou AS1610) — procedimento oficial da FRT: LIMPEZA DOS SENSORES E DESBLOQUEIO ═══
+QUANDO USAR: o visor mostra EC ("Erro code EC": sensor bloqueado por sujeira, moeda ou durex) ou um dos erros E0, E1, E2, E3, E4, E5, E6, E7 ou E8. Todos são resolvidos com este procedimento.
+Fazer na ordem, um passo por mensagem, esperando o cliente confirmar:
+1) Desligue a chave principal do equipamento e retire o cabo de alimentação da tomada antes de qualquer manutenção.
+2) Explique o que procurar: durex, sujeira ou até uma moeda enroscada podem ter caído dentro do equipamento.
+3) Abra a tampa: com uma chave de fenda, retire os 2 parafusos laterais de fixação da tampa e 1 parafuso traseiro (perto da chave liga/desliga).
+4) Se houver algo bloqueando os sensores (eles ficam sobre a passagem das moedas e na borda do disco), retire. Limpe cada sensor com um pincel com álcool e depois passe uma flanela seca.
+5) Feche o equipamento, ligue e faça um teste de contagem. O erro deve sumir do visor e o equipamento volta a funcionar normalmente.
+Se o erro continuar depois disso, é assistência.`
