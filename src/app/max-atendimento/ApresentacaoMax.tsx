@@ -118,6 +118,8 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
   const [momento, setMomento] = useState(0)
   const [formAberto, setFormAberto] = useState(false)
   const [interesseEnviado, setInteresseEnviado] = useState(false)
+  const [semAudio, setSemAudio] = useState(false)
+  const avisouSemAudio = useRef(false)
 
   const audio = useRef<HTMLAudioElement | null>(null)
   const barra = useRef<HTMLDivElement | null>(null)
@@ -136,6 +138,12 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
 
   const usarRelogio = useCallback((i: number) => {
     modo.current = "relogio"
+    // Sem voz (falha, rede, teto do dia): avisa uma vez para não parecer travado.
+    if (!avisouSemAudio.current) {
+      avisouSemAudio.current = true
+      setSemAudio(true)
+      setTimeout(() => setSemAudio(false), 5000)
+    }
     const letras = cenas[i].letras // tamanho da FALA (a dos recursos é bem maior que a legenda)
     relogio.current = { inicio: performance.now(), acumulado: 0, duracao: Math.max(5000, letras * 62) }
   }, [cenas])
@@ -299,15 +307,27 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
 
       {!iniciado ? (
         <div className="ma-abertura">
-          <div className="ma-brilho" />
-          <img className="ma-max ma-max-abertura" src={pose("01-aceno")} alt="MAX, o mascote da FRT, acenando" />
-          <p className="ma-olho">MAX Atendimento</p>
-          <h1 className="ma-titulo-abertura">A central de WhatsApp da sua empresa.</h1>
-          <p className="ma-sub">3 minutos · com som</p>
+          <div className="ma-ab-topo">
+            <p className="ma-convite-selo"><i aria-hidden="true" />Convite · 5 empresas aqui do grupo</p>
+            <h1 className="ma-titulo-abertura">Nenhum cliente sem resposta. <em>Nunca mais.</em></h1>
+            <p className="ma-ab-sub">A central de WhatsApp da sua empresa, com um atendente de IA trabalhando 24h junto com a equipe.</p>
+          </div>
+          <div className="ma-ab-palco">
+            <div className="ma-ab-chat" aria-hidden="true">
+              <p className="ma-ab-msg ma-ab-cli">Oi! Ainda tem em estoque?<small>23:47</small></p>
+              <div className="ma-ab-resp">
+                <p className="ma-ab-digitando"><i /><i /><i /></p>
+                <p className="ma-ab-msg ma-ab-max">Tem sim! Já separei o seu. Te mando o link?<small>23:47 ✓✓</small></p>
+              </div>
+            </div>
+            <img className="ma-max-abertura" src={pose("04-joinha-piscando")} alt="MAX, o atendente de IA da FRT" />
+            <p className="ma-ab-prova"><b>+1.000%</b><span>no faturamento online da FRT*</span></p>
+          </div>
           <button className="ma-botao-comecar" onClick={comecar}>
-            <IconePlay /> Começar
+            <span className="ma-play" aria-hidden="true"><IconePlay /></span> Ver o MAX em ação
           </button>
-          <p className="ma-assinatura">Uma criação FRT Automação</p>
+          <p className="ma-sub">3 minutos · com som</p>
+          <p className="ma-assinatura"><b>FRT Automação</b> · *em 7 dos últimos 8 meses, sobre o mesmo mês do ano anterior</p>
         </div>
       ) : (
         <>
@@ -320,7 +340,12 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
                 </button>
               ))}
             </div>
-            <p className="ma-marca">MAX Atendimento · FRT</p>
+            <div className="ma-topo-linha">
+              <p className="ma-marca">MAX Atendimento · FRT</p>
+              {indice >= 2 && !ultima && !interesseEnviado && (
+                <button className="ma-interesse-fixo" onClick={abrirFormulario}>Tenho interesse</button>
+              )}
+            </div>
           </div>
 
           <div className="ma-cena" key={indice}>
@@ -353,6 +378,8 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
               </p>
             </div>
           )}
+
+          {semAudio && <p className="ma-aviso-audio" role="status">Sem áudio agora · acompanhe pela legenda</p>}
 
           {formAberto && <FormInteresse onFechar={() => setFormAberto(false)} onEnviado={() => { contar("enviou"); setInteresseEnviado(true) }} />}
 
@@ -579,14 +606,14 @@ function Visual({ chave, momento }: { chave: ChaveCena; momento: number }) {
         <div className="ma-celular ma-vende">
           <div className="ma-canais-suporte"><span>WhatsApp</span></div>
           <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "0.4s" }}>Tem inversor para motor de 3 cv?</p>
-          <div className="ma-bolha ma-maxfala ma-zap-produto" style={{ ["--d" as string]: "1.8s" }}>
+          <div className="ma-bolha ma-maxfala ma-zap-produto" style={{ ["--d" as string]: "1.5s" }}>
             <span className="ma-produto-foto" />
             <span><b>Inversor 2,2 kW</b><small>É o ideal para 3 cv.</small></span>
           </div>
-          <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "4.5s" }}>Faz um desconto?</p>
-          <p className="ma-bolha ma-maxfala" style={{ ["--d" as string]: "7s" }}>O preço eu seguro, mas no Pix hoje o frete fica por nossa conta. 😉</p>
-          <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "11.5s" }}>Fechado! Vai Brasil! 😄</p>
-          <span className="ma-venda-ok" style={{ ["--d" as string]: "14s" }}>✓ Pedido fechado</span>
+          <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "4.2s" }}>Faz um desconto?</p>
+          <p className="ma-bolha ma-maxfala" style={{ ["--d" as string]: "6.2s" }}>O preço eu seguro, mas no Pix hoje o frete fica por nossa conta. 😉</p>
+          <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "8.8s" }}>Fechado! Vai Brasil! 😄</p>
+          <span className="ma-venda-ok" style={{ ["--d" as string]: "12.5s" }}>✓ Pedido fechado</span>
         </div>
       )
     case "equipe":

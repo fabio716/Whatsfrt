@@ -6,7 +6,10 @@ import { emailConfigurado, enviarEmail } from "@/lib/email"
 // "Tenho interesse" da apresentação pública /max-atendimento.
 // Chega por e-mail na caixa do MAX Atendimento e fica guardado no Redis
 // (cópia de segurança por 180 dias). Só aceita com a autorização marcada (LGPD).
-const DESTINO = "frtwhats@frtautomacao.com.br"
+// Para onde vai o aviso: APRESENTACAO_EMAIL_DESTINO no .env (um ou mais, separados
+// por vírgula); sem ele, a caixa do MAX Atendimento.
+const DESTINO_PADRAO = "frtwhats@frtautomacao.com.br"
+const destinos = () => (process.env.APRESENTACAO_EMAIL_DESTINO || DESTINO_PADRAO).split(",").map((e) => e.trim()).filter(Boolean)
 const LISTA = "apres:max:interesses"
 const GUARDA_DIAS = 180
 const FUNCIONARIOS = new Set(["1 a 5", "6 a 20", "21 a 50", "51 a 200", "Mais de 200"])
@@ -40,8 +43,6 @@ export async function POST(req: NextRequest) {
   if (d.empresa.length < 2) return erro("Informe o nome da empresa.")
   if (d.ramo.length < 2) return erro("Conte o ramo da empresa.")
   if (!FUNCIONARIOS.has(d.funcionarios)) return erro("Escolha a quantidade de funcionários.")
-  if (!d.usaSolucao) return erro("Diga se já usa alguma solução parecida.")
-  if (d.usaSolucao === "sim" && d.qualSolucao.length < 2) return erro("Diga qual solução vocês usam hoje.")
 
   const quando = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })
   const fone = d.whatsapp.length <= 11 ? `55${d.whatsapp}` : d.whatsapp
@@ -54,7 +55,7 @@ export async function POST(req: NextRequest) {
     `Ramo: ${d.ramo}`,
     `Site: ${d.site || "não informou"}`,
     `Funcionários: ${d.funcionarios}`,
-    `Já usa solução parecida: ${d.usaSolucao}${d.usaSolucao === "sim" ? ` (${d.qualSolucao})` : ""}`,
+    `Já usa solução parecida: ${d.usaSolucao || "não informou"}${d.usaSolucao === "sim" && d.qualSolucao ? ` (${d.qualSolucao})` : ""}`,
     `Quem desenvolveu o site: ${d.desenvolvedorSite || "não informou"}`,
     "",
     `Autorizou contato pelo WhatsApp sobre o teste (LGPD), em ${quando}.`,
@@ -67,7 +68,7 @@ export async function POST(req: NextRequest) {
   } catch {
     guardou = false
   }
-  const mandou = await enviarEmail([DESTINO], `MAX Atendimento: interesse de ${d.empresa}`, texto).catch(() => false)
+  const mandou = await enviarEmail(destinos(), `MAX Atendimento: interesse de ${d.empresa}`, texto).catch(() => false)
   if (!mandou) console.warn(`[APRESENTACAO] interesse recebido (guardado: ${guardou ? "sim" : "não"}), mas o e-mail não saiu: ${emailConfigurado() ? "falha no envio (ver [EMAIL])" : "SMTP não configurado no servidor"}`)
   if (!guardou && !mandou) return erro("Não consegui enviar agora. Tente de novo em instantes.", 500)
   return NextResponse.json({ ok: true })

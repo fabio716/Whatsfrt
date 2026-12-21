@@ -154,6 +154,7 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      APRESENTACAO_EMAIL_DESTINO: ${APRESENTACAO_EMAIL_DESTINO:-}
       EMAIL_AVISOS_ADMIN: ${EMAIL_AVISOS_ADMIN:-}
     volumes:
       # Volume privado: nada de /public/uploads. Acesso só via /api/media.

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { QRCodeSVG } from "qrcode.react"
 import type { Metadata, Viewport } from "next"
 import { Inter, Space_Grotesk } from "next/font/google"
 import { CENAS_APRESENTACAO } from "@/lib/apresentacaoMax"
@@ -36,6 +37,11 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 export default function PaginaApresentacao() {
   return (
     <main className={`${fonteTitulo.variable} ${fonteTexto.variable} ma-raiz`}>
+      <aside className="ma-lado" aria-label="Assistir no celular">
+        <p>Prefere ver no celular?</p>
+        <QRCodeSVG value="https://frtwhats.com/max-atendimento" size={168} marginSize={2} fgColor="#0b1f19" bgColor="#ffffff" />
+        <small>Aponte a câmera</small>
+      </aside>
       <ApresentacaoMax
         cenas={CENAS_APRESENTACAO.map(({ id, chave, legenda, fala, marcas }) => ({ id, chave, legenda, marcas, letras: fala.length, versao: createHash("sha1").update(fala).digest("hex").slice(0, 8) }))}
       />

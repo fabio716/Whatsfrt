@@ -30,8 +30,6 @@ export default function FormInteresse({ onFechar, onEnviado }: { onFechar: () =>
     if (dados.empresa.length < 2) return setErro("Informe o nome da empresa.")
     if (dados.ramo.length < 2) return setErro("Conte o ramo da empresa.")
     if (!dados.funcionarios) return setErro("Escolha a quantidade de funcionários.")
-    if (!usaSolucao) return setErro("Diga se já usa alguma solução parecida.")
-    if (usaSolucao === "sim" && dados.qualSolucao.length < 2) return setErro("Diga qual solução vocês usam hoje.")
     if (!dados.consentimento) return setErro("Marque a autorização para entrarmos em contato.")
     setEstado("enviando")
     try {
@@ -53,7 +51,7 @@ export default function FormInteresse({ onFechar, onEnviado }: { onFechar: () =>
           <div className="ma-form-ok">
             <img src="/max/animated/03-comemoracao.webp" alt="" aria-hidden="true" />
             <h2 id="ma-form-titulo">Recebido!</h2>
-            <p>Se a sua empresa for uma das escolhidas para o teste piloto, nós, da FRT, falamos com você pelo WhatsApp.</p>
+            <p>Vamos analisar com carinho. Se a sua empresa for uma das 5 escolhidas, nós, da FRT, falamos com você pelo WhatsApp em até 7 dias.</p>
             <button type="button" className="ma-botao ma-botao-vaga" onClick={onFechar}>Fechar</button>
           </div>
         ) : (
@@ -62,7 +60,7 @@ export default function FormInteresse({ onFechar, onEnviado }: { onFechar: () =>
               <h2 id="ma-form-titulo">Tenho interesse</h2>
               <button type="button" className="ma-form-fechar" onClick={onFechar} aria-label="Fechar">×</button>
             </div>
-            <p className="ma-form-sub">Preencha para concorrer ao teste piloto de 30 dias. São 5 vagas.</p>
+            <p className="ma-form-sub">Leva 1 minuto. São 5 vagas para o teste de 30 dias, sem custo.</p>
 
             <label>Seu nome<input name="nome" autoComplete="name" maxLength={80} required /></label>
             <label>WhatsApp com DDD<input name="whatsapp" type="tel" inputMode="tel" autoComplete="tel" placeholder="(11) 99999-9999" maxLength={20} required /></label>
@@ -76,13 +74,13 @@ export default function FormInteresse({ onFechar, onEnviado }: { onFechar: () =>
               </select>
             </label>
             <fieldset>
-              <legend>Já usa alguma solução parecida?</legend>
+              <legend>Já usa alguma solução parecida? <small>(opcional)</small></legend>
               <div className="ma-form-opcoes">
                 <button type="button" className={usaSolucao === "nao" ? "ma-marcado" : ""} onClick={() => setUsaSolucao("nao")} aria-pressed={usaSolucao === "nao"}>Não</button>
                 <button type="button" className={usaSolucao === "sim" ? "ma-marcado" : ""} onClick={() => setUsaSolucao("sim")} aria-pressed={usaSolucao === "sim"}>Sim</button>
               </div>
             </fieldset>
-            {usaSolucao === "sim" && <label>Qual?<input name="qualSolucao" maxLength={120} autoFocus /></label>}
+            {usaSolucao === "sim" && <label>Qual? <small>(se quiser contar)</small><input name="qualSolucao" maxLength={120} autoFocus /></label>}
             <label>Quem desenvolveu o site? <small>(se souber)</small><input name="desenvolvedorSite" placeholder="Agência, plataforma ou pessoa" maxLength={120} /></label>
             {/* Campo escondido: só robô preenche. */}
             <input name="sobrenome" className="ma-form-isca" tabIndex={-1} autoComplete="off" aria-hidden="true" />
