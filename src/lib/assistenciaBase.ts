@@ -1,7 +1,8 @@
 // ═══════════════════════════════════════════════════════════════════════════
 // Base de ASSISTÊNCIA do atendente virtual: o que ele pode orientar o cliente a
-// fazer sozinho. Tirada dos manuais (HT-08F PLUS e HT880 MIX) e dos vídeos oficiais
-// da FRT (HT-8000 Plus: limpeza preventiva, limpeza e ajuste do sensor CIS).
+// fazer sozinho. Tirada dos manuais (HT-08F PLUS, HT880 MIX e guia rápido da S8000 Plus), dos
+// vídeos oficiais da FRT (HT-8000 Plus: limpeza e ajuste do sensor CIS) e de documentos da FRT
+// (identificador IC2402 e configuração do ESTERELIZE) e dos manuais da HT 09 MIX (rev. 2026) e da HT06.
 // O administrador complementa pela tela (ajustes que os técnicos costumam fazer).
 // REGRA: cada procedimento vale SÓ para o modelo em que está escrito.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -75,4 +76,62 @@ Se o problema continuar, é assistência.
 ═══ MODELO HT 08F (também escrito HT-08F e HT-08F PLUS) — procedimento oficial da FRT: limpeza superficial e CÉDULA ENROSCADA ═══
 1) LIMPEZA SUPERFICIAL: com um pincel, remova a poeira e a sujeira das partes acessíveis.
 2) RETIRADA DE CÉDULA ENROSCADA: a) Pegue uma folha de papel branco e dobre ao meio. b) Desligue o equipamento. c) Insira o papel pela entrada superior, como se fosse contar. d) Com uma das mãos, empurre o papel pela parte superior do equipamento. e) Com a outra mão, gire a roldana inferior para movimentar o mecanismo e ajudar a liberar a cédula. f) Continue até conseguir retirar a cédula. g) Depois, confira se não ficou outro objeto ou resíduo preso no mecanismo.
-Este procedimento de cédula enroscada vale SÓ para a HT 08F / HT-08F PLUS. Não aplique em outro modelo.`
+Este procedimento de cédula enroscada vale SÓ para a HT 08F / HT-08F PLUS. Não aplique em outro modelo.
+═══ MODELO S8000 PLUS (contadora e validadora S8000 Plus) — guia rápido de operação oficial da FRT ═══
+PAINEL: CUR/MENU (escolhe a moeda). FUNC (escolhe o modo de trabalho). RESET/CONFIRM (toque rápido inicia ou para a contagem; também confirma o lote). CLEAR/BACK (segurar 3 segundos limpa os dados da contagem). Teclado numérico de 0 a 9 e as setas ▲ (BATCH) e ▼ (PRINT).
+MODOS (tecla FUNC e depois o número): 1 MISTO (avalia notas misturadas e detecta falsas). 2 SIN VAL (separa denominação diferente). 3 OLD/NEW (separa versão diferente da mesma denominação). 4 COUNT (só conta, SEM detectar falsificação). 5 MIX ADD (como o MISTO, acumulando o resultado). 6 VAL SEP (conta o valor total exato que o usuário quer obter).
+TECLAS NUMÉRICAS (toque rápido, salvo quando diz "segurar"): 0 = liga/desliga a soma (ADD). 1 = classificação por denominação (modo SDCV). 2 = classificação por versão (modo SDC CF). 3 = liga/desliga FACE/ORI. 4 (segurar) = liga/desliga o número de série. 6 (segurar) = contagem automática ou manual. 7 = relatório das notas rejeitadas. 8 = relatório das notas aceitas. 9 = velocidade de contagem.
+LOTE: toque em ▲, digite o número do lote no teclado e confirme com RESET/CONFIRM. IMPRESSÃO: toque em ▼ imprime o resultado; segurando ▼ imprime os números de série. Dentro dos relatórios, ▲ e ▼ viram as páginas.
+LUZES: a de energia fica vermelha ao ligar e verde quando a máquina está pronta. A luz do recipiente de rejeição pisca enquanto houver nota lá.
+COLOCAR AS NOTAS: não contar notas úmidas, muito danificadas, rasgadas, dobradas, encurvadas ou com adesivo. Tirar grampos, clipes, elásticos e moedas. Alinhar o maço e colocar em ordem no compartimento de entrada.
+CÓDIGOS DE NOTA REJEITADA (a nota vai para o recipiente de rejeição): FORCE = a imagem demorou para ser digitalizada, pode ser falsa. IR = infravermelho anormal, pode ser falsa. MT = magnético (área do meio) anormal, pode ser falsa. UV = ultravioleta anormal, pode ser falsa. UNKNOW = imagem não reconhecida, pode ser falsa. SIZE = tamanho da imagem incorreto, pode ser falsa. FULL = recipiente cheio. TYPE = denominação diferente. LONG = notas em sequência (encavaladas). ANGLE = nota torta. DB = nota dupla. HOPPER = algo bloqueando o compartimento de entrada.
+O QUE FAZER: retire a nota do recipiente de rejeição, confira e passe de novo, bem alinhada. FULL: esvazie o recipiente. HOPPER: tire o que estiver bloqueando a entrada. ANGLE, LONG e DB: alinhe o maço e coloque de novo. Se a mesma nota voltar a ser rejeitada por FORCE, IR, MT, UV, UNKNOW ou SIZE, trate como suspeita: não devolva ao cliente e oriente levar a um banco para análise. Se notas boas forem rejeitadas o tempo todo, é assistência.
+MENSAGENS DE ERRO NO VISOR (aparecem como "Error Information: Sensor ..." com o desenho da máquina marcando o ponto). Toda limpeza com a máquina DESLIGADA e fora da tomada, com pincel ou a toalha de microfibra que acompanha, sem produto químico:
+- Sensor Start (sensor de partida): havia notas no compartimento antes de ligar. Retire as notas da entrada e limpe o sensor de partida.
+- Sensor Stacker (sensor do recipiente): retire as notas do recipiente e limpe o sensor do recipiente.
+- Sensor RJ (sensor do recipiente de rejeição): retire as notas rejeitadas e limpe o sensor do recipiente de rejeição.
+- Sensor RJ Block: notas presas no recipiente de rejeição. Abra o recipiente de rejeição, retire as notas e pressione RESET/CONFIRM (o manual chama de START).
+- Sensor RJ Position: o recipiente de rejeição está fora da posição. Recoloque corretamente.
+- Sensor POS2R, POS2L, POS3R ou POS3L: abra a máquina (tampa superior, pela tampa de abertura na traseira) e limpe o sensor indicado na mensagem.
+- Sensor DCT Block: notas presas no caminho da área de classificação. Abra o recipiente de rejeição, retire as notas e pressione RESET/CONFIRM.
+Se o erro continuar depois disso, é assistência.
+NÃO ORIENTAR: o parafuso de ajuste da traseira (vem fixado de fábrica para a contagem correta).
+ESPECIFICAÇÕES: entrada até 500 notas; recipiente até 200; rejeição até 80. Detecção UV, MG, IR e imagem. Moedas: BRL, USD, EUR, GBP e outras. Visor LCD TFT de 3,5 polegadas, impressora embutida, USB, LAN e porta RJ11 para o visor externo. 100 a 240 V, até 50 W. 10 kg. Acompanha: visor externo, cabo de alimentação, manual, toalha de microfibra e papel de ajuste CIS.
+
+═══ IDENTIFICADOR IC2402 (também escrito IC 2402) — verificador portátil de cédulas — orientação oficial da FRT ═══
+O QUE É: um identificador eletrônico portátil (não é caneta de tinta) com luz ultravioleta (UV) e sensor magnético (MG), para verificar cédulas, cartões e documentos.
+COMO USAR: aperte o botão de acionamento DURANTE o teste (só encostar a nota, sem acionar, pode não iniciar a leitura).
+- Teste UV: aproxime a cédula da luz UV, de preferência num lugar com menos luz direta, e veja as fibras luminescentes do papel brilharem. Em nota falsa feita em papel comum, as fibras costumam faltar ou aparecem pintadas na superfície.
+- Teste MG: passe as áreas com tinta magnética da cédula sobre o sensor magnético, no sentido indicado no manual. Se não houver resposta onde deveria, ou se o UV e o MG não baterem, trate a cédula como suspeita.
+LEMBRE O CLIENTE: o aparelho ajuda, mas sozinho pode falhar (nota gasta ou falsificação boa). O Banco Central recomenda conferir pelo menos três elementos: marca d'água (contra a luz, o animal e o valor aparecem), alto-relevo (sentir com os dedos) e número que muda de cor (R$ 10, R$ 20 e R$ 200) ou faixa holográfica (R$ 50 e R$ 100), inclinando a nota.
+NOTA SUSPEITA: não repassar adiante. Levar a uma agência bancária para análise e pedir o recibo de retenção, como orienta o Banco Central.
+
+═══ ESTERELIZE FRT (também escrito ESTERILIZE) — procedimento oficial da FRT: DESATIVAR O SENSOR DE MOVIMENTO ═══
+O sensor de movimento detecta a presença de objetos e inicia o ciclo de esterilização sozinho. Desativando, o acionamento passa a ser manual.
+1) Conecte o equipamento na tomada. 2) Pressione e segure o botão 60S por 5 segundos. 3) O equipamento emite um bip, confirmando a configuração.
+O procedimento para REATIVAR o sensor não está no documento da FRT: se o cliente pedir, registre no resumo e encaminhe para a equipe técnica.
+═══ MODELO HT 09 MIX — MANUAL DE OPERAÇÃO (rev. 2026; complementa o procedimento oficial da HT 09 MIX acima) ═══
+OPERAÇÃO: pela tela sensível ao toque ou pelo teclado. CUR (moeda; segurar entra no menu). FUNC (modo de trabalho). 2/AUTO (contagem automática ou manual). ADD (soma ON/OFF). BAT (lote). START (inicia e confirma). CLEAR (zera a tela). 8/OK (mostra o relatório). No menu: 5 ▲, 0 ▼, 7 ◀, 9 ▶; CLEAR/BACK limpa e volta.
+MOEDA: toque na área da moeda e escolha; ou toque rápido em CUR, escolha com as setas e salve com START.
+MODOS (toque na área do modo ou toques rápidos em FUNC, na ordem MISTO → SIN VAL → OLD/NEW → COUNT): MISTO = conta todas as denominações somando os valores e detecta falsas ou suspeitas. SIN VAL = separa por denominação: qualquer cédula diferente da primeira é detectada. OLD/NEW = separa por denominação e por versão/série. COUNT = só conta a quantidade, SEM detectar falsificação e sem somar valores.
+LOTE: toque em BATCH, digite a quantidade e toque em Salvar; ou toque rápido em BAT, digite e salve com START. SOMA: toque em ADD (ou a tecla ADD) para ligar/desligar; ligada, as contagens seguidas são somadas. RELATÓRIO: depois de contar, toque rápido em 8/OK.
+MENU DE CONFIGURAÇÃO: engrenagem na tela ou segurar CUR, senha 1212. Use só para o ajuste do procedimento oficial acima; outras calibrações são da assistência.
+COLOCAR AS CÉDULAS: maço alinhado e reto no funil, como na figura do manual (maço torto ou espalhado causa erro).
+AJUSTE DO FUNIL (vale SÓ para a HT 09 MIX): parafuso de regulagem do funil. Girar para a ESQUERDA reduz o atrito (funil mais solto, "loose"); para a DIREITA aumenta o atrito (mais firme, "tight"). Em geral: cédulas passando duplas ou coladas pedem mais atrito; cédulas que não puxam ou travam pedem menos. Girar um pouco por vez e testar.
+AUTOTESTE AO LIGAR: a tela mostra cada componente (Start Sensor, MG Left, MG Middle, MG Right, UV, Speed Sensor, Keyboard, Image Sensor, Clear Sensor). Verde "normal" = OK; vermelho "abnormal" = pode haver algo errado nesse componente. Faça primeiro a LIMPEZA TÉCNICA do procedimento oficial acima e ligue de novo; se continuar vermelho, é assistência.
+ERROS DURANTE A CONTAGEM: E1 UV ERROR (cédula suspeita no ultravioleta). E2 DOUBLE ERROR (cédula dupla). E10 IMAGE ERROR (imagem anormal, suspeita). E11 WIDTH ERROR (largura anormal, suspeita). E14 DENOMINATION ERROR (denominação diferente). E15 IMAGE SIGNAL ERROR (sinal da placa de imagem pode estar anormal). E20 MT ERROR (magnético central anormal). E30 IR ERROR (infravermelho anormal). O que fazer: retire a cédula apontada, confira e reconte. Se a mesma cédula voltar a dar erro de UV, imagem, largura, MT ou IR, trate como suspeita. Se der erro com cédulas boas e bem colocadas, faça a limpeza técnica; se continuar (ou E15 repetindo), é assistência.
+ACOMPANHA: display externo, cabo, manual, papel e barra de calibração, pano e escova de limpeza.
+ESPECIFICAÇÕES: funil 500 cédulas; empilhador 200; cédulas de 50×110 a 90×190 mm; velocidade 1.000 / 1.200 / 1.500 cédulas por minuto; 100–240 V, menos de 75 W; 256×227×252 mm; 4,8 kg; 0 a 40 °C.
+
+═══ MODELO HT06 (também escrito HT 06 ou HT-06) — contadora de cédulas com alimentação traseira — manual de operação ═══
+TECLAS: 1/UV, 2/MG, 3/IR (ligam cada detecção de nota suspeita). 0/DD (detecção de tamanho). BATCH (lote). 4/▲ e 7/▼ (escolhem a denominação no modo VALUE). 5/MANU (contagem automática ou manual). 6/ADD (soma). 8/VALUE (modo de valor). 9/CUR (moeda). START (inicia, retoma depois de um alarme e, pressionado, limpa o resultado do visor). Tem tela auxiliar de contagem, ligada atrás.
+MODOS: ao ligar entra na CONTAGEM automática. VALUE = conta notas de um único valor mostrando quantidade e valor total; escolha a denominação com ▲ e ▼.
+LOTE: pressione BATCH, digite a quantidade (0–9) e pressione BATCH de novo para salvar; a máquina para ao atingir o lote. SOMA (ADD): a nova contagem é somada ao total anterior (no VALUE, soma quantidade e valor de cada denominação).
+ALARMES (a máquina para e apita; a nota suspeita é a ÚLTIMA na bandeja de saída): retire essa nota e pressione START para continuar. Valem para DD (tamanho diferente), UV, MG, IR e nota dupla (a detecção de dupla liga sozinha a cada inicialização).
+MENSAGENS DURANTE A CONTAGEM: Half note (meia nota suspeita). UV (suspeita no ultravioleta). MG (suspeita no magnético). Double note (notas duplas). Long (nota muito larga). Chain note (notas coladas). Width (nota muito estreita). Angle (nota muito inclinada, entrou desalinhada). Retire a nota, confira e reconte; Angle e Chain note: alinhe o maço e solte as notas grudadas.
+COLOCAR AS NOTAS (alimentação traseira): apoie o maço inclinado contra o lado dos roletes e empurre levemente para trás, apoiando no alimentador.
+AJUSTE DO ALIMENTADOR (vale SÓ para a HT06): girar para a DIREITA reduz o atrito (alimentador mais solto); para a ESQUERDA aumenta o atrito (mais justo). Em geral: notas passando duplas ou coladas pedem mais atrito; notas que não puxam ou travam pedem menos. Girar um pouco por vez e testar.
+ERROS AO LIGAR (autoteste): Hopper ir Err! (sensor de início), Left ir sensor Err! (sensor IR esquerdo), Right ir sensor Err! (sensor IR direito), Middle ir sensor Err! (sensor IR central): sensor coberto. Desligue, tire da tomada e limpe com a escova a poeira ou o que estiver obstruindo o sensor. Stacker ir Err!: sensor da bandeja de saída coberto ou obstruído: limpe e retire o que estiver na bandeja. Big mag Err!: pulsos magnéticos múltiplos: veja se há notas no canal de contagem e retire. UV Err!, IR no calibration! (precisa calibrar no modo de depuração) e Encode ir Err! (disco/sensor de velocidade): é assistência.
+CUIDADOS: limpar só desligada e fora da tomada, sem produto líquido ou aerossol. Não desmontar (risco de choque): manutenção é na assistência. Usar só o cabo que acompanha. Não usar em lugar úmido, quente ou perto de líquido.
+ACOMPANHA: tela auxiliar de contagem, cabo, manual, rolo de borracha, fusível 2A, chave de fenda, escova de limpeza, correia do motor e placa de borracha.
+ESPECIFICAÇÕES: 1.000 cédulas por minuto; detecção UV e MG (com IR, DD e dupla); alimentador 250 notas usadas ou 300 novas; bandeja de saída 200 usadas ou 250 novas; notas de 50×100 a 100×185 mm (papel ou polímero); 110–220 V, até 75 W; 288×248×180 mm; 4,1 kg; 0 a 40 °C.`
