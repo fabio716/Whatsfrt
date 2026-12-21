@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { janelaAcessivel } from "./acabamento"
 
 // Formulário "Tenho interesse" da apresentação do MAX Atendimento.
 // Vai para /api/apresentacao/interesse, que manda por e-mail para a FRT analisar.
@@ -14,6 +15,11 @@ export default function FormInteresse({ onFechar, onEnviado }: { onFechar: () =>
   const [estado, setEstado] = useState<Estado>("preenchendo")
   const [erro, setErro] = useState("")
   const [usaSolucao, setUsaSolucao] = useState<"" | "nao" | "sim">("")
+  const janela = useRef<HTMLDivElement | null>(null)
+  // Foco entra na janela, Tab fica preso nela, Esc fecha e o foco volta ao botão de origem.
+  const fecharRef = useRef(onFechar)
+  useEffect(() => { fecharRef.current = onFechar }, [onFechar])
+  useEffect(() => janelaAcessivel(janela.current, () => fecharRef.current()), [])
 
   async function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -45,7 +51,7 @@ export default function FormInteresse({ onFechar, onEnviado }: { onFechar: () =>
   }
 
   return (
-    <div className="ma-form-fundo" role="dialog" aria-modal="true" aria-labelledby="ma-form-titulo">
+    <div className="ma-form-fundo" ref={janela} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="ma-form-titulo">
       <div className="ma-form">
         {estado === "enviado" ? (
           <div className="ma-form-ok">
@@ -66,7 +72,6 @@ export default function FormInteresse({ onFechar, onEnviado }: { onFechar: () =>
             <label>WhatsApp com DDD<input name="whatsapp" type="tel" inputMode="tel" autoComplete="tel" placeholder="(11) 99999-9999" maxLength={20} required /></label>
             <label>Empresa<input name="empresa" autoComplete="organization" maxLength={120} required /></label>
             <label>Ramo<input name="ramo" placeholder="Ex.: distribuidora, loja, indústria" maxLength={120} required /></label>
-            <label>Site <small>(se tiver)</small><input name="site" inputMode="url" placeholder="www.suaempresa.com.br" maxLength={160} /></label>
             <label>Quantidade de funcionários
               <select name="funcionarios" defaultValue="" required>
                 <option value="" disabled>Escolha</option>
@@ -81,7 +86,6 @@ export default function FormInteresse({ onFechar, onEnviado }: { onFechar: () =>
               </div>
             </fieldset>
             {usaSolucao === "sim" && <label>Qual? <small>(se quiser contar)</small><input name="qualSolucao" maxLength={120} autoFocus /></label>}
-            <label>Quem desenvolveu o site? <small>(se souber)</small><input name="desenvolvedorSite" placeholder="Agência, plataforma ou pessoa" maxLength={120} /></label>
             {/* Campo escondido: só robô preenche. */}
             <input name="sobrenome" className="ma-form-isca" tabIndex={-1} autoComplete="off" aria-hidden="true" />
 

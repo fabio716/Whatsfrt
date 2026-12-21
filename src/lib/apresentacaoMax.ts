@@ -80,7 +80,8 @@ const CENAS_BASE: { chave: ChaveCena; fala: string; legenda?: string; marcas?: s
   {
     chave: "recursos",
     fala: FALA_RECURSOS,
-    legenda: "São mais de 30 recursos. Olha alguns, um em cada tela. E o que for específico do seu negócio, a gente personaliza.",
+    // P2-8: a legenda é o próprio texto falado (com "30" em algarismos), para andar junto com a voz.
+    legenda: FALA_RECURSOS.replace("trinta", "30"),
   },
   {
     chave: "convite",
