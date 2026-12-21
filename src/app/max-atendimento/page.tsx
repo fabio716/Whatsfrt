@@ -12,8 +12,8 @@ export const dynamic = "force-dynamic"
 const fonteTitulo = Space_Grotesk({ subsets: ["latin"], weight: ["500", "700"], variable: "--ma-fonte-titulo" })
 const fonteTexto = Inter({ subsets: ["latin"], weight: ["400", "600", "700"], variable: "--ma-fonte-texto" })
 
-const TITULO = "MAX Atendimento · o MAX te apresenta"
-const DESCRICAO = "Em 3 minutos, o MAX mostra como faz a sua equipe cumprir o combinado no WhatsApp e no site."
+const TITULO = "Convite: 5 empresas, 30 dias sem custo · MAX Atendimento"
+const DESCRICAO = "Nenhum cliente sem resposta. A central de WhatsApp da sua empresa, com atendente de IA 24h. Toque e assista o MAX em 3 minutos."
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://frtwhats.com"),
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     siteName: "FRT Automação",
     locale: "pt_BR",
     type: "website",
-    images: [{ url: "/max/apresentacao-capa.jpg", width: 1200, height: 630, alt: "MAX, o mascote da FRT, acenando ao lado do título MAX Atendimento" }],
+    images: [{ url: "/max/apresentacao-convite.jpg", width: 1200, height: 630, alt: "MAX acenando ao lado do convite: nenhum cliente sem resposta, nunca mais. Botão Assistir o MAX, 3 minutos." }],
   },
 }
 
