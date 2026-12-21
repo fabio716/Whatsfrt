@@ -70,7 +70,7 @@ const CENAS_UI: Record<ChaveCena, ConfigCena> = {
     titulo: "+30 recursos.", pose: "04-joinha-piscando",
     momentos: () => [
       { f: 0, balao: "Olha só!" },
-      ...RECURSOS_MONTAGEM.map((r, i) => ({ f: Math.max(0.01, MARCAS_RECURSOS[i] - 0.012), pose: r.pose, camisa: !!r.camisa, destaque: !!r.camisa })),
+      ...RECURSOS_MONTAGEM.map((r, i) => ({ f: Math.max(0.01, MARCAS_RECURSOS[i] - 0.012), pose: r.pose, camisa: !!r.camisa })),
       { f: MARCAS_RECURSOS[RECURSOS_MONTAGEM.length] - 0.01, pose: "03-comemoracao", balao: "Do seu jeito!", camisa: false },
     ],
   },
@@ -86,6 +86,9 @@ function estadoDoMax(c: Cena, m: number) {
     if (lista[k].pose) p = lista[k].pose!
     if (lista[k].camisa !== undefined) camisa = lista[k].camisa!
   }
+  // De camisa, sempre a pose comemorando (braços para cima, tronco livre): nas outras os
+  // braços passam na frente do tronco e a camisa por cima apagaria ou duplicaria braços.
+  if (camisa) p = POSE_CAMISA
   return { pose: p, camisa, balao: lista[m]?.balao, destaque: !!lista[m]?.destaque }
 }
 
@@ -244,6 +247,7 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
 
   function comecar() {
     contar("comecou")
+    new Image().src = `/max/static/${POSE_CAMISA}.webp`
     // Baixa todas as poses de uma vez: a troca de pose no meio da fala fica instantânea.
     for (const nome of new Set(cenas.flatMap((c) => [CENAS_UI[c.chave].pose, ...CENAS_UI[c.chave].momentos(c.marcas).map((m) => m.pose ?? "")]).filter(Boolean))) {
       const img = new Image()
@@ -326,8 +330,8 @@ export default function ApresentacaoMax({ cenas }: { cenas: Cena[] }) {
             </div>
             {max.destaque && <div className="ma-foco" aria-hidden="true" />}
             <div className={`ma-max ma-max-${cena.chave} ${max.destaque ? "ma-max-destaque" : ""}`} aria-hidden="true">
-              <img src={pose(max.pose)} alt="" />
-              {max.camisa && <CamisaDoTime pose={max.pose} />}
+              <img src={max.camisa ? `/max/static/${POSE_CAMISA}.webp` : pose(max.pose)} alt="" />
+              {max.camisa && <CamisaDoTime />}
             </div>
             {max.balao && <p key={`${indice}-${momento}`} className={`ma-balao ma-balao-${cena.chave} ${max.destaque ? "ma-balao-destaque" : ""}`}>{max.balao}</p>}
           </div>
@@ -403,31 +407,27 @@ function VisualRecursos({ momento }: { momento: number }) {
   )
 }
 
-// ─── Camisa do time vestida no MAX (o mesmo desenho do chat do site) ─────────
+// ─── Camisa do time vestida no MAX ───────────────────────────────────────────
 // Na demonstração é a da Seleção: une todo mundo e não tem rival no grupo.
-// Posição do tronco em cada pose (imagens 512×512): [esquerda, topo, largura, altura] em %.
-const TRONCO: Record<string, [number, number, number, number]> = {
-  "03-comemoracao": [35, 46.5, 30, 20], "04-joinha-piscando": [32, 47.5, 36, 24.5], "05-ajuda-com-a-meta": [32, 47.5, 36, 24.5],
-}
-function CamisaDoTime({ pose: nome }: { pose: string }) {
-  const t = TRONCO[nome]
-  if (!t) return null
+// Vai sobre a pose PARADA "comemorando" (a animada é desenhada em outra escala e se
+// mexe, e a camisa desencontrava dos braços). Tronco medido nessa imagem, em %.
+const POSE_CAMISA = "03-comemoracao"
+const TRONCO_CAMISA = { left: "30.5%", top: "51%", width: "39%", height: "27%" }
+function CamisaDoTime() {
   const a = "#ffdf00", b = "#009c3b"
-  const forma = "M24 2 L38 2 Q50 12 62 2 L76 2 L99 16 L91 32 L79 26 L79 69 L21 69 L21 26 L9 32 L1 16 Z"
+  const forma = "M14 4 L36 0 Q50 9 64 0 L86 4 L95 24 Q97 52 82 66 Q50 76 18 66 Q3 52 5 24 Z"
   return (
-    <svg className="ma-camisa" viewBox="0 0 100 70" preserveAspectRatio="none"
-      style={{ left: `${t[0]}%`, top: `${t[1]}%`, width: `${t[2]}%`, height: `${t[3]}%` }}>
+    <svg className="ma-camisa" viewBox="0 0 100 70" preserveAspectRatio="none" style={TRONCO_CAMISA} aria-hidden="true">
       <defs><clipPath id="maCamisa"><path d={forma} /></clipPath></defs>
-      <g clipPath="url(#maCamisa)"><rect width="100" height="70" fill={a} /><path d="M38 2 Q50 12 62 2" fill="none" stroke={b} strokeWidth="3" /></g>
-      <path d={forma} fill="none" stroke="#0004" strokeWidth="1.2" />
-      <circle cx="64" cy="22" r="8" fill={b} stroke={a} strokeWidth="1.5" />
-      <text x="64" y="25" textAnchor="middle" fontFamily="Arial Black,Arial" fontWeight="900" fontSize="7" fill={a}>BR</text>
-      <rect x="34" y="38" width="32" height="11" rx="2" fill="#fff" opacity=".92" />
-      <text x="50" y="46.5" textAnchor="middle" fontFamily="Arial Black,Arial" fontWeight="900" fontSize="8" fill="#0d3b66">FRT</text>
+      <g clipPath="url(#maCamisa)"><rect width="100" height="70" fill={a} /><path d="M36 0 Q50 9 64 0" fill="none" stroke={b} strokeWidth="4" /><rect x="0" y="62" width="100" height="10" fill={b} /></g>
+      <path d={forma} fill="none" stroke="#0005" strokeWidth="1" />
+      <circle cx="66" cy="20" r="7" fill={b} stroke={a} strokeWidth="1.5" />
+      <text x="66" y="22.6" textAnchor="middle" fontFamily="Arial Black,Arial" fontWeight="900" fontSize="6.5" fill={a}>BR</text>
+      <rect x="34" y="33" width="32" height="12" rx="2" fill="#fff" opacity=".95" />
+      <text x="50" y="42" textAnchor="middle" fontFamily="Arial Black,Arial" fontWeight="900" fontSize="8.5" fill="#0d3b66">FRT</text>
     </svg>
   )
 }
-
 // ─── O que somos: um número oficial, a equipe junto e o MAX ─────────────────
 function VisualSomos({ momento }: { momento: number }) {
   const v = (k: number) => (momento >= k ? "ma-on" : "")
