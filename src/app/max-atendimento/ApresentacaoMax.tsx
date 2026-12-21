@@ -18,9 +18,9 @@ type Cena = { id: string; chave: ChaveCena; legenda: string; letras: number; ver
 // Números reais da prova (painel de vendas da FRT). Atualizar antes do lançamento.
 const MESES_PROVA = [
   { mes: "Mai", pct: "+1.178%" }, { mes: "Jun", pct: "+25.712%" }, { mes: "Jul", pct: "+5.538%" }, { mes: "Ago", pct: "+1.849%" },
-  { mes: "Set", pct: "+3.315%" }, { mes: "Out", pct: "+2.032%" }, { mes: "Nov", pct: "+668%", abaixo: true }, { mes: "Dez*", pct: "+1.078%" },
+  { mes: "Set", pct: "+3.315%" }, { mes: "Out", pct: "+2.032%" }, { mes: "Dez*", pct: "+1.078%" },
 ]
-const FONTE_PROVA = "Faturamento online da FRT (site e marketplaces), cada mês de 2026 contra o mesmo mês de 2025. *Dezembro até o dia 20."
+const FONTE_PROVA = "Faturamento online da FRT (site e marketplaces), cada mês de 2026 contra o mesmo mês de 2025. Novembro: +668%. *Dezembro até o dia 20."
 
 // O MAX reage em cada cena: em certo ponto da fala (0 a 1) ele troca de pose,
 // fala um balão e, quando é o caso, veste a camisa do time do cliente.
@@ -566,7 +566,7 @@ function Visual({ chave, momento }: { chave: ChaveCena; momento: number }) {
           <p className="ma-prova-sub">faturamento online · em 7 dos últimos 8 meses</p>
           <div className="ma-meses">
             {MESES_PROVA.map((m, i) => (
-              <div key={m.mes} className={`ma-mes ${m.abaixo ? "ma-mes-abaixo" : ""}`} style={{ ["--d" as string]: `${0.6 + i * 0.18}s` }}>
+              <div key={m.mes} className="ma-mes" style={{ ["--d" as string]: `${0.6 + i * 0.18}s` }}>
                 <span>{m.mes}</span><b>{m.pct}</b>
               </div>
             ))}
