@@ -43,7 +43,7 @@ const CENAS_UI: Record<ChaveCena, ConfigCena> = {
   },
   funciona: {
     titulo: "Como funciona.", pose: "06-apontando-para-baixo",
-    momentos: (m) => [{ f: 0 }, { f: em(m, 0) }, { f: em(m, 1), pose: "10-de-plantao", balao: "Respondo na hora." }, { f: em(m, 2), pose: "07-pensando", balao: "Setor certo." }, { f: em(m, 3), pose: "04-joinha-piscando" }, { f: em(m, 4), pose: "02-coracao", balao: "Tudo ao vivo." }],
+    momentos: (m) => [{ f: 0 }, { f: em(m, 0) }, { f: em(m, 1), pose: "10-de-plantao", balao: "Respondo na hora." }, { f: em(m, 2), pose: "07-pensando", balao: "Retorno agendado!" }, { f: em(m, 3), pose: "04-joinha-piscando" }, { f: em(m, 4), pose: "02-coracao", balao: "Tudo ao vivo." }],
   },
   dor: { titulo: "Quantos ficaram sem resposta ontem?", pose: "07-pensando", momentos: () => [{ f: 0, balao: "Hmm…" }, { f: 0.55, pose: "09-desculpas", balao: "Esse foi embora." }] },
   prova: { titulo: "", pose: "03-comemoracao", momentos: (m) => [{ f: 0, balao: "Olha isso!" }, { f: em(m, 0), pose: "05-ajuda-com-a-meta", balao: "Eu tenho meta! 🎯" }] },
@@ -466,7 +466,7 @@ function VisualOferecemos({ momento }: { momento: number }) {
 const PASSOS = [
   { icone: "📱", titulo: "O cliente manda mensagem", texto: "no WhatsApp da sua empresa" },
   { icone: "🤖", titulo: "O MAX responde na hora", texto: "de dia ou de madrugada" },
-  { icone: "🗂️", titulo: "Precisa de gente? Setor certo", texto: "já com o resumo da conversa" },
+  { icone: "📅", titulo: "Precisa de gente? Retorno agendado", texto: "no setor certo, com o resumo da conversa" },
   { icone: "👩‍💼", titulo: "A equipe responde no painel", texto: "todo mundo no mesmo número" },
   { icone: "📊", titulo: "Você acompanha tudo", texto: "ao vivo" },
 ]

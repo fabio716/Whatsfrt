@@ -51,7 +51,7 @@ const CENAS_BASE: { chave: ChaveCena; fala: string; legenda?: string; marcas?: s
   },
   {
     chave: "funciona",
-    fala: "Funciona assim. O cliente manda mensagem no WhatsApp da sua empresa. Eu respondo na hora, de dia ou de madrugada. Se precisar de uma pessoa, eu passo para o setor certo, já com o resumo da conversa. A sua equipe responde pelo painel, todo mundo no mesmo número. E você acompanha tudo, ao vivo.",
+    fala: "Funciona assim. O cliente manda mensagem no WhatsApp da sua empresa. Eu respondo na hora, de dia ou de madrugada. Se o cliente precisar mesmo de uma pessoa, eu já agendo o retorno no horário que ele preferir e passo para o setor certo, com o resumo da conversa. A sua equipe responde pelo painel, todo mundo no mesmo número. E você acompanha tudo, ao vivo.",
     marcas: ["O cliente manda", "Eu respondo", "Se precisar", "A sua equipe", "E você acompanha"],
   },
   { chave: "dor", fala: "Agora me diz uma coisa: quantos clientes ficaram sem resposta na sua empresa ontem? Venda perdida não faz barulho. O cliente só compra de outro." },
