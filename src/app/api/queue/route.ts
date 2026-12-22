@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireSession, isErrorResponse } from "@/lib/auth"
 import { ChatStatus, MessageDirection } from "@/generated/prisma/enums"
+import { datasDasFerias, feriasAtuais } from "@/lib/ferias"
 
 // Fila de espera. Admin ve TUDO; agente ve contatos cujo setor escolhido na
 // URA (pendingDepartment) bate com o departamento cadastrado do agente — pra
@@ -75,5 +76,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     lastMessageAt: c.messages[0]?.createdAt.toISOString() ?? null,
   }))
 
-  return NextResponse.json({ queue: items, timestamp: new Date().toISOString() })
+  // Férias coletivas (fora do modo teste): a tela da fila avisa que o MAX já atendeu e agendou a volta.
+  const ferias = await feriasAtuais().catch(() => null)
+  const feriasVolta = ferias && !ferias.teste ? datasDasFerias(ferias).volta : null
+  return NextResponse.json({ queue: items, timestamp: new Date().toISOString(), feriasVolta })
 }

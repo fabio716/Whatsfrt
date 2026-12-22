@@ -21,6 +21,7 @@ interface QueueItem {
 interface ApiResponse {
   queue: QueueItem[]
   timestamp: string
+  feriasVolta?: string | null
 }
 
 function fmtWait(iso: string | null, now: number): string {
@@ -40,6 +41,7 @@ export default function FilaClient({ userName }: Readonly<{ userName: string }>)
   const [now, setNow] = useState(() => Date.now())
   const [error, setError] = useState<string | null>(null)
   const [assumindo, setAssumindo] = useState<string | null>(null)
+  const [feriasVolta, setFeriasVolta] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -47,6 +49,7 @@ export default function FilaClient({ userName }: Readonly<{ userName: string }>)
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const json = (await res.json()) as ApiResponse
       setQueue(json.queue)
+      setFeriasVolta(json.feriasVolta ?? null)
       setError(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro")
@@ -91,6 +94,12 @@ export default function FilaClient({ userName }: Readonly<{ userName: string }>)
         </p>
       </header>
 
+      {feriasVolta && (
+        <div className="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-[13px] text-sky-900" role="status">
+          🏖️ <b>Férias coletivas.</b> O MAX já atendeu estes clientes, avisou das férias e agendou o retorno para <b>{feriasVolta}</b>. Não é atraso: se quiser, pode assumir qualquer um antes.
+        </div>
+      )}
+
       {error && (
         <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-[13px] text-red-700">
           {error}
@@ -112,7 +121,8 @@ export default function FilaClient({ userName }: Readonly<{ userName: string }>)
             const secsWaited = q.waitingAgentSince
               ? Math.floor((now - new Date(q.waitingAgentSince).getTime()) / 1000)
               : 0
-            const late = secsWaited > 10 * 60
+            // Nas férias, esperar a volta é o combinado com o cliente: não é atraso.
+            const late = !feriasVolta && secsWaited > 10 * 60
             return (
               <div
                 key={q.id}

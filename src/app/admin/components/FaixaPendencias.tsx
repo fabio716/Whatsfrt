@@ -9,7 +9,7 @@ import Link from "next/link"
 // confere) spam do MAX. Fica no fluxo da página, então não cobre o chat.
 
 interface Item { total: number; maisAntigoMin: number; contactId: string | null }
-interface Pendencias { atendimento: Item; resposta: Item; retornos: Item; spam: number }
+interface Pendencias { atendimento: Item; resposta: Item; retornos: Item; spam: number; ferias?: { volta: string; naFila: number } | null }
 
 const CHECAR_A_CADA_MS = 30_000
 
@@ -49,7 +49,10 @@ export default function FaixaPendencias() {
 
   if (!p) return null
   const selos: { chave: string; href: string; texto: string; detalhe: string; cor: string }[] = []
-  if (p.atendimento.total > 0) selos.push({ chave: "fila", href: "/admin/fila", texto: `Aguardando atendimento (${p.atendimento.total})`, detalhe: tempo(p.atendimento.maisAntigoMin), cor: "bg-red-600 ring-red-300" })
+  // Férias coletivas: quem está na fila já foi atendido pelo MAX, com retorno marcado para a volta.
+  if (p.ferias) {
+    if (p.ferias.naFila > 0) selos.push({ chave: "fila", href: "/admin/fila", texto: `🏖️ Com o MAX · retorno ${p.ferias.volta} (${p.ferias.naFila})`, detalhe: "", cor: "bg-sky-700 ring-sky-300" })
+  } else if (p.atendimento.total > 0) selos.push({ chave: "fila", href: "/admin/fila", texto: `Aguardando atendimento (${p.atendimento.total})`, detalhe: tempo(p.atendimento.maisAntigoMin), cor: "bg-red-600 ring-red-300" })
   if (p.resposta.total > 0) selos.push({ chave: "resp", href: abrir(p.resposta.contactId), texto: `Cliente aguardando retorno (${p.resposta.total})`, detalhe: tempo(p.resposta.maisAntigoMin), cor: "bg-orange-600 ring-orange-300" })
   if (p.retornos.total > 0) selos.push({ chave: "ret", href: "/admin/retornos", texto: `Retorno atrasado (${p.retornos.total})`, detalhe: tempo(p.retornos.maisAntigoMin), cor: "bg-amber-600 ring-amber-300" })
   if (p.spam > 0) selos.push({ chave: "spam", href: "/admin/spam", texto: `🛡️ Analisar spam (${p.spam})`, detalhe: "", cor: "bg-zinc-900 ring-zinc-400" })

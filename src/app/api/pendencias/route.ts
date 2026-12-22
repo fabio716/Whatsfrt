@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { requireSession, isErrorResponse } from "@/lib/auth"
 import { ChatStatus, MessageDirection } from "@/generated/prisma/enums"
 import { listarCasos, podeConferirSpam } from "@/lib/spamRevisao"
+import { datasDasFerias, feriasAtuais } from "@/lib/ferias"
 
 // GET /api/pendencias — o que está parado para quem está logado, para a faixa
 // de selos no topo da tela:
@@ -65,6 +66,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     .filter((c) => c.messages[0]?.direction === MessageDirection.INBOUND && c.messages[0].createdAt.getTime() <= limite)
     .sort((a, b) => a.messages[0].createdAt.getTime() - b.messages[0].createdAt.getTime())
 
+  // Férias coletivas (fora do modo teste): a fila é do MAX, que já atendeu e agendou o retorno
+  // para a volta. A faixa mostra isso em vez de alarme de atraso.
+  const ferias = await feriasAtuais(agora).catch(() => null)
+  const voltaFerias = ferias && !ferias.teste ? datasDasFerias(ferias).volta : null
   const minutos = (d: Date | null | undefined) => (d ? Math.max(0, Math.round((agora.getTime() - d.getTime()) / 60_000)) : 0)
 
   return NextResponse.json({
@@ -72,5 +77,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     resposta: { total: semResposta.length, maisAntigoMin: minutos(semResposta[0]?.messages[0]?.createdAt), contactId: semResposta[0]?.id ?? null },
     retornos: { total: retornosVisiveis.length, maisAntigoMin: minutos(retornosVisiveis[0]?.dueAt), contactId: retornosVisiveis[0]?.contactId ?? null },
     spam,
+    ferias: voltaFerias ? { volta: voltaFerias, naFila: fila.length } : null,
   })
 }
