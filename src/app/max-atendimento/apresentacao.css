@@ -611,8 +611,8 @@ div.ma-max > img { display: block; width: 100%; height: 100%; object-fit: contai
 /* P3: camisa na mesma prancheta da pose */
 .ma-camisa-nova{inset:0;width:100%;height:100%}
 
-/* P3: ilustração de inversor sem marca (provisória). Para usar foto real, trocar só esta imagem. */
-.ma-zap-produto .ma-produto-foto{width:60px;height:60px;background:url("/max/inversor.svg") center/cover}
+/* Foto do inversor solar (sem marca) no cartão de produto da cena "vende". */
+.ma-zap-produto .ma-produto-foto{width:60px;height:60px;background:#fff url("/max/inversor.jpg") center/cover;border-radius:8px}
 @media (max-height:500px){.ma-zap-produto .ma-produto-foto{width:40px;height:40px}}
 
 /* Ajustes da abertura nova (feita depois do pacote): selo numa linha em telas estreitas

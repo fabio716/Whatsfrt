@@ -595,10 +595,10 @@ function Visual({ chave, momento }: { chave: ChaveCena; momento: number }) {
       return (
         <div className="ma-celular ma-vende">
           <div className="ma-canais-suporte"><span>WhatsApp</span></div>
-          <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "0.4s" }}>Tem inversor para motor de 3 cv?</p>
+          <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "0.4s" }}>Tem inversor solar de 3 kW?</p>
           <div className="ma-bolha ma-maxfala ma-zap-produto" style={{ ["--d" as string]: "1.5s" }}>
             <span className="ma-produto-foto" />
-            <span><b>Inversor 2,2 kW</b><small>É o ideal para 3 cv.</small></span>
+            <span><b>Inversor solar 3 kW</b><small>É o ideal para o seu sistema.</small></span>
           </div>
           <p className="ma-bolha ma-cli" style={{ ["--d" as string]: "4.2s" }}>Faz um desconto?</p>
           <p className="ma-bolha ma-maxfala" style={{ ["--d" as string]: "6.2s" }}>O preço eu seguro, mas no Pix hoje o frete fica por nossa conta. 😉</p>
