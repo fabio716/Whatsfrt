@@ -163,7 +163,7 @@ export default function AtendenteVirtualPainel() {
           {estado.precosAtualizadosEm
             ? `${estado.precosQtd} produtos · lidos em ${new Date(estado.precosAtualizadosEm).toLocaleString("pt-BR")}`
             : "ainda não lidos"}
-          <span className="block text-[11px] text-zinc-400">Atualiza sozinho a cada 12 horas.</span>
+          <span className="block text-[11px] text-zinc-400">Atualiza sozinho a cada 3 horas.</span>
         </p>
         <button
           type="button"

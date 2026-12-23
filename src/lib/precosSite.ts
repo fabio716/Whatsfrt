@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma"
 const SITE = "https://frtautomacao.com.br"
 const SITEMAP = `${SITE}/sitemap-produtos-1.xml`
 const MAX_PRODUTOS = 80
-const DOZE_HORAS = 12 * 60 * 60 * 1000
+const TRES_HORAS = 3 * 60 * 60 * 1000
 
 async function baixarTexto(url: string): Promise<string | null> {
   try {
@@ -171,12 +171,12 @@ export async function sincronizarPrecosSite(): Promise<ResultadoSync> {
   return { ok: true, produtos: produtos.length }
 }
 
-// Atualiza ao subir o sistema (se a lista tiver mais de 12h) e depois a cada 12h.
+// Atualiza ao subir o sistema (se a lista tiver mais de 3h) e depois a cada 3h (confere de hora em hora).
 export function startPrecosSiteSync(): void {
   const rodar = async () => {
     try {
       const atual = await prisma.aiKnowledge.findUnique({ where: { id: "site" }, select: { updatedAt: true, content: true } })
-      if (atual && atual.content.includes(`[${VERSAO_LISTA}]`) && Date.now() - atual.updatedAt.getTime() < DOZE_HORAS) return
+      if (atual && atual.content.includes(`[${VERSAO_LISTA}]`) && Date.now() - atual.updatedAt.getTime() < TRES_HORAS) return
       const r = await sincronizarPrecosSite()
       console.log(r.ok ? `[precosSite] ${r.produtos} produtos atualizados` : `[precosSite] falhou: ${r.erro}`)
     } catch (err) {
