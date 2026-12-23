@@ -136,6 +136,9 @@ ERROS AO LIGAR (autoteste): Hopper ir Err! (sensor de início), Left ir sensor E
 CUIDADOS: limpar só desligada e fora da tomada, sem produto líquido ou aerossol. Não desmontar (risco de choque): manutenção é na assistência. Usar só o cabo que acompanha. Não usar em lugar úmido, quente ou perto de líquido.
 ACOMPANHA: tela auxiliar de contagem, cabo, manual, rolo de borracha, fusível 2A, chave de fenda, escova de limpeza, correia do motor e placa de borracha.
 ESPECIFICAÇÕES: 1.000 cédulas por minuto; detecção UV e MG (com IR, DD e dupla); alimentador 250 notas usadas ou 300 novas; bandeja de saída 200 usadas ou 250 novas; notas de 50×100 a 100×185 mm (papel ou polímero); 110–220 V, até 75 W; 288×248×180 mm; 4,1 kg; 0 a 40 °C.
+═══ FRAGMENTADORA N7 (também escrito N 7 ou N-7) da FRT — orientação oficial da FRT: DESTRAVAR A GAVETA ═══
+Para destravar a gaveta da fragmentadora N7: aperte a tecla 0 (zero) e depois a tecla OK. Passe exatamente assim, sem inventar outra senha ou sequência. Se a gaveta continuar travada depois disso, é assistência.
+
 ═══ MODELO AS-1610 (também escrito AS 1610 ou AS1610) — procedimento oficial da FRT: LIMPEZA DOS SENSORES E DESBLOQUEIO ═══
 QUANDO USAR: o visor mostra EC ("Erro code EC": sensor bloqueado por sujeira, moeda ou durex) ou um dos erros E0, E1, E2, E3, E4, E5, E6, E7 ou E8. Todos são resolvidos com este procedimento.
 Fazer na ordem, um passo por mensagem, esperando o cliente confirmar:
