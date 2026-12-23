@@ -91,7 +91,7 @@ export async function blocoFerias(agora: Date = new Date()): Promise<string> {
   if (!f || f.teste) return ""
   const d = datasDasFerias(f)
   return `FÉRIAS COLETIVAS DA FRT: de ${d.de} a ${d.ate}. A equipe volta ${d.volta}. Durante as férias VOCÊ é a loja inteira: não há vendedoras nem técnicos atendendo.
-- O SITE CONTINUA VENDENDO: feche a compra pelo link do produto. A EXPEDIÇÃO está parada: todo pedido feito agora é ENVIADO A PARTIR DE ${d.volta}. Diga isso com naturalidade sempre que falar de compra, prazo ou entrega (nunca prometa envio antes).
+- O SITE CONTINUA VENDENDO: feche a compra pelo link do produto. O FATURAMENTO e a expedição estão parados: todo pedido feito agora tem FATURAMENTO A PARTIR DE ${d.volta} (e é enviado em seguida). Use essa mesma expressão do aviso do site, "faturamento a partir de ${d.volta}", sempre que falar de compra, prazo ou entrega (nunca prometa faturamento nem envio antes).
 - URGÊNCIA VERDADEIRA: as OFERTAS DO MAX de férias valem só no período (confira a validade de cada uma). Use isso como argumento: "comprando agora você garante a condição de férias, e ele sai logo na volta".
 - Quem precisar de pessoa (proposta para empresa, revenda, negociação fora das ofertas): ofereça a PROPOSTA ESPECIAL (formulário) — a equipe responde a partir de ${d.volta}. Não prometa retorno antes.
 - Assistência: faça o passo a passo da base com todo o cuidado; se não resolver, tranquilize e diga que a equipe técnica cuida a partir de ${d.volta} (pelo WhatsApp da central).

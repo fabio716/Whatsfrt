@@ -91,7 +91,7 @@
 
   var css = "" +
     "*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif}" +
-    ".lancador{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;align-items:flex-end;gap:10px}" +
+    ".lancador{position:fixed;right:18px;bottom:calc(18px + var(--folga,0px));display:flex;flex-direction:column;align-items:flex-end;gap:10px}" +
     // O MAX de corpo inteiro, em p\u00e9 no canto da tela (n\u00e3o uma bolinha).
     ".botaoMax{touch-action:none;position:relative;width:140px;height:140px;margin-right:-14px;margin-bottom:-10px;border:0;padding:0;cursor:pointer;background:none;transition:transform .2s;filter:drop-shadow(0 8px 12px rgba(0,0,0,.28))}" +
     ".botaoMax:hover{transform:scale(1.08) rotate(-3deg)}.botaoMax img{width:100%;height:100%;object-fit:contain}" +
@@ -105,7 +105,7 @@
     ".wa svg{width:28px;height:28px;fill:#fff}" +
     // O MAX "entrando na tela": corpo inteiro com bal\u00e3o de fala.
     // Na entrada, o pr\u00f3prio MAX do canto cresce e fala (o do canto some enquanto isso).
-    ".entrada{position:fixed;right:4px;bottom:4px;display:flex;align-items:flex-end;gap:0;animation:entra .7s cubic-bezier(.2,1.4,.4,1)}" +
+    ".entrada{position:fixed;right:4px;bottom:calc(4px + var(--folga,0px));display:flex;align-items:flex-end;gap:0;animation:entra .7s cubic-bezier(.2,1.4,.4,1)}" +
     "@keyframes entra{from{opacity:0;transform:translateX(160px) rotate(8deg)}to{opacity:1;transform:none}}" +
     ".caixaCorpo{position:relative;line-height:0}" +
     ".entrada .corpo{width:230px;height:230px;object-fit:contain;filter:drop-shadow(0 10px 16px rgba(0,0,0,.3))}" +
@@ -115,7 +115,7 @@
     ".fala button{border:0;border-radius:16px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer}" +
     ".sim{background:" + COR + ";color:#fff}.nao{background:#eef1f5;color:#555}" +
     ".x{position:absolute;top:-10px;right:-10px;width:26px;height:26px;border-radius:50%;border:0;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer;font-size:16px;line-height:1;color:#555}" +
-    ".janela{position:fixed;right:18px;bottom:18px;width:380px;height:580px;max-height:calc(100vh - 36px);background:#f4f6f9;border-radius:18px;box-shadow:0 14px 44px rgba(0,0,0,.32);display:flex;flex-direction:column;overflow:hidden;animation:abre .3s cubic-bezier(.2,1.3,.4,1)}" +
+    ".janela{position:fixed;right:18px;bottom:calc(18px + var(--folga,0px));width:380px;height:580px;max-height:calc(100vh - 36px - var(--folga,0px));background:#f4f6f9;border-radius:18px;box-shadow:0 14px 44px rgba(0,0,0,.32);display:flex;flex-direction:column;overflow:hidden;animation:abre .3s cubic-bezier(.2,1.3,.4,1)}" +
     "@keyframes abre{from{opacity:0;transform:translateY(30px) scale(.92)}to{opacity:1;transform:none}}" +
     ".topo{background:linear-gradient(135deg," + COR + ",#1478d4);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px}" +
     ".topo .av{position:relative;width:48px;height:48px}.topo .av img{width:48px;height:48px;border-radius:50%;background:#fff}" +
@@ -176,7 +176,7 @@
     ".bt.prop{background:#fff;color:" + COR + ";border:2px solid " + COR + "}" +
     // Palco: com a conversa aberta, o MAX fica EM P\u00c9 ao lado da janela (corpo inteiro),
     // respirando, pensando enquanto responde e balan\u00e7ando enquanto fala.
-    ".palco{position:fixed;right:404px;bottom:16px;width:240px;height:240px;pointer-events:none;animation:entra .7s cubic-bezier(.2,1.4,.4,1)}" +
+    ".palco{position:fixed;right:404px;bottom:calc(16px + var(--folga,0px));width:240px;height:240px;pointer-events:none;animation:entra .7s cubic-bezier(.2,1.4,.4,1)}" +
     ".boneco{position:relative;width:100%;height:100%;animation:respira 3s ease-in-out infinite;transform-origin:50% 100%}" +
     ".palco img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 12px 18px rgba(0,0,0,.3))}" +
     ".vestida{position:absolute;pointer-events:none;filter:drop-shadow(0 1px 1px #0003)}" +
@@ -650,9 +650,47 @@
   function aplicarPosicao(p) {
     if (!p) return
     lancador.style.right = Math.max(0, Math.min(window.innerWidth - 80, p.r)) + "px"
-    lancador.style.bottom = Math.max(0, Math.min(window.innerHeight - 80, p.b)) + "px"
+    lancador.style.bottom = Math.max(folga ? folga + 8 : 0, Math.min(window.innerHeight - 80, p.b)) + "px"
   }
-  try { aplicarPosicao(JSON.parse(ler(EQUIPE ? "frtMaxPosEquipe" : "frtMaxPos") || "null")) } catch (e) {}
+  var posSalva = null
+  try { posSalva = JSON.parse(ler(EQUIPE ? "frtMaxPosEquipe" : "frtMaxPos") || "null") } catch (e) {}
+
+  // Barras fixas da loja coladas no rodap\u00e9 (barra "Comprar" no celular, aviso de cookies,
+  // bot\u00f5es do carrinho/fechamento): o MAX, o bal\u00e3o e a janela sobem acima delas e nunca
+  // cobrem um bot\u00e3o da loja. Recalcula a cada meio segundo e ao rolar/redimensionar.
+  function medirFolga() {
+    var maior = 0, alt = window.innerHeight, larg = window.innerWidth
+    var els = document.body ? document.body.getElementsByTagName("*") : []
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i]
+      if (e === host || host.contains(e)) continue
+      var cs = getComputedStyle(e)
+      if (cs.position !== "fixed" && cs.position !== "sticky") continue
+      if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) === 0) continue
+      var r = e.getBoundingClientRect()
+      if (r.height < 20 || r.width < 60) continue
+      if (alt - r.bottom > 4 || r.top >= alt) continue // s\u00f3 o que est\u00e1 colado no rodap\u00e9
+      if (r.right < larg - 420) continue // longe do canto direito, onde o MAX fica
+      if (r.height > alt * 0.6) continue // tela cheia (janela/modal) j\u00e1 esconde o MAX
+      if (alt - r.top > maior) maior = alt - r.top
+    }
+    return Math.round(maior)
+  }
+  var folga = 0, folgaAgendada = false
+  function atualizarFolga() {
+    folgaAgendada = false
+    var f = 0
+    try { f = medirFolga() } catch (e) {}
+    if (f === folga) return
+    folga = f
+    host.style.setProperty("--folga", f + "px")
+    if (posSalva) aplicarPosicao(posSalva)
+  }
+  function agendarFolga() { if (!folgaAgendada) { folgaAgendada = true; setTimeout(atualizarFolga, 150) } }
+  setInterval(atualizarFolga, 500)
+  window.addEventListener("scroll", agendarFolga, { passive: true })
+  window.addEventListener("resize", agendarFolga)
+  aplicarPosicao(posSalva)
   imgMax.draggable = false
   botaoMax.addEventListener("dragstart", function (e) { e.preventDefault() })
   botaoMax.addEventListener("pointerdown", function (e) {
@@ -668,7 +706,7 @@
     aplicarPosicao({ r: arrasto.r - dx, b: arrasto.b - dy })
   })
   botaoMax.addEventListener("pointerup", function () {
-    if (arrasto && arrastou) guardar(EQUIPE ? "frtMaxPosEquipe" : "frtMaxPos", JSON.stringify({ r: parseFloat(lancador.style.right) || 0, b: parseFloat(lancador.style.bottom) || 0 }))
+    if (arrasto && arrastou) { posSalva = { r: parseFloat(lancador.style.right) || 0, b: parseFloat(lancador.style.bottom) || 0 }; guardar(EQUIPE ? "frtMaxPosEquipe" : "frtMaxPos", JSON.stringify(posSalva)) }
     arrasto = null
   })
   botaoMax.addEventListener("click", function (e) { if (arrastou) { e.preventDefault(); arrastou = false; return } abrir() })
