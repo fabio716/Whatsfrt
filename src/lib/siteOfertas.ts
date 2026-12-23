@@ -80,11 +80,14 @@ const dataBr = (v: string) => (v ? v.split("-").reverse().join("/") : "")
 // Texto para a IA. "fecharAgoraUsada" = este cliente já recebeu a oferta final.
 // Limite de desconto (definido pelo Fabio em 23/12/2026): no máximo 8% NO TOTAL, só no Pix.
 // O site já dá 5% no Pix e os cupons somam com ele, então cupom com mais de 3% estoura o limite
-// e nunca vai para a IA. MAX10 (desativado) e MAX6 (6% + Pix = 10,7%) estão proibidos pelo nome também.
-const CUPONS_PROIBIDOS = ["MAX10", "MAX6"]
+// e nunca vai para a IA. MAX10, MAX6 e VOLTA7 estão desligados; o único cupom de desconto liberado é o MAX3.
+const CUPONS_PROIBIDOS = ["MAX10", "MAX6", "VOLTA7"]
+// Único cupom de DESCONTO que o MAX pode entregar (3% + Pix = 7,85%). Cupom de frete não entra aqui.
+const CUPONS_DE_DESCONTO_LIBERADOS = ["MAX3"]
 const CUPOM_MAX_PERCENTUAL = 3
 function cupomPermitido(codigo: string, desconto: string): boolean {
   if (CUPONS_PROIBIDOS.includes(codigo.trim().toUpperCase())) return false
+  if (codigo.trim() && !CUPONS_DE_DESCONTO_LIBERADOS.includes(codigo.trim().toUpperCase())) return false
   const pct = desconto.match(/(\d+(?:[.,]\d+)?)\s*%/)
   if (pct && Number(pct[1].replace(",", ".")) > CUPOM_MAX_PERCENTUAL) return false
   // Desconto em reais (sem %) não dá para conferir contra o limite: fica de fora.
