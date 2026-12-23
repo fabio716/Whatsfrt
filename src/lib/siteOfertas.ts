@@ -78,9 +78,23 @@ function vencido(validade: string, agora: Date): boolean {
 const dataBr = (v: string) => (v ? v.split("-").reverse().join("/") : "")
 
 // Texto para a IA. "fecharAgoraUsada" = este cliente já recebeu a oferta final.
+// Limite de desconto (definido pelo Fabio em 23/12/2026): no máximo 8% NO TOTAL, só no Pix.
+// O site já dá 5% no Pix e os cupons somam com ele, então cupom com mais de 3% estoura o limite
+// e nunca vai para a IA. MAX10 (desativado) e MAX6 (6% + Pix = 10,7%) estão proibidos pelo nome também.
+const CUPONS_PROIBIDOS = ["MAX10", "MAX6"]
+const CUPOM_MAX_PERCENTUAL = 3
+function cupomPermitido(codigo: string, desconto: string): boolean {
+  if (CUPONS_PROIBIDOS.includes(codigo.trim().toUpperCase())) return false
+  const pct = desconto.match(/(\d+(?:[.,]\d+)?)\s*%/)
+  if (pct && Number(pct[1].replace(",", ".")) > CUPOM_MAX_PERCENTUAL) return false
+  // Desconto em reais (sem %) não dá para conferir contra o limite: fica de fora.
+  if (!pct && /\d/.test(desconto)) return false
+  return true
+}
+
 export function ofertasParaIa(o: OfertasSite, fecharAgoraUsada: boolean, agora: Date = new Date()): { texto: string; codigos: string[] } {
   const linhas: string[] = [], codigos: string[] = []
-  if (o.cupom.ativo && !vencido(o.cupom.validade, agora)) {
+  if (o.cupom.ativo && !vencido(o.cupom.validade, agora) && cupomPermitido(o.cupom.codigo, o.cupom.desconto)) {
     linhas.push(`1) CUPOM ${o.cupom.codigo}: ${o.cupom.desconto} de desconto${o.cupom.produtos ? ` em: ${o.cupom.produtos}` : " em toda a loja"}${o.cupom.validade ? ` (válido até ${dataBr(o.cupom.validade)})` : ""}. Usa-se no carrinho.`)
     codigos.push(o.cupom.codigo)
   }
@@ -88,14 +102,14 @@ export function ofertasParaIa(o: OfertasSite, fecharAgoraUsada: boolean, agora: 
     linhas.push(`2) FRETE GRÁTIS: ${o.frete.condicao}${o.frete.codigo ? ` — com o cupom ${o.frete.codigo}` : " — aplicado automaticamente no carrinho (sem cupom)"}.`)
     if (o.frete.codigo) codigos.push(o.frete.codigo)
   }
-  if (o.fecharAgora.ativo && !vencido(o.fecharAgora.validade, agora)) {
+  if (o.fecharAgora.ativo && !vencido(o.fecharAgora.validade, agora) && cupomPermitido(o.fecharAgora.codigo, o.fecharAgora.desconto)) {
     if (fecharAgoraUsada) linhas.push("3) OFERTA PARA FECHAR AGORA: já usada com este cliente — NÃO ofereça de novo.")
     else {
       linhas.push(`3) OFERTA PARA FECHAR AGORA (a carta final, exclusiva e única para este cliente): CUPOM ${o.fecharAgora.codigo}: ${o.fecharAgora.desconto} de desconto${o.fecharAgora.produtos ? ` em: ${o.fecharAgora.produtos}` : ""}${o.fecharAgora.validade ? ` (válido até ${dataBr(o.fecharAgora.validade)})` : ""}. Só use DEPOIS das outras cartas, quando ele estiver quase desistindo; apresente como condição especial "só pra você, só agora".`)
       codigos.push(o.fecharAgora.codigo)
     }
   }
-  const promos = o.promocoes.filter((p) => p.ativo && !vencido(p.validade, agora))
+  const promos = o.promocoes.filter((p) => p.ativo && !vencido(p.validade, agora) && (p.tipo === "frete" || cupomPermitido(p.codigo ?? "", p.desconto ?? "")))
   if (promos.length) {
     linhas.push("PROMOÇÕES POR CATEGORIA (ofereça a da CATEGORIA do produto que o cliente quer; uma carta de cada vez, como as outras ofertas):")
     for (const p of promos.filter((x) => x.tipo !== "frete" || x.codigo)) {
