@@ -6,7 +6,10 @@ import { useEffect, useMemo, useState } from "react"
 // O que os visitantes perguntam, em que página estavam, se receberam cupom ou
 // pediram proposta. Para ajustar ofertas e respostas do MAX. Últimos 30 dias.
 
-interface Resumo { id: string; inicio: number; fim: number; perguntas: number; primeira: string; pagina: string; cupom: string; proposta: boolean }
+interface Avaliacao { resolveu: "sim" | "parte" | "nao"; nota: "super" | "bem" | "melhorar" | ""; em: number }
+interface Resumo { id: string; inicio: number; fim: number; perguntas: number; primeira: string; pagina: string; cupom: string; proposta: boolean; avaliacao: Avaliacao | null }
+const ROTULO_RESOLVEU = { sim: "✅ Resolveu", parte: "🤏 Em parte", nao: "❌ Não resolveu" } as const
+const ROTULO_NOTA = { super: "🦸 SUPERMAX", bem: "😊 Mandou bem", melhorar: "😐 Dá pra melhorar", "": "" } as const
 interface Turno { de: "visitante" | "max"; texto: string; em: number; pagina?: string; cupom?: string; proposta?: boolean }
 
 const hora = (t: number) => new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
@@ -45,6 +48,9 @@ export default function ConversasSitePage() {
   const hoje = (lista ?? []).filter((c) => new Date(c.fim).toDateString() === new Date().toDateString()).length
   const comCupom = (lista ?? []).filter((c) => c.cupom).length
   const comProposta = (lista ?? []).filter((c) => c.proposta).length
+  const avaliadas = (lista ?? []).filter((c) => c.avaliacao)
+  const contar = (f: (a: Avaliacao) => boolean) => avaliadas.filter((c) => f(c.avaliacao!)).length
+  const pct = (n: number) => (avaliadas.length ? `${Math.round((n / avaliadas.length) * 100)}%` : "—")
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
@@ -65,6 +71,23 @@ export default function ConversasSitePage() {
             ))}
           </div>
 
+          <div className="mt-3 rounded-xl border border-zinc-200 bg-white px-3 py-2.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Avaliação do MAX pelos visitantes · {avaliadas.length} {avaliadas.length === 1 ? "avaliação" : "avaliações"}</p>
+            {avaliadas.length === 0 ? (
+              <p className="mt-1 text-[13px] text-zinc-500">Ainda ninguém avaliou. O pedido aparece no fim da conversa, uma vez por visitante.</p>
+            ) : (
+              <div className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1 text-[13.5px] text-zinc-800">
+                <span>✅ Resolveu <b>{pct(contar((a) => a.resolveu === "sim"))}</b></span>
+                <span>🤏 Em parte <b>{pct(contar((a) => a.resolveu === "parte"))}</b></span>
+                <span>❌ Não <b>{pct(contar((a) => a.resolveu === "nao"))}</b></span>
+                <span className="text-zinc-400">|</span>
+                <span>🦸 SUPERMAX <b>{contar((a) => a.nota === "super")}</b></span>
+                <span>😊 Mandou bem <b>{contar((a) => a.nota === "bem")}</b></span>
+                <span>😐 Dá pra melhorar <b>{contar((a) => a.nota === "melhorar")}</b></span>
+              </div>
+            )}
+          </div>
+
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por assunto ou produto (ex.: fragmentadora, frete, S8000)…" className="mt-4 w-full rounded-xl border border-zinc-300 px-3 py-2 text-[14px]" />
 
           <div className="mt-3 grid gap-3 lg:grid-cols-2">
@@ -78,6 +101,11 @@ export default function ConversasSitePage() {
                       <span>· {c.perguntas} {c.perguntas === 1 ? "mensagem" : "mensagens"}</span>
                       {c.cupom && <span className="rounded-full bg-rose-50 px-2 py-0.5 font-semibold text-rose-700">🎟️ {c.cupom}</span>}
                       {c.proposta && <span className="rounded-full bg-sky-50 px-2 py-0.5 font-semibold text-sky-700">📝 proposta</span>}
+                      {c.avaliacao && (
+                        <span className={`rounded-full px-2 py-0.5 font-semibold ${c.avaliacao.resolveu === "nao" ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>
+                          {ROTULO_RESOLVEU[c.avaliacao.resolveu]}{c.avaliacao.nota ? ` · ${ROTULO_NOTA[c.avaliacao.nota]}` : ""}
+                        </span>
+                      )}
                     </div>
                     <p className="mt-0.5 line-clamp-2 text-[13.5px] font-medium text-zinc-800">{c.primeira}</p>
                     {c.pagina && <p className="mt-0.5 truncate text-[11.5px] text-zinc-400">📄 {paginaCurta(c.pagina)}</p>}

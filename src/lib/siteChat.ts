@@ -296,7 +296,31 @@ export async function responderVisitante(sessao: string, texto: string, pagina: 
 }
 
 // ─── Painel "Conversas do site" (admin) ─────────────────────────────────────
-export interface ResumoConversa { id: string; inicio: number; fim: number; perguntas: number; primeira: string; pagina: string; cupom: string; proposta: boolean }
+// ─── Avaliação do MAX pelo visitante (opcional, fim da conversa) ────────────
+// Fica no Redis ao lado da conversa, pelo mesmo prazo (sem tabela nova no banco).
+// Só a escolha do visitante: nenhum dado pessoal.
+export type Resolveu = "sim" | "parte" | "nao"
+export type NotaMax = "super" | "bem" | "melhorar"
+export interface AvaliacaoMax { resolveu: Resolveu; nota: NotaMax | ""; em: number }
+const chaveAval = (sessao: string) => `site:aval:${sessao}`
+
+export async function salvarAvaliacao(sessao: string, resolveu: Resolveu, nota: NotaMax | ""): Promise<boolean> {
+  const conversa = await lerConversa(sessao)
+  if (!conversa.some((t) => t.de === "visitante")) return false // sem conversa, sem avaliação
+  await redis.setex(chaveAval(sessao), GUARDA_S, JSON.stringify({ resolveu, nota, em: Date.now() } satisfies AvaliacaoMax))
+  return true
+}
+
+async function lerAvaliacao(sessao: string): Promise<AvaliacaoMax | null> {
+  try {
+    const bruto = await redis.get(chaveAval(sessao))
+    return bruto ? (JSON.parse(bruto) as AvaliacaoMax) : null
+  } catch {
+    return null
+  }
+}
+
+export interface ResumoConversa { id: string; inicio: number; fim: number; perguntas: number; primeira: string; pagina: string; cupom: string; proposta: boolean; avaliacao: AvaliacaoMax | null }
 
 export async function listarConversas(limite = 300): Promise<ResumoConversa[]> {
   const chaves = (await redis.keys("site:conv:*")).slice(0, 2000)
@@ -314,6 +338,7 @@ export async function listarConversas(limite = 300): Promise<ResumoConversa[]> {
         pagina: [...vis].reverse().find((x) => x.pagina)?.pagina ?? "",
         cupom: t.find((x) => x.cupom)?.cupom ?? "",
         proposta: t.some((x) => x.proposta),
+        avaliacao: await lerAvaliacao(k.slice("site:conv:".length)),
       })
     } catch { /* conversa ilegível: pula */ }
   }

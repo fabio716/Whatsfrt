@@ -170,6 +170,13 @@
     ".equipe{display:block;text-align:center;margin-top:6px;font-size:12px;color:#128C7E;text-decoration:none;font-weight:600}" +
     // Dois botões grandes e claros no rodapé do site: falar com a equipe / receber proposta.
     ".acoes{display:flex;gap:8px;margin-top:8px}" +
+    // Avaliação do MAX (fim da conversa): opcional, uma vez por conversa, sem dado pessoal.
+    ".aval{align-self:stretch;background:#fff;border:1px solid #e4e7ec;border-radius:14px;padding:12px;text-align:center;font-size:14px;color:#1f2937}" +
+    ".aval p{margin:0 0 9px;font-weight:600}" +
+    ".aval .bts{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}" +
+    ".aval button{border:1px solid #d6dbe3;background:#fff;border-radius:999px;padding:7px 11px;font-size:13.5px;cursor:pointer;color:#1f2937}" +
+    ".aval button:hover{border-color:#2563eb;color:#2563eb}" +
+    ".aval small{display:block;margin-top:8px;color:#6b7280;font-size:11.5px}" +
     ".bt{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;padding:10px 8px;font-size:13.5px;font-weight:700;text-decoration:none;cursor:pointer;line-height:1.2;text-align:center}" +
     ".bt.zap{background:" + VERDE + ";color:#fff}.bt.zap svg{width:18px;height:18px;fill:#fff;flex-shrink:0}" +
     ".bt.prop{background:#fff;color:" + COR + ";border:2px solid " + COR + "}" +
@@ -598,6 +605,45 @@
   window.frtMaxAbrir = function () { if (ligado && !aberto) abrir() }
   function fecharJanela() { pararFala(); tirarAdereco(); aberto = false; janela.style.display = "none"; palco.style.display = "none"; lancador.style.display = "flex" }
 
+  // ─── Avaliação do MAX ───────────────────────────────────────────────────
+  // Aparece UMA vez por conversa, no fim: quando o visitante se despede/agradece,
+  // ou fica 60 s parado depois de pelo menos 2 perguntas (com a janela aberta).
+  var perguntasVis = 0, timerAval = null
+  var DESPEDIDA = /\b(obrigad[oa]|obg|valeu|vlw|era s[oó] isso|s[oó] isso|tchau|at[eé] mais|beleza|blz|perfeito|resolvido|entendi|show)\b/i
+  function jaAvaliou() { return ler("frtMaxAval") === sessao }
+  function enviarAval(dados) {
+    fetch(SERVIDOR + "/api/site/avaliacao", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessao: sessao, resolveu: dados.resolveu, nota: dados.nota || "" }) }).catch(function () {})
+  }
+  function pedirAvaliacao() {
+    clearTimeout(timerAval)
+    if (EQUIPE || !aberto || !conversou || jaAvaliou() || perguntasVis < 1) return
+    guardar("frtMaxAval", sessao)
+    var card = el("div", "aval"), p = el("p", "", "O MAX resolveu o que você precisava?"), bts = el("div", "bts")
+    var escolhido = null
+    ;[["sim", "✅ Resolveu"], ["parte", "🤏 Em parte"], ["nao", "❌ Não"]].forEach(function (o) {
+      var b = el("button", "", o[1]); b.type = "button"
+      b.addEventListener("click", function () {
+        escolhido = o[0]; enviarAval({ resolveu: escolhido })
+        if (escolhido === "nao") { card.remove(); addMsg("max", "Poxa, desculpa! 😕 Vou melhorar. Se quiser, a nossa equipe te ajuda pelo WhatsApp:"); addAcao(); return }
+        p.textContent = "Que nota você dá pro MAX?"; bts.innerHTML = ""
+        ;[["super", "🦸 SUPERMAX"], ["bem", "😊 Mandou bem"], ["melhorar", "😐 Dá pra melhorar"]].forEach(function (n) {
+          var bn = el("button", "", n[1]); bn.type = "button"
+          bn.addEventListener("click", function () { enviarAval({ resolveu: escolhido, nota: n[0] }); card.remove(); addMsg("max", n[0] === "melhorar" ? "Valeu pela sinceridade! Vou caprichar mais. 💪" : "Valeu demais! 💙"); if (n[0] === "super") coracoes() })
+          bts.appendChild(bn)
+        })
+      })
+      bts.appendChild(b)
+    })
+    card.appendChild(p); card.appendChild(bts); card.appendChild(el("small", "", "Opcional · não pedimos nenhum dado seu"))
+    msgs.appendChild(card); rolar()
+  }
+  function armarAvaliacao(textoVisitante) {
+    clearTimeout(timerAval)
+    if (EQUIPE || jaAvaliou()) return
+    if (textoVisitante && DESPEDIDA.test(textoVisitante) && perguntasVis >= 2) { timerAval = setTimeout(pedirAvaliacao, 1800); return }
+    if (perguntasVis >= 2) timerAval = setTimeout(pedirAvaliacao, 60000)
+  }
+
   function armarSilencio() {
     clearTimeout(timerSilencio)
     if (EQUIPE) return
@@ -623,7 +669,7 @@
     var texto = campo.value.trim()
     if (!texto || enviando) return
     clearTimeout(timerSilencio)
-    enviando = true; enviar.disabled = true; campo.value = ""; conversou = true
+    enviando = true; enviar.disabled = true; campo.value = ""; conversou = true; perguntasVis++; clearTimeout(timerAval)
     addMsg("vis", texto)
     var dig = digitando(texto)
     var inicio = Date.now()
@@ -639,6 +685,7 @@
       if (!d || !d.ok) { addMsg("max", "Não consegui responder agora. Chama a equipe no WhatsApp que eles te atendem! 😊"); addAcao(); return }
       mostrarResposta(d)
       armarSilencio()
+      armarAvaliacao(texto)
     }).catch(function () {
       dig.remove(); tirarAdereco(); addMsg("max", "Sem conexão agora. Tenta de novo ou chama a equipe no WhatsApp."); addAcao()
     }).then(function () { enviando = false; enviar.disabled = false; if (aberto) campo.focus() })
