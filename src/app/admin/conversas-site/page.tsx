@@ -17,6 +17,7 @@ const paginaCurta = (u: string) => { try { const p = new URL(u).pathname; return
 
 export default function ConversasSitePage() {
   const [lista, setLista] = useState<Resumo[] | null>(null)
+  const [whats, setWhats] = useState<{ total: number; sim: number; parte: number; nao: number } | null>(null)
   const [erro, setErro] = useState("")
   const [aberta, setAberta] = useState<string | null>(null)
   const [turnos, setTurnos] = useState<Turno[]>([])
@@ -27,7 +28,9 @@ export default function ConversasSitePage() {
       try {
         const r = await fetch("/api/admin/site-conversas", { cache: "no-store" })
         if (!r.ok) { setErro("Não consegui carregar as conversas."); return }
-        setLista(((await r.json()) as { conversas: Resumo[] }).conversas)
+        const d = (await r.json()) as { conversas: Resumo[]; whats?: { total: number; sim: number; parte: number; nao: number } | null }
+        setLista(d.conversas)
+        setWhats(d.whats ?? null)
       } catch { setErro("Não consegui carregar as conversas.") }
     })()
   }, [])
@@ -72,7 +75,7 @@ export default function ConversasSitePage() {
           </div>
 
           <div className="mt-3 rounded-xl border border-zinc-200 bg-white px-3 py-2.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Avaliação do MAX pelos visitantes · {avaliadas.length} {avaliadas.length === 1 ? "avaliação" : "avaliações"}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Avaliação do MAX no site · {avaliadas.length} {avaliadas.length === 1 ? "avaliação" : "avaliações"}</p>
             {avaliadas.length === 0 ? (
               <p className="mt-1 text-[13px] text-zinc-500">Ainda ninguém avaliou. O pedido aparece no fim da conversa, uma vez por visitante.</p>
             ) : (
@@ -84,6 +87,19 @@ export default function ConversasSitePage() {
                 <span>🦸 SUPERMAX <b>{contar((a) => a.nota === "super")}</b></span>
                 <span>😊 Mandou bem <b>{contar((a) => a.nota === "bem")}</b></span>
                 <span>😐 Dá pra melhorar <b>{contar((a) => a.nota === "melhorar")}</b></span>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-2 rounded-xl border border-zinc-200 bg-white px-3 py-2.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Avaliação do MAX no WhatsApp · {whats?.total ?? 0} {whats?.total === 1 ? "avaliação" : "avaliações"} (90 dias)</p>
+            {!whats || whats.total === 0 ? (
+              <p className="mt-1 text-[13px] text-zinc-500">Ainda ninguém avaliou. O MAX pergunta no fim de uma conversa que terminou bem, no máximo 1 vez a cada 30 dias por cliente.</p>
+            ) : (
+              <div className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1 text-[13.5px] text-zinc-800">
+                <span>✅ Resolveu <b>{Math.round((whats.sim / whats.total) * 100)}%</b></span>
+                <span>🤏 Em parte <b>{Math.round((whats.parte / whats.total) * 100)}%</b></span>
+                <span>❌ Não <b>{Math.round((whats.nao / whats.total) * 100)}%</b></span>
               </div>
             )}
           </div>

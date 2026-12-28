@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireAdmin, isErrorResponse } from "@/lib/auth"
 import { lerConversa, listarConversas, sessaoValida } from "@/lib/siteChat"
+import { resumoAvaliacoesWhats } from "@/lib/atendenteVirtual"
 
 export const dynamic = "force-dynamic"
 
@@ -14,5 +15,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     if (!sessaoValida(id)) return NextResponse.json({ erro: "Conversa inválida." }, { status: 400 })
     return NextResponse.json({ turnos: await lerConversa(id) })
   }
-  return NextResponse.json({ conversas: await listarConversas() })
+  const [conversas, whats] = await Promise.all([listarConversas(), resumoAvaliacoesWhats().catch(() => null)])
+  return NextResponse.json({ conversas, whats })
 }

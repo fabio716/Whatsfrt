@@ -290,12 +290,13 @@ REGRAS GERAIS
 SPAM: use SETOR: SPAM só quando a mensagem claramente NÃO é alguém falando com a FRT: propaganda em massa, bolão/loteria, golpe, corrente, oferta de empréstimo ou de serviço de outra empresa, link suspeito, mensagem automática de robô. Pedido de produto, preço, assistência, orçamento, cobrança ou qualquer dúvida sobre a FRT NUNCA é spam. Na dúvida, NÃO é spam. Com SETOR: SPAM, o texto para o cliente é só um traço (-): o sistema manda o aviso padrão.
 
 FORMATO DA SUA SAÍDA (obrigatório, exatamente assim)
-Primeiro o texto que vai para o cliente, pronto para enviar. Depois uma linha só com --- e, abaixo dela, estas cinco linhas:
+Primeiro o texto que vai para o cliente, pronto para enviar. Depois uma linha só com --- e, abaixo dela, estas linhas:
 SETOR: VENDAS ou SUPORTE ou FINANCEIRO ou INDEFINIDO ou SPAM
 AGENDAR: AAAA-MM-DD HH:MM (horário de Brasília que o cliente ACEITOU, dentro da janela) ou NAO
 RESUMO: uma linha para a equipe: o assunto ou o que o cliente quer comprar (produto, quantidade)
 VENDEDORA: só no assunto de compra — o nome exato (da lista de VENDEDORAS DE VENDAS) da vendedora que o cliente disse que o atende; NENHUMA se ele disse que não tem; DESCONHECIDA se ele ainda não respondeu, se a FICHA já traz a vendedora ou se o assunto não é compra
-TEMPERATURA: QUENTE ou MORNO ou FRIO`
+TEMPERATURA: QUENTE ou MORNO ou FRIO
+ENCERRANDO: SIM só quando a conversa está terminando BEM (o cliente agradeceu ou se despediu e o assunto foi resolvido, a compra encaminhada ou o retorno combinado); NAO em qualquer outro caso (assunto em aberto, reclamação, cliente irritado, cobrança, spam)`
 
 export interface SaidaIa {
   mensagem: string
@@ -308,6 +309,8 @@ export interface SaidaIa {
   // MAX: figurinha sugerida pela IA ("" = nenhuma) e se ela marcou o assunto como delicado.
   figurinha: string
   delicado: boolean
+  // A conversa está terminando bem: hora de pedir a avaliação do MAX.
+  encerrando: boolean
 }
 
 // Separa o texto do cliente das linhas de controle. Exportada pra teste.
@@ -320,14 +323,14 @@ export function lerSaida(bruto: string): SaidaIa | null {
   // Rede de segurança: linha de controle nunca vai pro cliente.
   const mensagem = cabeca
     .split("\n")
-    .filter((l) => !/^\s*(SETOR|AGENDAR|RESUMO|TEMPERATURA|VENDEDORA|FIGURINHA|DELICADO)\s*:/i.test(l))
+    .filter((l) => !/^\s*(SETOR|AGENDAR|RESUMO|TEMPERATURA|VENDEDORA|FIGURINHA|DELICADO|ENCERRANDO)\s*:/i.test(l))
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim()
   const setorTxt = campo("SETOR").toUpperCase()
   // Spam: nada vai para o remetente (a mensagem pode vir vazia ou só com "-").
   if (setorTxt.startsWith("SPAM")) {
-    return { mensagem: "", setor: "SPAM", agendar: null, resumo: campo("RESUMO").slice(0, 400), vendedora: "DESCONHECIDA", temperatura: null, figurinha: "", delicado: false }
+    return { mensagem: "", setor: "SPAM", agendar: null, resumo: campo("RESUMO").slice(0, 400), vendedora: "DESCONHECIDA", temperatura: null, figurinha: "", delicado: false, encerrando: false }
   }
   if (!mensagem || mensagem.length > MAX_CARACTERES || /\[CONFIRMAR/i.test(mensagem)) return null
 
@@ -342,6 +345,7 @@ export function lerSaida(bruto: string): SaidaIa | null {
     temperatura: temp.startsWith("QUENTE") ? "HOT" : temp.startsWith("MORNO") ? "WARM" : temp.startsWith("FRIO") ? "COLD" : null,
     figurinha: /^[A-Za-z]{3,30}$/.test(campo("FIGURINHA")) && !/^NENHUMA$/i.test(campo("FIGURINHA")) ? campo("FIGURINHA") : "",
     delicado: /^SIM/i.test(campo("DELICADO")),
+    encerrando: /^SIM/i.test(campo("ENCERRANDO")),
   }
 }
 
@@ -461,6 +465,9 @@ export async function tentarAtendenteVirtual(
     const doDia = Number((await redis.get(chaveDia())) ?? 0)
     if (doCliente >= (periodo === "FERIAS" ? MAX_POR_CLIENTE_FERIAS : MAX_POR_CLIENTE) || doDia >= MAX_POR_DIA) return desistiu(`limite atingido (cliente ${doCliente}, dia ${doDia})`)
 
+    // Resposta à pergunta de avaliação ("1", "2", "3"): registra e agradece, sem IA.
+    if (await receberAvaliacaoWhats(contato).catch(() => false)) return true
+
     // Agrupa mensagens seguidas: só a última dispara a resposta.
     const ficha = randomUUID()
     await redis.setex(`av:vez:${contato.id}`, 120, ficha)
@@ -532,6 +539,74 @@ export async function avisarFerias(contato: { id: string; whatsappId: string; na
       contact: { id: contato.id, name: contato.name, whatsappId: contato.whatsappId, profilePhotoUrl: contato.profilePhotoUrl, chatStatus: status, assignedUserId: contato.assignedUserId },
     },
   })
+}
+
+// ─── Avaliação do MAX pelo cliente do WhatsApp ──────────────────────────────
+// Uma pergunta só, com números (1/2/3), no fim de uma conversa que terminou bem.
+// No máximo 1 vez a cada 30 dias por cliente; nunca em reclamação (a IA marca ENCERRANDO: NAO).
+// A resposta fica no Redis por 90 dias (sem tabela nova). Nada de dado pessoal: só a escolha.
+const AVAL_PERGUNTA = "Antes de você ir: eu consegui te ajudar? É só responder com o número 😊\n1 ✅ Resolveu\n2 🤏 Em parte\n3 ❌ Não resolveu"
+export type NotaWhats = "sim" | "parte" | "nao"
+
+async function pedirAvaliacaoWhats(contato: { whatsappId: string }, contactId: string): Promise<void> {
+  if (!contato.whatsappId.endsWith("@s.whatsapp.net")) return
+  if (!(await redis.setNx(`av:aval:feita:${contactId}`, "1", 30 * 24 * 60 * 60))) return // já pediu nos últimos 30 dias
+  await new Promise((r) => setTimeout(r, 2_500))
+  const envio = await sendText(contato.whatsappId, AVAL_PERGUNTA)
+  await prisma.message.create({
+    data: {
+      body: AVAL_PERGUNTA, direction: MessageDirection.OUTBOUND, status: envio.ok ? MessageStatus.SENT : MessageStatus.FAILED,
+      contactId, viaAtendente: true, ...(envio.messageId ? { whatsappKeyId: envio.messageId } : {}),
+    },
+  })
+  if (envio.ok) await redis.setex(`av:aval:pend:${contactId}`, 24 * 60 * 60, "1")
+  else await redis.del(`av:aval:feita:${contactId}`)
+}
+
+// "1", "1 ✅", "resolveu", "em parte", "não resolveu"… → a nota. Outra coisa → null.
+export function lerNotaWhats(texto: string): NotaWhats | null {
+  const t = texto.trim().toLowerCase()
+  if (/^1\b|^✅|^resolveu\b|^sim\b/.test(t)) return "sim"
+  if (/^2\b|^🤏|^em parte\b|^mais ou menos\b/.test(t)) return "parte"
+  if (/^3\b|^❌|^n[aã]o resolveu\b|^n[aã]o\b/.test(t)) return "nao"
+  return null
+}
+
+// Chamado quando chega mensagem do cliente: se há pergunta de avaliação aberta e a resposta é
+// uma nota, registra e agradece (sem chamar a IA). true = era a avaliação.
+async function receberAvaliacaoWhats(contato: { id: string; whatsappId: string }): Promise<boolean> {
+  if (!(await redis.get(`av:aval:pend:${contato.id}`))) return false
+  const ultima = await prisma.message.findFirst({
+    where: { contactId: contato.id, direction: MessageDirection.INBOUND },
+    orderBy: { createdAt: "desc" }, select: { body: true },
+  })
+  await redis.del(`av:aval:pend:${contato.id}`) // respondendo ou não com nota, a pergunta fecha
+  const nota = ultima ? lerNotaWhats(ultima.body) : null
+  if (!nota) return false
+  await redis.setex(`whats:aval:${contato.id}`, 90 * 24 * 60 * 60, JSON.stringify({ resolveu: nota, em: Date.now() }))
+  const texto = nota === "nao"
+    ? "Poxa, desculpa! 😕 Já deixei registrado para a equipe olhar o seu caso com atenção."
+    : "Valeu demais pela avaliação! 💙"
+  const envio = await sendText(contato.whatsappId, texto)
+  await prisma.message.create({
+    data: {
+      body: texto, direction: MessageDirection.OUTBOUND, status: envio.ok ? MessageStatus.SENT : MessageStatus.FAILED,
+      contactId: contato.id, viaAtendente: true, ...(envio.messageId ? { whatsappKeyId: envio.messageId } : {}),
+    },
+  })
+  return true
+}
+
+// Resumo das avaliações do WhatsApp (últimos 90 dias) para o painel.
+export async function resumoAvaliacoesWhats(): Promise<{ total: number; sim: number; parte: number; nao: number }> {
+  const r = { total: 0, sim: 0, parte: 0, nao: 0 }
+  for (const k of (await redis.keys("whats:aval:*")).slice(0, 5000)) {
+    try {
+      const a = JSON.parse((await redis.get(k)) ?? "null") as { resolveu?: NotaWhats } | null
+      if (a?.resolveu && a.resolveu in r) { r[a.resolveu]++; r.total++ }
+    } catch { /* ilegível: pula */ }
+  }
+  return r
 }
 
 // Aviso fixo: o cliente mandou só mídia e o assistente só lê texto. No máximo um aviso a cada
@@ -878,6 +953,7 @@ ${blocoOfertas(ofertasMax)}`
     },
   })
   if (!envio.ok) return desistiu("o WhatsApp recusou o envio da resposta")
+  if (saida.encerrando && !saida.delicado) await pedirAvaliacaoWhats(contato, contactId).catch((e: unknown) => console.error("[avaliacao] pedido falhou:", e instanceof Error ? e.message : e))
 
   if ((await redis.incr(`av:cli:${contactId}`)) === 1) await redis.expire(`av:cli:${contactId}`, 12 * 60 * 60)
   if ((await redis.incr(chaveDia())) === 1) await redis.expire(chaveDia(), 26 * 60 * 60)
