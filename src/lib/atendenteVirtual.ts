@@ -271,7 +271,7 @@ FUNÇÃO 2 — ASSISTÊNCIA TÉCNICA (cliente com problema no equipamento)
 - Você só pode orientar o que estiver escrito em BASE DE ASSISTÊNCIA. Ela é a única fonte: não use conhecimento próprio, não deduza e não adapte procedimento de um modelo para outro.
 - Primeiro descubra, uma pergunta por mensagem: (1) o MODELO exato (está escrito na frente do equipamento); (2) o que aparece na tela (código de erro) ou o que a máquina faz.
 - Se o modelo e o problema estão na base: passe o procedimento daquele modelo em passos curtos e numerados, exatamente como está lá, um procedimento por vez. Antes de qualquer limpeza, lembre de DESLIGAR e TIRAR DA TOMADA. Depois pergunte se resolveu.
-- Se resolveu: agradeça e encerre (SETOR: SUPORTE, AGENDAR: NAO). Se NÃO resolveu, se a base diz que "é assistência", ou se o modelo ou o problema não estão na base: não tente outra coisa. Diga que a equipe técnica vai cuidar e combine o retorno em JANELA DE ATENDIMENTO.
+- Se resolveu: agradeça e encerre (SETOR: SUPORTE, AGENDAR: NAO). Se NÃO resolveu, se a base diz que "é assistência", ou se o modelo ou o problema não estão na base: não tente outra coisa. Diga com clareza que a equipe técnica vai cuidar e QUANDO: confirme o retorno com o dia (e o período, se combinado) dentro de JANELA DE ATENDIMENTO, ex.: "Já deixei a equipe técnica avisada: eles te chamam na segunda, 04/01, de manhã". Nunca encerre uma assistência sem dizer quando a equipe retorna.
 - Cheiro de queimado, fumaça, líquido derramado, choque, fio ou peça danificada: oriente só a desligar e tirar da tomada, não oriente mais nada, e trate como URGENTE.
 - Equipamento PARADO (o cliente não consegue trabalhar) ou cliente dizendo que é urgente: comece o RESUMO com a palavra URGENTE.
 - Não fale de garantia, custo de conserto, prazo de conserto, frete ou troca: isso é com a equipe. No RESUMO anote modelo, sintoma, o que você orientou e se resolveu.
@@ -459,12 +459,22 @@ export async function tentarAtendenteVirtual(
     void (async () => {
       await new Promise((r) => setTimeout(r, ESPERA_AGRUPAR_MS))
       if ((await redis.get(`av:vez:${contato.id}`)) !== ficha) return
+      // Uma resposta por vez por cliente: se o MAX ainda está respondendo a mensagem anterior,
+      // espera ela sair (até 90 s) e só então responde, já vendo o que ele disse — sem duas
+      // respostas em paralelo nem "corrigindo" a anterior.
+      const trava = `av:respondendo:${contato.id}`
+      for (let i = 0; i < 45 && !(await redis.setNx(trava, ficha, 120)); i++) {
+        await new Promise((r) => setTimeout(r, 2_000))
+        if ((await redis.get(`av:vez:${contato.id}`)) !== ficha) return // chegou mensagem mais nova: ela responde
+      }
       try {
         const respondeu = await responder(contato.id, periodo)
         if (!respondeu) await aoFalhar()
       } catch (err) {
         console.error("[atendenteVirtual] falhou:", err instanceof Error ? err.message : err)
         await aoFalhar().catch(() => {})
+      } finally {
+        if ((await redis.get(trava)) === ficha) await redis.del(trava)
       }
     })()
     return true
@@ -494,7 +504,7 @@ export async function avisarFerias(contato: { id: string; whatsappId: string; na
     select: { id: true },
   })
   const texto = jaConversava
-    ? `Anotei a sua mensagem. 😊 Por aqui eu não consigo continuar a conversa agora, mas está tudo registrado: a nossa equipe retoma com você a partir de ${datasDasFerias(ferias).volta}.\n\nSe precisar comprar, o site continua recebendo pedidos normalmente.`
+    ? `Recebi sua mensagem e deixei tudo anotado para a equipe. 😊 Eles retomam com você a partir de ${datasDasFerias(ferias).volta}.\n\nSe precisar comprar, o site continua recebendo pedidos normalmente.`
     : avisoFixoDeFerias(ferias)
   const envio = await sendText(contato.whatsappId, texto)
   const salva = await prisma.message.create({
@@ -779,7 +789,7 @@ ${regraDaEquipe(false, janelaTexto)}
 ${blocoOfertas(ofertasMax)}`
     : undefined
 
-  const saida = await perguntarIa({
+  const pedidoIa: Parameters<typeof perguntarIa>[0] = {
     precos: site?.content ?? "",
     assistencia: ASSISTENCIA_BASE + (extraAssistencia?.content.trim() ? `\n\n═══ COMPLEMENTO DA EQUIPE TÉCNICA DA FRT (vale o que estiver escrito aqui; em caso de conflito com o texto acima, vale este) ═══\n${extraAssistencia.content.trim()}` : ""),
     ficha,
@@ -793,8 +803,10 @@ ${blocoOfertas(ofertasMax)}`
     ...(maxLigado ? { figurinhas: instrucaoParaIa(cfgMax) } : {}),
     ...(jeitoMax ? { jeitoMax } : {}),
     exemplosSpam: await exemplosSpamParaIa().catch(() => ""),
-  })
-  if (!saida) return desistiu("a IA não devolveu resposta válida (vazia, recusada ou fora do formato)")
+  }
+  // Resposta fora do formato acontece de vez em quando: tenta mais uma vez antes do aviso fixo.
+  const saida = (await perguntarIa(pedidoIa)) ?? (await perguntarIa(pedidoIa))
+  if (!saida) return desistiu("a IA não devolveu resposta válida (vazia, recusada ou fora do formato) nem na segunda tentativa")
   if (saida.setor === "SPAM") {
     // Só número que a equipe nunca atendeu: cliente conhecido mandando corrente segue normal.
     if (contato.assignedUserId || contato.lastAgentUserId) return desistiu("a IA achou spam, mas o contato já foi atendido pela equipe")

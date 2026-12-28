@@ -95,6 +95,11 @@ class RedisClient {
     return this.safeExecute(() => this.client!.set(key, value), null)
   }
 
+  // Grava só se a chave não existir (trava simples). true = conseguiu a trava.
+  async setNx(key: string, value: string, seconds: number): Promise<boolean> {
+    return (await this.safeExecute(() => this.client!.set(key, value, "EX", seconds, "NX"), null)) === "OK"
+  }
+
   async setex(key: string, seconds: number, value: string): Promise<"OK" | null> {
     return this.safeExecute(() => this.client!.setex(key, seconds, value), null)
   }
