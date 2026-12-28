@@ -18,6 +18,7 @@ import { foraDoAlmoco } from "@/lib/almoco"
 import { chaveSpam, exemplosSpamParaIa, registrarSpam } from "@/lib/spamRevisao"
 import { randomUUID } from "node:crypto"
 import { prisma } from "@/lib/prisma"
+import { imagemParaIa, transcreverAudio, type TipoImagem } from "@/lib/midiaMax"
 import { redis } from "@/lib/redis"
 import { ChatStatus, MessageDirection, MessageStatus, type Department } from "@/generated/prisma/enums"
 import { broadcast } from "@/lib/sse-emitter"
@@ -360,6 +361,8 @@ async function perguntarIa(dados: {
   jeitoMax?: string
   // Casos de spam conferidos pela equipe (exemplos do que é e do que não é spam).
   exemplosSpam?: string
+  // Fotos que o cliente mandou (as mais recentes), anexadas ao pedido.
+  imagens?: { media_type: TipoImagem; data: string }[]
 }): Promise<SaidaIa | null> {
   const client = new Anthropic()
   const response = await client.beta.messages.create({
@@ -381,7 +384,9 @@ async function perguntarIa(dados: {
     messages: [
       {
         role: "user",
-        content:
+        content: [
+          ...(dados.imagens ?? []).map((img) => ({ type: "image" as const, source: { type: "base64" as const, media_type: img.media_type, data: img.data } })),
+          { type: "text" as const, text:
           `AGORA: ${dados.agoraTxt} (horário de Brasília). Motivo de você estar atendendo: ${dados.periodo === "ALMOCO" ? "equipe em horário de almoço" : dados.periodo === "AUSENCIA" ? "AUSENCIA (a equipe está no expediente, mas quem atenderia este cliente está ausente por alguns minutos)" : dados.periodo === "FERIAS" ? "FERIAS (férias coletivas da empresa; não há plantão)" : "fora do horário de atendimento"}.\n` +
           (dados.ferias ? `FÉRIAS COLETIVAS: de ${dados.ferias.de} a ${dados.ferias.ate}. A equipe volta em ${dados.ferias.volta}. OUTROS SETORES NAS FÉRIAS: se a pessoa procura FINANCEIRO (boleto, cobrança, pagamento, nota fiscal, segunda via), COMPRAS, RH, FISCAL, ADMINISTRATIVO ou qualquer setor que NÃO seja vendas nem assistência técnica, responda APENAS, com educação e em uma ou duas frases, que a equipe está de férias e volta em ${dados.ferias.volta}, às 8h da manhã, e que a mensagem fica registrada. Nada de venda, oferta, cupom, pergunta sobre o negócio ou passo a passo nesse caso. Expedição parada: pedidos do site são enviados a partir de ${dados.ferias.volta}.\nCUPONS DE FÉRIAS:\n${dados.ferias.cupons || "(nenhum cupom cadastrado — não ofereça desconto)"}\n${dados.ferias.situacaoCupons ? `SITUAÇÃO DOS CUPONS NA LOJA (conferida agora no site; cupom marcado NÃO VALE é pulado como degrau que não se aplica):\n${dados.ferias.situacaoCupons}\n` : ""}` : "") +
           `JANELA DE ATENDIMENTO (quando a equipe volta e pode ligar): ${dados.janelaTxt}\n\n\n` +
@@ -389,7 +394,10 @@ async function perguntarIa(dados: {
           `<ficha>\n${dados.ficha}\n</ficha>\n\n` +
           `<conversa> (mais antiga → mais recente; ASSISTENTE = você ou aviso automático)\n${dados.conversa}\n</conversa>\n\n` +
           (dados.figurinhas ?? "") +
-          `Escreva agora a próxima resposta ao cliente, no formato obrigatório.`,
+          (dados.imagens?.length ? `FOTOS DO CLIENTE: ${dados.imagens.length === 1 ? "a imagem acima é a foto" : "as imagens acima são as fotos"} que ele mandou (marcadas na conversa). Use para identificar o modelo, o código de erro no visor, a peça ou o problema; diga em poucas palavras o que você vê, se ajudar. Se a foto não der para entender, peça para ele escrever. Se aparecer documento, cartão, CPF ou dado pessoal, não repita nada disso.\n\n` : "") +
+          `ÁUDIO: "[áudio do cliente, transcrito]" é a fala dele convertida em texto e pode ter erros de transcrição. Se algo importante ficar confuso (modelo, número, valor), confirme com ele.\n\n` +
+          `Escreva agora a próxima resposta ao cliente, no formato obrigatório.` },
+        ],
       },
     ],
   })
@@ -532,7 +540,7 @@ const NOME_DA_MIDIA: Record<string, string> = { audio: "o seu áudio", image: "a
 export function textoSoTexto(tipos: string[]): string {
   const unicos = [...new Set(tipos.map((t) => NOME_DA_MIDIA[t] ?? "o seu arquivo"))]
   const oque = unicos.length === 1 ? unicos[0] : "o que você enviou"
-  return `Olá! 😊 Aqui é o MAX, assistente virtual da FRT. Recebi ${oque}, mas por aqui eu só consigo ler mensagens de TEXTO: não ouço áudio nem vejo imagem, vídeo ou arquivo. Pode escrever o que você precisa, por favor? Assim eu já te ajudo.`
+  return `Olá! 😊 Aqui é o MAX, assistente virtual da FRT. Recebi ${oque}, mas não consegui abrir por aqui. Pode escrever o que você precisa, por favor? Assim eu já te ajudo.`
 }
 
 async function avisarSoTexto(
@@ -711,7 +719,7 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
       where: { contactId, createdAt: { gt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } },
       orderBy: { createdAt: "desc" },
       take: 30,
-      select: { body: true, direction: true, agentId: true, mediaType: true, createdAt: true },
+      select: { id: true, body: true, direction: true, agentId: true, mediaType: true, mediaUrl: true, createdAt: true },
     }),
   ])
   // A única fonte é a lista do site. Sem ela, fica o aviso padrão.
@@ -719,13 +727,32 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
 
   // Pausa longa entre duas mensagens = o cliente voltou depois: marca um NOVO CONTATO,
   // para a IA não retomar sozinha a venda de horas atrás quando ele só diz "olá".
+  // Áudio e foto do cliente: os 3 áudios e as 2 fotos mais recentes (sem texto) passam a ser
+  // entendidos — o áudio vira texto, a foto vai anexada ao pedido à IA.
+  const tipoDe = (m: { mediaType: string | null }) => (m.mediaType ?? "").split("/")[0].toLowerCase()
+  const doCliente = mensagens.filter((m) => m.direction === MessageDirection.INBOUND && !m.body.trim() && m.mediaUrl)
+  const audios = doCliente.filter((m) => tipoDe(m) === "audio").slice(0, 3)
+  const fotos = doCliente.filter((m) => tipoDe(m) === "image" && m.createdAt.getTime() > Date.now() - 24 * 60 * 60 * 1000).slice(0, 2)
+  const [transcritos, anexadas] = await Promise.all([
+    Promise.all(audios.map(async (m) => [m.id, await transcreverAudio(m.id, m.mediaUrl, m.mediaType)] as const)),
+    Promise.all(fotos.map(async (m) => [m.id, await imagemParaIa(m.mediaUrl, m.mediaType)] as const)),
+  ])
+  const transcricao = new Map(transcritos.filter(([, t]) => t).map(([id, t]) => [id, t as string]))
+  const imagens: { media_type: TipoImagem; data: string }[] = []
+  const fotoVista = new Set<string>()
+  for (const [id, img] of anexadas.reverse()) if (img) { imagens.push(img); fotoVista.add(id) }
+  const entendida = (m: { id: string }) => transcricao.has(m.id) || fotoVista.has(m.id)
+
   let msgAnterior: Date | null = null
   const conversa = mensagens
     .reverse()
     .map((m) => {
       const quem = m.direction === MessageDirection.INBOUND ? "CLIENTE" : m.agentId ? "VENDEDORA" : "ASSISTENTE"
       const tipo = (m.mediaType ?? "").split("/")[0].toLowerCase()
-      const corpo = m.body.trim() || ROTULO_MIDIA[tipo] || (m.mediaType ? "[arquivo]" : "")
+      const corpo = m.body.trim()
+        || (transcricao.has(m.id) ? `[áudio do cliente, transcrito]: ${transcricao.get(m.id)}` : "")
+        || (fotoVista.has(m.id) ? "[foto do cliente — anexada a este pedido, olhe a imagem]" : "")
+        || ROTULO_MIDIA[tipo] || (m.mediaType ? "[arquivo]" : "")
       if (!corpo) return null
       const horas: number = msgAnterior ? (m.createdAt.getTime() - (msgAnterior as Date).getTime()) / 3_600_000 : 0
       msgAnterior = m.createdAt
@@ -741,7 +768,7 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
   // O assistente não ouve nem vê mídia: aviso FIXO pedindo texto, sem depender da IA.
   const semResposta: typeof mensagens = []
   for (let i = mensagens.length - 1; i >= 0 && mensagens[i].direction === MessageDirection.INBOUND; i--) semResposta.push(mensagens[i])
-  if (semResposta.length > 0 && semResposta.every((m) => !m.body.trim() && m.mediaType)) {
+  if (semResposta.length > 0 && semResposta.every((m) => !m.body.trim() && m.mediaType && !entendida(m))) {
     return avisarSoTexto(contato, semResposta.map((m) => (m.mediaType ?? "").split("/")[0].toLowerCase()))
   }
 
@@ -803,6 +830,7 @@ ${blocoOfertas(ofertasMax)}`
     ...(maxLigado ? { figurinhas: instrucaoParaIa(cfgMax) } : {}),
     ...(jeitoMax ? { jeitoMax } : {}),
     exemplosSpam: await exemplosSpamParaIa().catch(() => ""),
+    ...(imagens.length ? { imagens } : {}),
   }
   // Resposta fora do formato acontece de vez em quando: tenta mais uma vez antes do aviso fixo.
   const saida = (await perguntarIa(pedidoIa)) ?? (await perguntarIa(pedidoIa))
