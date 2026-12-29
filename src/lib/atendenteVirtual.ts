@@ -134,6 +134,40 @@ export function proximaJanela(agora: Date, dias: DiaExpediente[]): Janela | null
   return null
 }
 
+// ─── Horários livres ──────────────────────────────────────────────────────
+// Antes o MAX jogava vários retornos no mesmo horário. Agora ele percorre o expediente em passos
+// de 30 min (a partir de "desde") e só usa horário em que ainda cabe gente: "capacidade" é quantos
+// retornos podem ficar no mesmo horário (1 para uma pessoa; mais para oferecer à equipe toda).
+const PASSO_MIN = 30
+export function horariosLivres(dias: DiaExpediente[], desde: Date, ocupados: Date[], quantos: number, capacidade = 1): Date[] {
+  const livres: Date[] = []
+  const r0 = relogio(desde)
+  for (let i = 0; i <= 10 && livres.length < quantos; i++) {
+    const base = new Date(Date.UTC(r0.ano, r0.mes, r0.dia + i))
+    const e = dias.find((x) => x.dayOfWeek === base.getUTCDay())
+    if (!e || e.isClosed) continue
+    const blocos: [number, number][] = e.hasLunchBreak
+      ? [[minutos(e.openTime), minutos(e.lunchStart)], [minutos(e.lunchEnd), minutos(e.closeTime)]]
+      : [[minutos(e.openTime), minutos(e.closeTime)]]
+    for (const [ini, fim] of blocos) {
+      // Começa no primeiro passo "redondo" do bloco; no 1º dia, só depois de "desde" (+15 min).
+      for (let m = Math.ceil(ini / PASSO_MIN) * PASSO_MIN; m + 15 <= fim && livres.length < quantos; m += PASSO_MIN) {
+        const t = instante(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate(), m)
+        if (t.getTime() < desde.getTime() + 15 * 60_000) continue
+        const juntos = ocupados.filter((o) => Math.abs(o.getTime() - t.getTime()) < 15 * 60_000).length
+        if (juntos < capacidade) livres.push(t)
+      }
+    }
+  }
+  return livres
+}
+
+function horarioTexto(d: Date): string {
+  const r = relogio(d)
+  const hh = `${String(Math.floor(r.min / 60)).padStart(2, "0")}:${String(r.min % 60).padStart(2, "0")}`
+  return `${DIAS[r.diaSemana]} ${String(r.dia).padStart(2, "0")}/${String(r.mes + 1).padStart(2, "0")} às ${hh}`
+}
+
 // "2026-11-12 09:30" (Brasília) → instante. null se não for data válida.
 function lerDataHora(txt: string): Date | null {
   const m = txt.match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/)
@@ -875,7 +909,16 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
 
   // MAX ligado para este contato: o mesmo MAX do site (persona, venda carta a carta, acolhimento e ofertas do Copiloto).
   const ofertasMax = maxLigado ? await ofertasDoMax(`whats:${contactId}`) : null
-  const janelaTexto = periodo === "AUSENCIA" ? "ainda hoje, dentro do horário de atendimento (por exemplo, daqui a cerca de 1 hora)" : datasFerias ? `só a partir de ${datasFerias.volta}, em horário comercial (nunca antes dessa data)` : janela?.texto ?? "a equipe retorna no próximo dia útil"
+  // Horários livres da equipe para o MAX OFERECER ao cliente (até 2 retornos no mesmo horário).
+  const ocupadosEquipe = (await prisma.contactReminder.findMany({
+    where: { doneAt: null, dueAt: { gte: agora, lte: new Date(agora.getTime() + 15 * 24 * 60 * 60 * 1000) } },
+    select: { dueAt: true },
+  })).map((r) => r.dueAt)
+  const livresParaOferecer = periodo === "AUSENCIA" ? [] : horariosLivres(dias, ferias ? ferias.volta : agora, ocupadosEquipe, 4, 2)
+  const ofertaHorarios = livresParaOferecer.length
+    ? ` HORÁRIOS LIVRES para oferecer ao cliente quando ele quiser que a equipe ligue/chame (ofereça 2 ou 3 destes, e só estes): ${livresParaOferecer.map(horarioTexto).join("; ")}.`
+    : ""
+  const janelaTexto = (periodo === "AUSENCIA" ? "ainda hoje, dentro do horário de atendimento (por exemplo, daqui a cerca de 1 hora)" : datasFerias ? `só a partir de ${datasFerias.volta}, em horário comercial (nunca antes dessa data)` : janela?.texto ?? "a equipe retorna no próximo dia útil") + ofertaHorarios
   const jeitoMax = ofertasMax
     ? `O MAX — ESTE BLOCO PREVALECE sobre as regras anteriores quando houver conflito (é o mesmo MAX do site da FRT):
 ` +
@@ -1013,17 +1056,27 @@ ${blocoOfertas(ofertasMax)}`
     // Nas férias, horário combinado só vale se for a partir da volta.
     const combinado = Boolean(quando && quando > agora && (!ferias || quando >= ferias.volta) && (dias.length === 0 || dentroDoExpediente(quando, dias)))
     if (!combinado) {
-      if (ferias) {
-        // Volta das férias: um retorno a cada 10 min por pessoa (30 por dia), para ninguém voltar com
-        // tudo vencendo ao mesmo tempo. URGENTE (equipamento parado) vai para o primeiro horário.
-        const base = janela?.inicio ?? new Date(ferias.volta.getTime() + 11 * 60 * 60 * 1000)
-        const naFila = /^\s*URGENTE/i.test(saida.resumo) ? 0 : await prisma.contactReminder.count({
-          where: { userId: donoRetorno, doneAt: null, note: { startsWith: MARCA_RETORNO }, dueAt: { gte: ferias.volta }, NOT: { contactId } },
-        })
-        quando = new Date(base.getTime() + Math.floor(naFila / 30) * 24 * 60 * 60 * 1000 + (naFila % 30) * 10 * 60_000)
-      } else {
+      // Já tem retorno aberto deste cliente com a mesma pessoa: mantém o horário (não fica pulando).
+      const atual = await prisma.contactReminder.findFirst({
+        where: { contactId, userId: donoRetorno, doneAt: null, note: { startsWith: MARCA_RETORNO }, dueAt: { gte: agora } },
+        select: { dueAt: true },
+      })
+      if (atual) quando = atual.dueAt
+      else if (periodo === "AUSENCIA") {
         // Ausência: 45 min depois — mas nunca no almoço da FRT (passa para a volta).
-        quando = periodo === "AUSENCIA" ? await foraDoAlmoco(new Date(agora.getTime() + 45 * 60_000)) : janela?.inicio ?? new Date(agora.getTime() + 12 * 60 * 60 * 1000)
+        quando = await foraDoAlmoco(new Date(agora.getTime() + 45 * 60_000))
+      } else {
+        // Primeiro horário LIVRE da agenda dessa pessoa (um retorno por horário, de 30 em 30 min).
+        // URGENTE (equipamento parado) pega o primeiro livre; os demais começam 1 h depois da
+        // abertura, deixando o começo do dia para os urgentes.
+        const base = ferias ? (janela?.inicio ?? ferias.volta) : (janela?.inicio ?? agora)
+        const urgente = /^\s*URGENTE/i.test(saida.resumo)
+        const ocupadosDono = (await prisma.contactReminder.findMany({
+          where: { userId: donoRetorno, doneAt: null, dueAt: { gte: agora }, NOT: { contactId } },
+          select: { dueAt: true },
+        })).map((r) => r.dueAt)
+        const desde = urgente ? base : new Date(base.getTime() + 60 * 60_000)
+        quando = horariosLivres(dias, desde, ocupadosDono, 1, 1)[0] ?? new Date(base.getTime() + 24 * 60 * 60 * 1000)
       }
     }
     const nota = `${MARCA_RETORNO} ${combinado ? "Cliente pediu contato neste horário" : periodo === "AUSENCIA" ? "Atendido pelo assistente enquanto o setor/atendente estava ausente" : ferias ? "Atendido pelo assistente nas férias coletivas" : "Atendido pelo assistente fora do horário"}${saida.resumo ? ` — ${saida.resumo}` : ""}`.slice(0, 500)
