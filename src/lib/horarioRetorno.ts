@@ -267,6 +267,20 @@ export async function receberEscolhaHorario(contato: { id: string; whatsappId: s
   return true
 }
 
+// Enquanto o cliente não escolhe, o retorno fica PROVISORIAMENTE no 1º horário reservado para ele
+// (exclusivo dele: não bate com ninguém) — e não no horário antigo, que podia estar amontoado.
+// Roda a cada minuto (junto do aviso de retornos); só mexe em quem está fora desse horário.
+export async function sincronizarHorariosProvisorios(): Promise<void> {
+  for (const o of await ofertasAtivas()) {
+    const primeiro = o.horarios[0] ? new Date(o.horarios[0]) : null
+    if (!primeiro) continue
+    await prisma.contactReminder.updateMany({
+      where: { id: o.reminderId, doneAt: null, NOT: { dueAt: primeiro } },
+      data: { dueAt: primeiro, notifiedAt: null, escalonadoAt: null },
+    })
+  }
+}
+
 // Para a agenda: retornos com horário oferecido aguardando a escolha do cliente.
 export async function reservasAbertas(): Promise<Record<string, string[]>> {
   const r: Record<string, string[]> = {}

@@ -5,6 +5,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { coberturaDeAtrasados, relatorioDoDiaSeHora } from "@/lib/auditoriaRetornos"
+import { sincronizarHorariosProvisorios } from "@/lib/horarioRetorno"
 import { prisma } from "@/lib/prisma"
 import { sendPushToUsers } from "@/lib/push"
 import { broadcastToUsers } from "@/lib/sse-emitter"
@@ -141,6 +142,7 @@ async function auditoria(): Promise<void> {
     const cfg = await getUraConfigCached()
     if (!cfg.isActive || isBusinessHour(cfg) === "OPEN") await coberturaDeAtrasados()
     await relatorioDoDiaSeHora()
+    await sincronizarHorariosProvisorios()
   } catch (err) {
     console.error("[auditoria] falhou:", err instanceof Error ? err.message : err)
   } finally {
