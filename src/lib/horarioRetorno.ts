@@ -1,0 +1,202 @@
+import { prisma } from "@/lib/prisma"
+import { redis } from "@/lib/redis"
+import { MessageDirection, MessageStatus } from "@/generated/prisma/enums"
+import { sendText } from "@/lib/whatsapp"
+import { criarModeloMeta, listarModelosMeta, sendMetaTemplate } from "@/lib/meta"
+import { getUraConfigCached } from "@/lib/ura"
+import { feriasCadastradas } from "@/lib/ferias"
+import { MARCA_RETORNO, horariosLivres, horarioTexto } from "@/lib/atendenteVirtual"
+
+// ─── Organizar os retornos da volta ────────────────────────────────────────
+// Os retornos que o MAX deixou (sem horário combinado) ganham, cada um, 3 horários livres da
+// agenda da PESSOA dona do retorno. Os horários oferecidos ficam RESERVADOS para aquele cliente
+// (ninguém recebe o mesmo horário de outro). O cliente responde 1, 2 ou 3 e o retorno muda
+// sozinho para o horário escolhido. Reserva sem resposta cai em 48 h.
+// Envio: um cliente a cada 30 s. Quem falou com a FRT nas últimas 23 h recebe texto; os demais,
+// o modelo aprovado da Meta (fora da janela de 24 h, a Meta só aceita modelo).
+
+export const MODELO_RETORNO = "frt_retorno_horario"
+const CORPO_MODELO =
+  "Olá, {{1}}! Aqui é a FRT 😊 Voltamos das férias e queremos cuidar do seu atendimento. " +
+  "Qual horário fica melhor para a nossa equipe falar com você?\n\n1️⃣ {{2}}\n2️⃣ {{3}}\n3️⃣ {{4}}\n\nÉ só responder com o número."
+const RESERVA_S = 48 * 60 * 60
+const INTERVALO_MS = 30_000
+const TRAVA_ENVIO = "volta:enviando"
+
+interface Oferta { reminderId: string; donoId: string; horarios: string[]; em: number }
+const chaveOferta = (contactId: string) => `av:oferta:${contactId}`
+
+export interface ItemPlano {
+  reminderId: string
+  contactId: string
+  cliente: string
+  whatsappId: string
+  donoId: string
+  dono: string
+  urgente: boolean
+  horarios: string[] // ISO
+  horariosTexto: string[]
+  via: "texto" | "modelo"
+}
+
+async function ofertasAtivas(): Promise<Oferta[]> {
+  const lista: Oferta[] = []
+  for (const k of (await redis.keys("av:oferta:*")).slice(0, 2000)) {
+    try { const o = JSON.parse((await redis.get(k)) ?? "null") as Oferta | null; if (o) lista.push(o) } catch { /* pula */ }
+  }
+  return lista
+}
+
+// Quem recebe, com que horários. Não envia nada.
+export async function planoDaVolta(): Promise<ItemPlano[]> {
+  const agora = new Date()
+  const ferias = await feriasCadastradas()
+  const desde = ferias && ferias.volta > agora ? ferias.volta : agora
+  const dias = (await getUraConfigCached()).businessHours as Parameters<typeof horariosLivres>[0]
+
+  const pendentes = await prisma.contactReminder.findMany({
+    where: {
+      doneAt: null, note: { startsWith: MARCA_RETORNO },
+      NOT: [{ note: { contains: "pediu contato" } }, { note: { contains: "escolheu" } }],
+      contact: { deletedAt: null },
+    },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true, note: true, userId: true, user: { select: { name: true, isActive: true } },
+      contact: { select: { id: true, name: true, whatsappId: true } },
+    },
+  })
+  const ativas = await ofertasAtivas()
+  const jaOfertados = new Set(ativas.map((o) => o.reminderId))
+  const alvo = pendentes.filter((p) => p.user.isActive && p.contact.whatsappId.endsWith("@s.whatsapp.net") && !jaOfertados.has(p.id))
+  // URGENTE primeiro (pega os primeiros horários), depois por ordem de chegada.
+  alvo.sort((a, b) => Number(/URGENTE/i.test(b.note)) - Number(/URGENTE/i.test(a.note)))
+
+  // Ocupado na agenda de cada pessoa: retornos que NÃO estão sendo reoferecidos + reservas ativas.
+  const idsAlvo = new Set(alvo.map((a) => a.id))
+  const donos = [...new Set(alvo.map((a) => a.userId))]
+  const outros = await prisma.contactReminder.findMany({
+    where: { userId: { in: donos }, doneAt: null, dueAt: { gte: agora } },
+    select: { id: true, userId: true, dueAt: true },
+  })
+  const ocupados = new Map<string, Date[]>()
+  const marcar = (dono: string, d: Date) => ocupados.set(dono, [...(ocupados.get(dono) ?? []), d])
+  for (const o of outros) if (!idsAlvo.has(o.id)) marcar(o.userId, o.dueAt)
+  for (const o of ativas) for (const h of o.horarios) marcar(o.donoId, new Date(h))
+
+  // Janela de 24 h: última mensagem DO CLIENTE.
+  const ultimas = alvo.length
+    ? await prisma.message.groupBy({ by: ["contactId"], where: { contactId: { in: alvo.map((a) => a.contact.id) }, direction: MessageDirection.INBOUND }, _max: { createdAt: true } })
+    : []
+  const ultimaDe = new Map(ultimas.map((u) => [u.contactId, u._max.createdAt]))
+
+  const plano: ItemPlano[] = []
+  for (const p of alvo) {
+    const livres = horariosLivres(dias, desde, ocupados.get(p.userId) ?? [], 3, 1)
+    if (livres.length < 3) continue
+    for (const l of livres) marcar(p.userId, l) // reserva já no plano: o próximo cliente pega outros
+    const ultima = ultimaDe.get(p.contact.id)
+    plano.push({
+      reminderId: p.id, contactId: p.contact.id, cliente: p.contact.name || "cliente", whatsappId: p.contact.whatsappId,
+      donoId: p.userId, dono: p.user.name, urgente: /URGENTE/i.test(p.note),
+      horarios: livres.map((l) => l.toISOString()), horariosTexto: livres.map(horarioTexto),
+      via: ultima && agora.getTime() - ultima.getTime() < 23 * 60 * 60 * 1000 ? "texto" : "modelo",
+    })
+  }
+  return plano
+}
+
+export async function situacaoDoModelo(): Promise<{ status: string | null; erro: string | null }> {
+  const r = await listarModelosMeta()
+  if (r.erro) return { status: null, erro: r.erro }
+  return { status: r.modelos.find((m) => m.nome === MODELO_RETORNO)?.status ?? null, erro: null }
+}
+
+export async function criarModeloRetorno() {
+  return criarModeloMeta({
+    nome: MODELO_RETORNO, categoria: "UTILITY", idioma: "pt_BR", corpo: CORPO_MODELO,
+    exemplos: ["Maria", "segunda-feira 04/01 às 09:00", "segunda-feira 04/01 às 09:30", "segunda-feira 04/01 às 10:00"],
+  })
+}
+
+function primeiroNome(nome: string): string {
+  const n = nome.replace(/[^\p{L}\s'-]/gu, " ").trim().split(/\s+/)[0] ?? ""
+  return n.length >= 2 ? n : "tudo bem"
+}
+
+async function gravarEnviada(contactId: string, body: string, ok: boolean, messageId: string | null) {
+  await prisma.message.create({
+    data: { body, direction: MessageDirection.OUTBOUND, status: ok ? MessageStatus.SENT : MessageStatus.FAILED, contactId, viaAtendente: true, ...(messageId ? { whatsappKeyId: messageId } : {}) },
+  })
+}
+
+// Começa o envio em segundo plano (um a cada 30 s). Devolve quantos vão.
+export async function enviarOfertas(): Promise<{ total: number; erro?: string }> {
+  const plano = await planoDaVolta()
+  if (!plano.length) return { total: 0 }
+  if (plano.some((p) => p.via === "modelo") && (await situacaoDoModelo()).status !== "APPROVED") {
+    return { total: 0, erro: "O modelo da mensagem ainda não foi aprovado pela Meta." }
+  }
+  if (!(await redis.setNx(TRAVA_ENVIO, "1", Math.ceil((plano.length * INTERVALO_MS) / 1000) + 300))) {
+    return { total: 0, erro: "O envio já está em andamento." }
+  }
+  void (async () => {
+    let enviados = 0
+    for (const p of plano) {
+      try {
+        const nome = primeiroNome(p.cliente)
+        const texto = CORPO_MODELO.replace("{{1}}", nome).replace("{{2}}", p.horariosTexto[0]).replace("{{3}}", p.horariosTexto[1]).replace("{{4}}", p.horariosTexto[2])
+        const envio = p.via === "texto"
+          ? await sendText(p.whatsappId, texto)
+          : await sendMetaTemplate(p.whatsappId, {
+              nome: MODELO_RETORNO, idioma: "pt_BR",
+              componentes: [{ type: "body", parameters: [nome, ...p.horariosTexto].map((t) => ({ type: "text", text: t })) }],
+            })
+        await gravarEnviada(p.contactId, texto, envio.ok, envio.messageId ?? null)
+        if (envio.ok) {
+          enviados++
+          await redis.setex(chaveOferta(p.contactId), RESERVA_S, JSON.stringify({ reminderId: p.reminderId, donoId: p.donoId, horarios: p.horarios, em: Date.now() } satisfies Oferta))
+        } else console.error("[volta] envio recusado:", envio.errorMsg)
+      } catch (err) {
+        console.error("[volta] falhou:", err instanceof Error ? err.message : err)
+      }
+      await new Promise((r) => setTimeout(r, INTERVALO_MS))
+    }
+    console.log(`[volta] horários oferecidos a ${enviados} de ${plano.length} clientes`)
+    await redis.del(TRAVA_ENVIO)
+  })()
+  return { total: plano.length }
+}
+
+// Mensagem do cliente com oferta aberta: "1", "2" ou "3" no começo → marca o horário escolhido.
+// true = era a escolha (já respondida). Outra coisa: segue o atendimento normal (a oferta continua).
+export async function receberEscolhaHorario(contato: { id: string; whatsappId: string }, texto: string): Promise<boolean> {
+  const bruto = await redis.get(chaveOferta(contato.id))
+  if (!bruto) return false
+  const m = /^\s*([123])(?:\D|$)|^\s*([123])\uFE0F?\u20E3/.exec(texto)
+  if (!m) return false
+  let oferta: Oferta
+  try { oferta = JSON.parse(bruto) as Oferta } catch { return false }
+  const escolhido = oferta.horarios[Number(m[1] ?? m[2]) - 1]
+  if (!escolhido) return false
+  const quando = new Date(escolhido)
+  const lembrete = await prisma.contactReminder.findUnique({ where: { id: oferta.reminderId }, select: { note: true, doneAt: true } })
+  await redis.del(chaveOferta(contato.id))
+  if (!lembrete || lembrete.doneAt) return false
+  const resto = lembrete.note.includes("—") ? lembrete.note.slice(lembrete.note.indexOf("—")) : `— ${lembrete.note.replace(MARCA_RETORNO, "").trim()}`
+  await prisma.contactReminder.update({
+    where: { id: oferta.reminderId },
+    data: { dueAt: quando, note: `${MARCA_RETORNO} Cliente escolheu este horário ${resto}`.slice(0, 1000), cienteAt: null },
+  })
+  const resposta = `Combinado! ✅ A nossa equipe vai falar com você ${horarioTexto(quando)}. Até lá! 💚`
+  const envio = await sendText(contato.whatsappId, resposta)
+  await gravarEnviada(contato.id, resposta, envio.ok, envio.messageId ?? null)
+  return true
+}
+
+// Para a agenda: retornos com horário oferecido aguardando a escolha do cliente.
+export async function reservasAbertas(): Promise<Record<string, string[]>> {
+  const r: Record<string, string[]> = {}
+  for (const o of await ofertasAtivas()) r[o.reminderId] = o.horarios
+  return r
+}

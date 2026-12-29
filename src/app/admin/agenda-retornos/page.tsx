@@ -12,7 +12,6 @@ export default async function AgendaRetornosPage() {
   const token = cookieStore.get(COOKIE_NAME)?.value
   const session = token ? await verifySessionToken(token) : null
   if (!session) redirect("/login")
-  if (session.role !== "ADMIN") redirect("/admin/chats")
 
   return <AgendaRetornos />
 }

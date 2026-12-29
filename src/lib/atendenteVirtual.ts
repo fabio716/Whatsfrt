@@ -162,7 +162,7 @@ export function horariosLivres(dias: DiaExpediente[], desde: Date, ocupados: Dat
   return livres
 }
 
-function horarioTexto(d: Date): string {
+export function horarioTexto(d: Date): string {
   const r = relogio(d)
   const hh = `${String(Math.floor(r.min / 60)).padStart(2, "0")}:${String(r.min % 60).padStart(2, "0")}`
   return `${DIAS[r.diaSemana]} ${String(r.dia).padStart(2, "0")}/${String(r.mes + 1).padStart(2, "0")} às ${hh}`

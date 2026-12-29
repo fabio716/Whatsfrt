@@ -21,6 +21,7 @@ import { BusinessHoursValidator } from "@/lib/ura/businessHours"
 import { avisarFerias, tentarAtendenteVirtual } from "@/lib/atendenteVirtual"
 import { ausenciaDe, primeiroRecado } from "@/lib/ausencia"
 import { feriasParaContato } from "@/lib/ferias"
+import { receberEscolhaHorario } from "@/lib/horarioRetorno"
 
 
 export interface ZapiTextPayload {
@@ -606,6 +607,10 @@ export async function handleReceived(p: ZapiTextPayload): Promise<void> {
       url: "/admin/chats",
     })
   })()
+
+  // 5-0 — Cliente respondendo à oferta de horário de retorno ("1", "2" ou "3"): marca o horário
+  // escolhido no retorno e confirma. Outra mensagem segue o fluxo normal.
+  if (finalText && (await receberEscolhaHorario(contact, finalText).catch((e: unknown) => { console.error("[volta] escolha falhou:", e instanceof Error ? e.message : e); return false }))) return
 
   // 5a — Contato na pesquisa de satisfação (3 perguntas + mensagem). A mensagem pode ser uma
   // resposta, uma despedida ("obrigado") ou um assunto novo. Só número no COMEÇO da mensagem é

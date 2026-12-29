@@ -2,6 +2,7 @@ import MaxPagina from "./MaxPagina"
 
 // Painel do MAX: atalhos para cada parte dele (cada uma em sua própria tela).
 const CARTOES = [
+  { href: "/admin/max/volta", emoji: "🗓️", titulo: "Organizar retornos da volta", texto: "Manda a cada cliente do MAX 3 horários livres da agenda da pessoa dele para escolher (1, 2 ou 3)." },
   { href: "/admin/max/boletim", emoji: "📊", titulo: "Boletim do MAX", texto: "O que o MAX fez: clientes atendidos, retornos para a equipe, conversas do site e a avaliação dos clientes." },
   { href: "/admin/max/site", emoji: "🏷️", titulo: "Ofertas e promoções", texto: "Cupom, frete grátis, oferta para fechar agora e promoções por categoria que o MAX usa no site e no WhatsApp. Também o teste de e-mail." },
   { href: "/admin/max/rodizio", emoji: "🔄", titulo: "Rodízio do site", texto: "Quem é a próxima vendedora e para quem foi cada cliente do site (atendeu, transferiu, sem resposta)." },
