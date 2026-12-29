@@ -57,7 +57,7 @@ export async function planoDaVolta(): Promise<ItemPlano[]> {
   const pendentes = await prisma.contactReminder.findMany({
     where: {
       doneAt: null, note: { startsWith: MARCA_RETORNO },
-      NOT: [{ note: { contains: "pediu contato" } }, { note: { contains: "escolheu" } }],
+      NOT: [{ note: { contains: "pediu contato" } }, { note: { contains: "escolheu" } }, { note: { contains: "TESTE INTERNO" } }],
       contact: { deletedAt: null },
     },
     orderBy: { createdAt: "asc" },
@@ -166,6 +166,41 @@ export async function enviarOfertas(): Promise<{ total: number; erro?: string }>
     await redis.del(TRAVA_ENVIO)
   })()
   return { total: plano.length }
+}
+
+// TESTE INTERNO: manda a oferta só para um número da equipe (que precisa ter escrito para a FRT
+// nas últimas 23 h — vai como texto, sem modelo e sem custo). Cria um retorno de teste para quem
+// pediu o teste, com 3 horários livres da agenda dele. Nenhum cliente é tocado.
+export async function testarOferta(telefone: string, adminId: string): Promise<{ ok: boolean; erro?: string; horarios?: string[] }> {
+  const digitos = telefone.replace(/\D/g, "")
+  if (digitos.length < 12 || digitos.length > 13) return { ok: false, erro: "Telefone inválido: use 55 + DDD + número." }
+  const contato = await prisma.contact.findFirst({
+    where: { whatsappId: { startsWith: digitos }, deletedAt: null }, select: { id: true, whatsappId: true },
+  })
+  if (!contato || !contato.whatsappId.endsWith("@s.whatsapp.net")) return { ok: false, erro: "Esse número ainda não conversou com a FRT. Mande um \"oi\" para o WhatsApp da FRT por ele e tente de novo." }
+  const ultima = await prisma.message.findFirst({ where: { contactId: contato.id, direction: MessageDirection.INBOUND }, orderBy: { createdAt: "desc" }, select: { createdAt: true } })
+  if (!ultima || Date.now() - ultima.createdAt.getTime() > 23 * 60 * 60 * 1000) return { ok: false, erro: "Mande um \"oi\" para o WhatsApp da FRT por esse número (o teste vai como texto, dentro das 24 h) e tente de novo." }
+
+  const agora = new Date()
+  const ferias = await feriasCadastradas()
+  const desde = ferias && ferias.volta > agora ? ferias.volta : agora
+  const dias = (await getUraConfigCached()).businessHours as Parameters<typeof horariosLivres>[0]
+  const ocupados = [
+    ...(await prisma.contactReminder.findMany({ where: { userId: adminId, doneAt: null, dueAt: { gte: agora } }, select: { dueAt: true } })).map((r) => r.dueAt),
+    ...(await ofertasAtivas()).filter((o) => o.donoId === adminId).flatMap((o) => o.horarios.map((h) => new Date(h))),
+  ]
+  const livres = horariosLivres(dias, desde, ocupados, 3, 1)
+  if (livres.length < 3) return { ok: false, erro: "Não achei 3 horários livres na sua agenda." }
+  const lembrete = await prisma.contactReminder.create({
+    data: { contactId: contato.id, userId: adminId, dueAt: livres[0], note: `${MARCA_RETORNO} TESTE INTERNO — oferta de horário (pode concluir depois)` },
+  })
+  const textos = livres.map(horarioTexto)
+  const texto = CORPO_MODELO.replace("{{1}}", "equipe").replace("{{2}}", textos[0]).replace("{{3}}", textos[1]).replace("{{4}}", textos[2])
+  const envio = await sendText(contato.whatsappId, texto)
+  await gravarEnviada(contato.id, texto, envio.ok, envio.messageId ?? null)
+  if (!envio.ok) { await prisma.contactReminder.delete({ where: { id: lembrete.id } }); return { ok: false, erro: envio.errorMsg ?? "O WhatsApp recusou o envio." } }
+  await redis.setex(chaveOferta(contato.id), RESERVA_S, JSON.stringify({ reminderId: lembrete.id, donoId: adminId, horarios: livres.map((l) => l.toISOString()), em: Date.now() } satisfies Oferta))
+  return { ok: true, horarios: textos }
 }
 
 // Mensagem do cliente com oferta aberta: "1", "2" ou "3" no começo → marca o horário escolhido.

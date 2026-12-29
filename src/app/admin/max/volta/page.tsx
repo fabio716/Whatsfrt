@@ -14,6 +14,7 @@ export default function Pagina() {
   const [d, setD] = useState<Dados | null>(null)
   const [msg, setMsg] = useState("")
   const [ocupado, setOcupado] = useState(false)
+  const [telefone, setTelefone] = useState("")
 
   const carregar = useCallback(async () => {
     const r = await fetch("/api/admin/max/volta", { cache: "no-store" })
@@ -40,6 +41,16 @@ export default function Pagina() {
     setOcupado(false)
   }
 
+  const testar = async () => {
+    setOcupado(true); setMsg("")
+    try {
+      const r = await fetch("/api/admin/max/volta", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "testar", telefone }) })
+      const p = (await r.json().catch(() => ({}))) as { erro?: string; horarios?: string[] }
+      setMsg(r.ok ? `Teste enviado! Responda no WhatsApp com 1, 2 ou 3. Horários oferecidos: ${(p.horarios ?? []).join(" · ")}. Depois confira o retorno de teste na Agenda de retornos.` : p.erro || "Não deu certo.")
+    } catch { setMsg("Sem conexão. Tente de novo.") }
+    setOcupado(false)
+  }
+
   const precisaModelo = (d?.plano ?? []).some((p) => p.via === "modelo")
   const st = d?.modelo.status
   return (
@@ -48,6 +59,15 @@ export default function Pagina() {
       {!d && !msg && <p className="text-[13px] text-zinc-400">Carregando…</p>}
       {d && (
         <>
+          <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
+            <p className="text-[13px] font-semibold text-zinc-800">🧪 Testar primeiro (só para um número da equipe)</p>
+            <p className="mt-1 text-[12.5px] text-zinc-600">Mande um &quot;oi&quot; para o WhatsApp da FRT pelo número de teste, coloque o número aqui e envie. Nenhum cliente recebe nada. O teste cria um retorno de teste na sua agenda.</p>
+            <div className="mt-2 flex gap-2">
+              <input value={telefone} onChange={(e) => setTelefone(e.target.value)} inputMode="tel" placeholder="55 43 99999-9999" aria-label="Número de teste" className="min-w-0 flex-1 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-[13px]" />
+              <button type="button" disabled={ocupado || telefone.replace(/\D/g, "").length < 12} onClick={() => void testar()} className="rounded-xl bg-amber-600 px-3 py-2 text-[13px] font-semibold text-white hover:bg-amber-700 disabled:opacity-40">Enviar teste</button>
+            </div>
+          </section>
+
           <section className="rounded-2xl border border-zinc-200 bg-white p-4">
             <p className="text-[13px] font-semibold text-zinc-800">Modelo da mensagem (para quem falou com a FRT há mais de 24 h)</p>
             <p className="mt-1 text-[13px] text-zinc-600">{d.modelo.erro ? `Não consegui consultar a Meta: ${d.modelo.erro}` : st ? STATUS[st] ?? st : "Ainda não criado."}</p>
