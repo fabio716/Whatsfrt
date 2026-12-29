@@ -190,7 +190,12 @@ export function lerSaidaSite(bruto: string, permitidas: string[], cupons: string
   }).replace(/\n{2,}(?=\s*RESUMO:)/i, "\n")
   const m = /RESPOSTA:\s*([\s\S]*?)\n\s*FIGURINHA:\s*(.*)\n\s*(?:CUPOM:\s*(.*)\n\s*)?WHATSAPP:\s*(.*)\n\s*(?:PROPOSTA:\s*(.*)\n\s*)?RESUMO:\s*(.*)/i.exec(bruto)
   if (!m) {
-    const so = bruto.replace(/^RESPOSTA:\s*/i, "").trim()
+    // Fora do formato (ex.: cortada no meio): aproveita o texto, mas tira as linhas de controle
+    // e um pedaço solto delas no fim ("FI", "WHATS…") — antes isso vazava para o visitante.
+    const so = bruto.replace(/^RESPOSTA:\s*/i, "")
+      .replace(/^\s*(FIGURINHA|CUPOM|WHATSAPP|PROPOSTA|RESUMO|TIME)\s*:.*$/gim, "")
+      .replace(/\n\s*[A-ZÇÃÕÉÍÓÚ]{1,12}:?\s*$/, "")
+      .trim()
     return so ? { resposta: so.replace(/\*\*|__/g, "").slice(0, 1500), figurinha: null, whatsapp: false, resumo: "", cupom: null } : null
   }
   const fig = m[2].trim()
@@ -240,7 +245,7 @@ export async function responderVisitante(sessao: string, texto: string, pagina: 
   try {
     const r = await client.beta.messages.create({
       model: MODEL,
-      max_tokens: 1400, // folga: resposta cortada no meio confunde o cliente (auditoria 11/12)
+      max_tokens: 2000, // folga: resposta cortada no meio confunde o cliente (auditoria 11/12 e 29/12)
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       system: [
