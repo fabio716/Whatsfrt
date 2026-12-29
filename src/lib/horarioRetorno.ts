@@ -57,7 +57,8 @@ export async function planoDaVolta(): Promise<ItemPlano[]> {
   const pendentes = await prisma.contactReminder.findMany({
     where: {
       doneAt: null, note: { startsWith: MARCA_RETORNO },
-      NOT: [{ note: { contains: "pediu contato" } }, { note: { contains: "escolheu" } }, { note: { contains: "TESTE INTERNO" } }],
+      // Frases exatas da marca do retorno (o resumo do cliente pode conter "escolheu" por outro motivo).
+      NOT: [{ note: { startsWith: `${MARCA_RETORNO} Cliente pediu contato neste horário` } }, { note: { startsWith: `${MARCA_RETORNO} Cliente escolheu este horário` } }, { note: { contains: "TESTE INTERNO" } }],
       contact: { deletedAt: null },
     },
     orderBy: { createdAt: "asc" },

@@ -139,7 +139,7 @@ function Grupo({ titulo, itens, destaque = false, mostrarDia = false }: { titulo
                   {r.urgente && <span className="rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-bold text-red-700">URGENTE</span>}
                   {r.viaMax && <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800">🤖 MAX</span>}
                   {r.escolhendo && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800" title={`Horários oferecidos: ${r.escolhendo.map((h) => new Date(h).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })).join(" · ")}`}>⏳ cliente escolhendo horário</span>}
-                  {r.nota.includes("escolheu") && <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-semibold text-sky-800">✅ horário escolhido pelo cliente</span>}
+                  {r.nota.includes("Cliente escolheu este horário") &&<span className="rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-semibold text-sky-800">✅ horário escolhido pelo cliente</span>}
                 </div>
                 {local && <p className="text-[12px] text-zinc-500">{local}</p>}
                 {r.nota && <p className="mt-1 line-clamp-3 text-[13px] text-zinc-700">{limparNota(r.nota)}</p>}
