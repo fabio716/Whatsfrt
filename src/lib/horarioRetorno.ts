@@ -10,15 +10,16 @@ import { MARCA_RETORNO, horariosLivres, horarioTexto } from "@/lib/atendenteVirt
 // ─── Organizar os retornos da volta ────────────────────────────────────────
 // Os retornos que o MAX deixou (sem horário combinado) ganham, cada um, 3 horários livres da
 // agenda da PESSOA dona do retorno. Os horários oferecidos ficam RESERVADOS para aquele cliente
-// (ninguém recebe o mesmo horário de outro). O cliente responde 1, 2 ou 3 e o retorno muda
+// (ninguém recebe o mesmo horário de outro). O cliente responde de 1 a 6 e o retorno muda
 // sozinho para o horário escolhido. Reserva sem resposta cai em 48 h.
 // Envio: um cliente a cada 30 s. Quem falou com a FRT nas últimas 23 h recebe texto; os demais,
 // o modelo aprovado da Meta (fora da janela de 24 h, a Meta só aceita modelo).
 
-export const MODELO_RETORNO = "frt_retorno_horario"
+export const MODELO_RETORNO = "frt_retorno_horario_v2"
 const CORPO_MODELO =
   "Olá, {{1}}! Aqui é a FRT 😊 Voltamos das férias e queremos cuidar do seu atendimento. " +
-  "Qual horário fica melhor para a nossa equipe falar com você?\n\n1️⃣ {{2}}\n2️⃣ {{3}}\n3️⃣ {{4}}\n\nÉ só responder com o número."
+  "Qual horário fica melhor para a nossa equipe falar com você na {{2}}?\n\n" +
+  "De manhã:\n1️⃣ {{3}}\n2️⃣ {{4}}\n3️⃣ {{5}}\n\nÀ tarde:\n4️⃣ {{6}}\n5️⃣ {{7}}\n6️⃣ {{8}}\n\nÉ só responder com o número."
 const RESERVA_S = 48 * 60 * 60
 const INTERVALO_MS = 30_000
 const TRAVA_ENVIO = "volta:enviando"
@@ -47,23 +48,19 @@ async function ofertasAtivas(): Promise<Oferta[]> {
   return lista
 }
 
-// Dos horários livres (em ordem), escolhe 3 VARIADOS para o cliente ter opção de verdade:
-// 1) o primeiro de MANHÃ; 2) o primeiro à TARDE do mesmo dia (ou do próximo dia que tiver);
-// 3) o primeiro do DIA SEGUINTE. Faltando algum, completa com o próximo livre.
+// Dos horários livres (em ordem), escolhe 6 no MESMO DIA: 3 de MANHÃ e 3 à TARDE, no primeiro dia
+// da agenda que tiver os 6 livres. Assim o cliente tem opção e ninguém pega horário de outro.
 const horaBR = (d: Date) => (d.getUTCHours() + 21) % 24
 const diaBR = (d: Date) => new Date(d.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10)
 function variados(livres: Date[]): Date[] {
-  const escolhidos: Date[] = []
-  const manha = livres.find((d) => horaBR(d) < 12)
-  if (manha) escolhidos.push(manha)
-  const ref = manha ?? livres[0]
-  const tarde = ref && (livres.find((d) => horaBR(d) >= 12 && diaBR(d) === diaBR(ref)) ?? livres.find((d) => horaBR(d) >= 12 && d > ref))
-  if (tarde) escolhidos.push(tarde)
-  const base = escolhidos[0] ?? livres[0]
-  const seguinte = base && livres.find((d) => diaBR(d) > diaBR(base) && !escolhidos.includes(d))
-  if (seguinte) escolhidos.push(seguinte)
-  for (const d of livres) { if (escolhidos.length >= 3) break; if (!escolhidos.includes(d)) escolhidos.push(d) }
-  return escolhidos.slice(0, 3).sort((a, b) => a.getTime() - b.getTime())
+  const porDia = new Map<string, Date[]>()
+  for (const d of livres) porDia.set(diaBR(d), [...(porDia.get(diaBR(d)) ?? []), d])
+  for (const lista of porDia.values()) {
+    const manha = lista.filter((d) => horaBR(d) < 12).slice(0, 3)
+    const tarde = lista.filter((d) => horaBR(d) >= 12).slice(0, 3)
+    if (manha.length === 3 && tarde.length === 3) return [...manha, ...tarde]
+  }
+  return []
 }
 
 // Quem recebe, com que horários. Não envia nada.
@@ -112,8 +109,8 @@ export async function planoDaVolta(): Promise<ItemPlano[]> {
 
   const plano: ItemPlano[] = []
   for (const p of alvo) {
-    const livres = variados(horariosLivres(dias, desde, ocupados.get(p.userId) ?? [], 60, 1))
-    if (livres.length < 3) continue
+    const livres = variados(horariosLivres(dias, desde, ocupados.get(p.userId) ?? [], 120, 1))
+    if (livres.length < 6) continue
     for (const l of livres) marcar(p.userId, l) // reserva já no plano: o próximo cliente pega outros
     const ultima = ultimaDe.get(p.contact.id)
     plano.push({
@@ -135,8 +132,20 @@ export async function situacaoDoModelo(): Promise<{ status: string | null; erro:
 export async function criarModeloRetorno() {
   return criarModeloMeta({
     nome: MODELO_RETORNO, categoria: "UTILITY", idioma: "pt_BR", corpo: CORPO_MODELO,
-    exemplos: ["Maria", "segunda-feira 04/01 às 09:00", "segunda-feira 04/01 às 09:30", "segunda-feira 04/01 às 10:00"],
+    exemplos: ["Maria", "segunda-feira 04/01", "08:00", "08:30", "09:00", "13:00", "13:30", "14:00"],
   })
+}
+
+// Monta o texto do modelo: dia + 6 horas (3 de manhã, 3 à tarde).
+const horaTxt = (d: Date) => `${String(horaBR(d)).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`
+function diaTxt(d: Date): string {
+  return horarioTexto(d).replace(/ às .*/, "") // "segunda-feira 04/01"
+}
+function variaveisDoModelo(nome: string, horarios: Date[]): string[] {
+  return [nome, diaTxt(horarios[0]), ...horarios.map(horaTxt)]
+}
+function montarTexto(vars: string[]): string {
+  return vars.reduce((t, v, i) => t.replace(`{{${i + 1}}}`, v), CORPO_MODELO)
 }
 
 function primeiroNome(nome: string): string {
@@ -165,12 +174,13 @@ export async function enviarOfertas(): Promise<{ total: number; erro?: string }>
     for (const p of plano) {
       try {
         const nome = primeiroNome(p.cliente)
-        const texto = CORPO_MODELO.replace("{{1}}", nome).replace("{{2}}", p.horariosTexto[0]).replace("{{3}}", p.horariosTexto[1]).replace("{{4}}", p.horariosTexto[2])
+        const vars = variaveisDoModelo(nome, p.horarios.map((h) => new Date(h)))
+        const texto = montarTexto(vars)
         const envio = p.via === "texto"
           ? await sendText(p.whatsappId, texto)
           : await sendMetaTemplate(p.whatsappId, {
               nome: MODELO_RETORNO, idioma: "pt_BR",
-              componentes: [{ type: "body", parameters: [nome, ...p.horariosTexto].map((t) => ({ type: "text", text: t })) }],
+              componentes: [{ type: "body", parameters: vars.map((t) => ({ type: "text", text: t })) }],
             })
         await gravarEnviada(p.contactId, texto, envio.ok, envio.messageId ?? null)
         if (envio.ok) {
@@ -217,13 +227,13 @@ export async function testarOferta(telefone: string, adminId: string): Promise<{
     ...(await prisma.contactReminder.findMany({ where: { userId: adminId, doneAt: null, dueAt: { gte: agora } }, select: { dueAt: true } })).map((r) => r.dueAt),
     ...(await ofertasAtivas()).filter((o) => o.donoId === adminId).flatMap((o) => o.horarios.map((h) => new Date(h))),
   ]
-  const livres = horariosLivres(dias, desde, ocupados, 3, 1)
-  if (livres.length < 3) return { ok: false, erro: "Não achei 3 horários livres na sua agenda." }
+  const livres = variados(horariosLivres(dias, desde, ocupados, 120, 1))
+  if (livres.length < 6) return { ok: false, erro: "Não achei um dia com 3 horários livres de manhã e 3 à tarde na sua agenda." }
   const lembrete = await prisma.contactReminder.create({
     data: { contactId: contato.id, userId: adminId, dueAt: livres[0], note: `${MARCA_RETORNO} Teste — TESTE INTERNO: oferta de horário (pode concluir depois)` },
   })
   const textos = livres.map(horarioTexto)
-  const texto = CORPO_MODELO.replace("{{1}}", "equipe").replace("{{2}}", textos[0]).replace("{{3}}", textos[1]).replace("{{4}}", textos[2])
+  const texto = montarTexto(variaveisDoModelo("equipe", livres))
   const envio = await sendText(contato.whatsappId, texto)
   await gravarEnviada(contato.id, texto, envio.ok, envio.messageId ?? null)
   if (!envio.ok) { await prisma.contactReminder.delete({ where: { id: lembrete.id } }); return { ok: false, erro: envio.errorMsg ?? "O WhatsApp recusou o envio." } }
@@ -236,7 +246,7 @@ export async function testarOferta(telefone: string, adminId: string): Promise<{
 export async function receberEscolhaHorario(contato: { id: string; whatsappId: string }, texto: string): Promise<boolean> {
   const bruto = await redis.get(chaveOferta(contato.id))
   if (!bruto) return false
-  const m = /^\s*([123])(?:\D|$)|^\s*([123])\uFE0F?\u20E3/.exec(texto)
+  const m = /^\s*([1-6])(?:\D|$)|^\s*([1-6])\uFE0F?\u20E3/.exec(texto)
   if (!m) return false
   let oferta: Oferta
   try { oferta = JSON.parse(bruto) as Oferta } catch { return false }

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import MaxPagina from "../MaxPagina"
 
 // Organizar os retornos da volta: cada cliente recebe 3 horários livres da agenda da pessoa
-// dona do retorno (reservados só para ele) e escolhe respondendo 1, 2 ou 3.
+// dona do retorno (6 no mesmo dia, 3 de manhã e 3 à tarde, reservados só para ele) e escolhe de 1 a 6.
 interface Item { reminderId: string; cliente: string; dono: string; urgente: boolean; horariosTexto: string[]; via: "texto" | "modelo" }
 interface Dados { plano: Item[]; modelo: { status: string | null; erro: string | null } }
 
@@ -46,7 +46,7 @@ export default function Pagina() {
     try {
       const r = await fetch("/api/admin/max/volta", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "testar", telefone }) })
       const p = (await r.json().catch(() => ({}))) as { erro?: string; horarios?: string[] }
-      setMsg(r.ok ? `Teste enviado! Responda no WhatsApp com 1, 2 ou 3. Horários oferecidos: ${(p.horarios ?? []).join(" · ")}. Depois confira o retorno de teste na Agenda de retornos.` : p.erro || "Não deu certo.")
+      setMsg(r.ok ? `Teste enviado! Responda no WhatsApp com um número de 1 a 6. Horários oferecidos: ${(p.horarios ?? []).join(" · ")}. Depois confira o retorno de teste na Agenda de retornos.` : p.erro || "Não deu certo.")
     } catch { setMsg("Sem conexão. Tente de novo.") }
     setOcupado(false)
   }
@@ -54,7 +54,7 @@ export default function Pagina() {
   const precisaModelo = (d?.plano ?? []).some((p) => p.via === "modelo")
   const st = d?.modelo.status
   return (
-    <MaxPagina titulo="Organizar retornos da volta" descricao="Cada cliente que o MAX deixou para retorno recebe 3 horários livres da agenda da pessoa dele (reservados só para ele) e escolhe respondendo 1, 2 ou 3. O retorno muda sozinho para o horário escolhido.">
+    <MaxPagina titulo="Organizar retornos da volta" descricao="Cada cliente que o MAX deixou para retorno recebe 6 horários livres no mesmo dia, 3 de manhã e 3 à tarde, da agenda da pessoa dele (reservados só para ele) e escolhe respondendo de 1 a 6. O retorno muda sozinho para o horário escolhido.">
       {msg && <p role="status" className="rounded-lg bg-zinc-100 px-3 py-2 text-[13px] text-zinc-800">{msg}</p>}
       {!d && !msg && <p className="text-[13px] text-zinc-400">Carregando…</p>}
       {d && (
@@ -87,7 +87,7 @@ export default function Pagina() {
                 {d.plano.map((p) => (
                   <li key={p.reminderId} className="px-4 py-2.5 text-[13px]">
                     <p className="font-semibold text-zinc-900">{p.urgente && <span className="mr-1 rounded bg-red-50 px-1.5 py-0.5 text-[11px] text-red-700">URGENTE</span>}{p.cliente} <span className="font-normal text-zinc-500">· com {p.dono} · {p.via === "texto" ? "texto (dentro de 24 h)" : "modelo da Meta"}</span></p>
-                    <p className="mt-0.5 text-zinc-600">1️⃣ {p.horariosTexto[0]} · 2️⃣ {p.horariosTexto[1]} · 3️⃣ {p.horariosTexto[2]}</p>
+                    <p className="mt-0.5 text-zinc-600">{p.horariosTexto[0]?.replace(/ às .*/, "")} · manhã: {p.horariosTexto.slice(0, 3).map((h) => h.replace(/.* às /, "")).join(", ")} · tarde: {p.horariosTexto.slice(3).map((h) => h.replace(/.* às /, "")).join(", ")}</p>
                   </li>
                 ))}
               </ul>

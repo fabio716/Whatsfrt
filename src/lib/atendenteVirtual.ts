@@ -162,6 +162,19 @@ export function horariosLivres(dias: DiaExpediente[], desde: Date, ocupados: Dat
   return livres
 }
 
+// Horários RESERVADOS por ofertas abertas (cliente escolhendo entre 3 horários — ver horarioRetorno).
+// Ninguém pode ser agendado num horário reservado para outro cliente. Sem "dono": de todos.
+async function horariosReservados(dono?: string): Promise<Date[]> {
+  const lista: Date[] = []
+  for (const k of (await redis.keys("av:oferta:*")).slice(0, 2000)) {
+    try {
+      const o = JSON.parse((await redis.get(k)) ?? "null") as { donoId?: string; horarios?: string[] } | null
+      if (o?.horarios && (!dono || o.donoId === dono)) lista.push(...o.horarios.map((h) => new Date(h)))
+    } catch { /* ilegível: pula */ }
+  }
+  return lista
+}
+
 export function horarioTexto(d: Date): string {
   const r = relogio(d)
   const hh = `${String(Math.floor(r.min / 60)).padStart(2, "0")}:${String(r.min % 60).padStart(2, "0")}`
@@ -915,6 +928,7 @@ async function responder(contactId: string, periodo: Periodo): Promise<boolean> 
     where: { doneAt: null, dueAt: { gte: agora, lte: new Date(agora.getTime() + 15 * 24 * 60 * 60 * 1000) } },
     select: { dueAt: true },
   })).map((r) => r.dueAt)
+  ocupadosEquipe.push(...(await horariosReservados()))
   const livresParaOferecer = periodo === "AUSENCIA" ? [] : horariosLivres(dias, ferias ? ferias.volta : agora, ocupadosEquipe, 4, 2)
   const ofertaHorarios = livresParaOferecer.length
     ? ` HORÁRIOS LIVRES para oferecer ao cliente quando ele quiser que a equipe ligue/chame (ofereça 2 ou 3 destes, e só estes): ${livresParaOferecer.map(horarioTexto).join("; ")}.`
@@ -1076,6 +1090,7 @@ ${blocoOfertas(ofertasMax)}`
           where: { userId: donoRetorno, doneAt: null, dueAt: { gte: agora }, NOT: { contactId } },
           select: { dueAt: true },
         })).map((r) => r.dueAt)
+        ocupadosDono.push(...(await horariosReservados(donoRetorno)))
         const desde = urgente ? base : new Date(base.getTime() + 60 * 60_000)
         quando = horariosLivres(dias, desde, ocupadosDono, 1, 1)[0] ?? new Date(base.getTime() + 24 * 60 * 60 * 1000)
       }
