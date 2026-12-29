@@ -565,6 +565,16 @@ export default function ChatsClient({
   const [lembreteModal, setLembreteModal] = useState<{ nota?: string; dias?: number | null } | null>(null)
   const [salvandoLembrete, setSalvandoLembrete] = useState(false)
   const [erroLembrete, setErroLembrete] = useState<string | null>(null)
+  const [maxPedido, setMaxPedido] = useState<"" | "enviando" | "ok" | string>("")
+  async function pedirRespostaDoMax(contactId: string) {
+    setMaxPedido("enviando")
+    try {
+      const r = await fetch("/api/admin/max/responder", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contactId }) })
+      const d = (await r.json().catch(() => ({}))) as { erro?: string }
+      setMaxPedido(r.ok ? "ok" : d.erro || "Não consegui pedir ao MAX.")
+    } catch { setMaxPedido("Sem conexão. Tente de novo.") }
+    setTimeout(() => setMaxPedido(""), 8000)
+  }
   const [okLembrete, setOkLembrete] = useState<string | null>(null)
   const [taking, setTaking] = useState(false)
   const [ending, setEnding] = useState(false)
@@ -1996,6 +2006,18 @@ export default function ChatsClient({
                 >
                   🏷️ <span className="hidden sm:inline">Ficha</span>
                 </button>
+                {!isAgent && (
+                  <button
+                    type="button"
+                    onClick={() => void pedirRespostaDoMax(activeContact.id)}
+                    disabled={maxPedido === "enviando"}
+                    title={maxPedido && maxPedido !== "enviando" && maxPedido !== "ok" ? maxPedido : "Pedir ao MAX para responder agora o cliente que ficou sem resposta"}
+                    aria-label="MAX responder agora"
+                    className={`flex h-8 flex-shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors disabled:opacity-60 ${maxPedido === "ok" ? "border-emerald-300 bg-emerald-50 text-emerald-700" : maxPedido && maxPedido !== "enviando" ? "border-red-200 bg-red-50 text-red-700" : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"}`}
+                  >
+                    🤖 <span className="hidden lg:inline">{maxPedido === "enviando" ? "Pedindo…" : maxPedido === "ok" ? "MAX vai responder" : maxPedido ? "Não deu" : "MAX responder"}</span>
+                  </button>
+                )}
                 {(isOwner || !isAgent) && (
                   <button
                     type="button"
