@@ -7,6 +7,7 @@ import NotificationsPrompt from "./NotificationsPrompt"
 import VersaoNova from "./VersaoNova"
 import Novidades from "./Novidades"
 import RetornosObrigatorio from "./RetornosObrigatorio"
+import BoasVindasVolta from "./BoasVindasVolta"
 import AlarmeRetorno from "./AlarmeRetorno"
 import SpamConferencia from "./SpamConferencia"
 import FaixaPendencias from "./FaixaPendencias"
@@ -75,6 +76,7 @@ export default function AdminShell({
       <Novidades />
       <TreinamentoMeta />
       <RetornosObrigatorio />
+      <BoasVindasVolta />
       <AlarmeRetorno />
       <SpamConferencia />
       <GerenteAlerta />
