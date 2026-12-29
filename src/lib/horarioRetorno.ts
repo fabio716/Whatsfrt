@@ -200,7 +200,7 @@ export async function testarOferta(telefone: string, adminId: string): Promise<{
   const livres = horariosLivres(dias, desde, ocupados, 3, 1)
   if (livres.length < 3) return { ok: false, erro: "Não achei 3 horários livres na sua agenda." }
   const lembrete = await prisma.contactReminder.create({
-    data: { contactId: contato.id, userId: adminId, dueAt: livres[0], note: `${MARCA_RETORNO} TESTE INTERNO — oferta de horário (pode concluir depois)` },
+    data: { contactId: contato.id, userId: adminId, dueAt: livres[0], note: `${MARCA_RETORNO} Teste — TESTE INTERNO: oferta de horário (pode concluir depois)` },
   })
   const textos = livres.map(horarioTexto)
   const texto = CORPO_MODELO.replace("{{1}}", "equipe").replace("{{2}}", textos[0]).replace("{{3}}", textos[1]).replace("{{4}}", textos[2])
