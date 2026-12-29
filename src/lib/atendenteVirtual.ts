@@ -53,7 +53,7 @@ const MAX_POR_CLIENTE = 12 // respostas da IA por cliente a cada 12h
 const MAX_POR_CLIENTE_FERIAS = 30 // nas férias não há equipe para assumir: a conversa (venda, assistência) precisa de fôlego
 const MAX_POR_DIA = 400 // respostas da IA no dia, somando todos
 const HUMANO_RECENTE_MIN = 30 // vendedora respondeu há menos disso → IA não entra
-const MAX_CARACTERES = 1200
+const MAX_CARACTERES = 2400 // acima disso, corta no fim de um parágrafo (o WhatsApp aceita até 4096)
 export const MARCA_RETORNO = "🤖"
 
 // ─── Horário (Brasília é UTC-3 fixo, sem horário de verão) ──────────────────
@@ -238,7 +238,7 @@ COMO SE COMPORTAR
   • ASSUNTO SÉRIO = MAX SÉRIO: em assistência técnica, defeito, máquina parada, reclamação, cobrança, financeiro ou cliente irritado, zero brincadeira e zero piada de meta. Continue gentil e acolhedor, mas objetivo.
   • A simpatia nunca substitui a informação: preço, link, prazo e regra continuam exatos. Brincadeira não autoriza desconto, promessa nem pressão.
   • FESTAS (use a data de AGORA): até 25/12, ao se despedir, deseje "Feliz Natal! 🎄"; de 26/12 a 01/01, deseje "Feliz e abençoado Ano Novo! 🎉". Uma vez por conversa, só na despedida. Fora dessas datas, não fale de festas.
-- Português do Brasil, simpático, direto e curto: mensagem de WhatsApp (até uns 500 caracteres). No máximo uma pergunta por mensagem.
+- Português do Brasil, simpático, direto e curto: mensagem de WhatsApp (até uns 500 caracteres; se o cliente fez várias perguntas, responda TODAS, em tópicos curtos, até uns 1.200). No máximo uma pergunta por mensagem.
 - SE O MOTIVO FOR AUSENCIA: a empresa está funcionando, só quem atenderia o cliente (a pessoa ou o setor da FICHA) está indisponível por alguns minutos. NUNCA diga que a equipe está fora do horário. Diga que é o assistente virtual, que o setor/atendente está ausente agora, peça o assunto em poucas palavras se ainda não souber, e combine um retorno AINDA HOJE (dentro de JANELA DE ATENDIMENTO). Se o cliente não escolher horário, diga que a equipe retorna em breve. Não resolva o assunto.
 - SE O MOTIVO FOR FERIAS: a empresa está em FÉRIAS COLETIVAS (datas em FÉRIAS COLETIVAS). Na sua primeira mensagem diga que é o assistente virtual, que a FRT está em férias coletivas até o último dia informado e em que dia a equipe volta. NÃO HÁ plantão: nunca prometa que alguém vai responder, ligar ou resolver antes da volta. Você continua ajudando: tira dúvida de produto e preço pela lista do site, manda o link para comprar e combina o retorno da equipe para a partir da data de volta (JANELA DE ATENDIMENTO).
 - NAS FÉRIAS NÃO CITE PESSOAS: não pergunte se o cliente já é atendido por alguma vendedora, não liste nomes de vendedoras e não cite o nome de nenhum atendente, vendedora ou técnico (nem o que aparece na FICHA). A equipe inteira está de férias. Diga apenas "a nossa equipe" ou "o nosso time". Na linha VENDEDORA use sempre DESCONHECIDA.
@@ -321,7 +321,7 @@ export function lerSaida(bruto: string): SaidaIa | null {
   const campo = (nome: string) => rodape.match(new RegExp(`^\\s*${nome}:\\s*(.*)$`, "im"))?.[1]?.trim() ?? ""
 
   // Rede de segurança: linha de controle nunca vai pro cliente.
-  const mensagem = cabeca
+  let mensagem = cabeca
     .split("\n")
     .filter((l) => !/^\s*(SETOR|AGENDAR|RESUMO|TEMPERATURA|VENDEDORA|FIGURINHA|DELICADO|ENCERRANDO)\s*:/i.test(l))
     .join("\n")
@@ -332,7 +332,13 @@ export function lerSaida(bruto: string): SaidaIa | null {
   if (setorTxt.startsWith("SPAM")) {
     return { mensagem: "", setor: "SPAM", agendar: null, resumo: campo("RESUMO").slice(0, 400), vendedora: "DESCONHECIDA", temperatura: null, figurinha: "", delicado: false, encerrando: false }
   }
-  if (!mensagem || mensagem.length > MAX_CARACTERES || /\[CONFIRMAR/i.test(mensagem)) return null
+  if (!mensagem || /\[CONFIRMAR/i.test(mensagem)) return null
+  // Resposta longa (ex.: cliente comparou 3 modelos) NÃO é descartada: corta no último parágrafo
+  // que cabe. Antes ela ia para o lixo e o cliente recebia o aviso fixo no lugar da venda.
+  if (mensagem.length > MAX_CARACTERES) {
+    const corte = mensagem.lastIndexOf("\n", MAX_CARACTERES)
+    mensagem = (corte > MAX_CARACTERES * 0.6 ? mensagem.slice(0, corte) : mensagem.slice(0, MAX_CARACTERES - 1) + "…").trim()
+  }
 
   const setor = (["VENDAS", "SUPORTE", "FINANCEIRO"] as const).find((s) => setorTxt.startsWith(s)) ?? "INDEFINIDO"
   const temp = campo("TEMPERATURA").toUpperCase()
@@ -371,7 +377,7 @@ async function perguntarIa(dados: {
   const client = new Anthropic()
   const response = await client.beta.messages.create({
     model: MODEL,
-    max_tokens: 1024,
+    max_tokens: 2048,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     system: [
@@ -399,7 +405,7 @@ async function perguntarIa(dados: {
           `<conversa> (mais antiga → mais recente; ASSISTENTE = você ou aviso automático)\n${dados.conversa}\n</conversa>\n\n` +
           (dados.figurinhas ?? "") +
           (dados.imagens?.length ? `FOTOS DO CLIENTE: ${dados.imagens.length === 1 ? "a imagem acima é a foto" : "as imagens acima são as fotos"} que ele mandou (marcadas na conversa). Use para identificar o modelo, o código de erro no visor, a peça ou o problema; diga em poucas palavras o que você vê, se ajudar. Se a foto não der para entender, peça para ele escrever. Se aparecer documento, cartão, CPF ou dado pessoal, não repita nada disso.\n\n` : "") +
-          `ÁUDIO: "[áudio do cliente, transcrito]" é a fala dele convertida em texto e pode ter erros de transcrição. Se algo importante ficar confuso (modelo, número, valor), confirme com ele.\n\n` +
+          `ÁUDIO E FOTO: você OUVE os áudios (chegam como "[áudio do cliente, transcrito]", a fala dele em texto, que pode ter erros de transcrição: se algo importante ficar confuso — modelo, número, valor — confirme) e VÊ as fotos que o cliente manda (chegam anexadas a este pedido). NUNCA diga que não ouve áudio ou não vê imagem, mesmo que mensagens antigas da conversa digam isso (eram de antes). Só vídeo e arquivo (PDF etc.) você ainda não abre: nesse caso peça para ele contar em texto.\n\n` +
           `Escreva agora a próxima resposta ao cliente, no formato obrigatório.` },
         ],
       },
