@@ -4,6 +4,7 @@
 // (push) e evento na tela aberta (SSE). Não envia nada ao cliente.
 // ═══════════════════════════════════════════════════════════════════════════
 
+import { coberturaDeAtrasados, relatorioDoDiaSeHora } from "@/lib/auditoriaRetornos"
 import { prisma } from "@/lib/prisma"
 import { sendPushToUsers } from "@/lib/push"
 import { broadcastToUsers } from "@/lib/sse-emitter"
@@ -130,9 +131,26 @@ export async function escalarAtrasados(): Promise<number> {
   }
 }
 
+// Auditoria: 2º nível (1 h de atraso → cobertura + admin por e-mail), só no expediente, e o
+// relatório do dia às 18h (dias úteis). Um de cada vez.
+let auditando = false
+async function auditoria(): Promise<void> {
+  if (auditando) return
+  auditando = true
+  try {
+    const cfg = await getUraConfigCached()
+    if (!cfg.isActive || isBusinessHour(cfg) === "OPEN") await coberturaDeAtrasados()
+    await relatorioDoDiaSeHora()
+  } catch (err) {
+    console.error("[auditoria] falhou:", err instanceof Error ? err.message : err)
+  } finally {
+    auditando = false
+  }
+}
+
 export function startReminderNotifier(): void {
   if (timer) return
-  timer = setInterval(() => { void avisarVencidos(); void escalarAtrasados() }, CHECK_INTERVAL_MS)
+  timer = setInterval(() => { void avisarVencidos(); void escalarAtrasados(); void auditoria() }, CHECK_INTERVAL_MS)
   void avisarVencidos()
   console.log("[lembretes] aviso de retornos ativo (a cada 60s)")
 }
