@@ -174,9 +174,17 @@ export async function enviarOfertas(): Promise<{ total: number; erro?: string }>
 export async function testarOferta(telefone: string, adminId: string): Promise<{ ok: boolean; erro?: string; horarios?: string[] }> {
   const digitos = telefone.replace(/\D/g, "")
   if (digitos.length < 12 || digitos.length > 13) return { ok: false, erro: "Telefone inválido: use 55 + DDD + número." }
-  const contato = await prisma.contact.findFirst({
-    where: { whatsappId: { startsWith: digitos }, deletedAt: null }, select: { id: true, whatsappId: true },
+  // Celular do Brasil pode estar gravado com ou sem o 9 da frente (55 43 9XXXX-XXXX ou 55 43 XXXX-XXXX):
+  // procura as duas formas e fica com o cadastro que tem a mensagem mais recente do número.
+  const formas = [digitos]
+  if (digitos.length === 13 && digitos[4] === "9") formas.push(digitos.slice(0, 4) + digitos.slice(5))
+  if (digitos.length === 12) formas.push(digitos.slice(0, 4) + "9" + digitos.slice(4))
+  const candidatos = await prisma.contact.findMany({
+    where: { OR: formas.map((f) => ({ whatsappId: `${f}@s.whatsapp.net` })), deletedAt: null },
+    select: { id: true, whatsappId: true, messages: { where: { direction: MessageDirection.INBOUND }, orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } } },
   })
+  candidatos.sort((a, b) => (b.messages[0]?.createdAt.getTime() ?? 0) - (a.messages[0]?.createdAt.getTime() ?? 0))
+  const contato = candidatos[0] ?? null
   if (!contato || !contato.whatsappId.endsWith("@s.whatsapp.net")) return { ok: false, erro: "Esse número ainda não conversou com a FRT. Mande um \"oi\" para o WhatsApp da FRT por ele e tente de novo." }
   const ultima = await prisma.message.findFirst({ where: { contactId: contato.id, direction: MessageDirection.INBOUND }, orderBy: { createdAt: "desc" }, select: { createdAt: true } })
   if (!ultima || Date.now() - ultima.createdAt.getTime() > 23 * 60 * 60 * 1000) return { ok: false, erro: "Mande um \"oi\" para o WhatsApp da FRT por esse número (o teste vai como texto, dentro das 24 h) e tente de novo." }
