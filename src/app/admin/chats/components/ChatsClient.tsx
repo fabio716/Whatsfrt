@@ -566,6 +566,21 @@ export default function ChatsClient({
   const [salvandoLembrete, setSalvandoLembrete] = useState(false)
   const [erroLembrete, setErroLembrete] = useState<string | null>(null)
   const [maxPedido, setMaxPedido] = useState<"" | "enviando" | "ok" | string>("")
+  const [maxTodos, setMaxTodos] = useState("")
+  async function maxResponderTodos() {
+    try {
+      const c = await fetch("/api/admin/max/responder-todos", { cache: "no-store" })
+      const d = (await c.json().catch(() => ({}))) as { total?: number; emAndamento?: boolean }
+      if (d.emAndamento) { setMaxTodos("O MAX já está respondendo a lista."); return }
+      if (!d.total) { setMaxTodos("Ninguém sem resposta nas últimas 23 horas. 🎉"); return }
+      const qtd = Math.min(d.total, 30)
+      if (!window.confirm(`O MAX vai responder ${qtd} cliente(s) sem resposta, um de cada vez, com 20 segundos entre cada um (cerca de ${Math.ceil((qtd * 20) / 60)} min). Continuar?`)) return
+      const r = await fetch("/api/admin/max/responder-todos", { method: "POST" })
+      const p = (await r.json().catch(() => ({}))) as { total?: number; minutos?: number; erro?: string }
+      setMaxTodos(r.ok ? `MAX respondendo ${p.total} cliente(s), um por vez (~${p.minutos} min).` : p.erro || "Não consegui pedir ao MAX.")
+    } catch { setMaxTodos("Sem conexão. Tente de novo.") }
+    setTimeout(() => setMaxTodos(""), 12000)
+  }
   async function pedirRespostaDoMax(contactId: string) {
     setMaxPedido("enviando")
     try {
@@ -1762,6 +1777,20 @@ export default function ChatsClient({
             )}
           </div>
         </div>
+
+        {!isAgent && (
+          <div className="flex items-center gap-2 border-b border-zinc-100 px-4 py-1.5">
+            <button
+              type="button"
+              onClick={() => void maxResponderTodos()}
+              title="O MAX responde, um por vez, os clientes que mandaram a última mensagem nas últimas 23 horas"
+              className="rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11.5px] font-semibold text-emerald-800 hover:bg-emerald-100"
+            >
+              🤖 MAX responder todos sem resposta
+            </button>
+            {maxTodos && <span role="status" className="text-[11.5px] text-zinc-600">{maxTodos}</span>}
+          </div>
+        )}
 
         {/* "Meu dia" — filtros rápidos com contagem */}
         <div className="flex flex-wrap gap-1.5 border-b border-zinc-100 px-4 py-2" role="tablist" aria-label="Filtro rápido">
