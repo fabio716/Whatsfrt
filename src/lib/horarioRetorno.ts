@@ -47,6 +47,25 @@ async function ofertasAtivas(): Promise<Oferta[]> {
   return lista
 }
 
+// Dos horários livres (em ordem), escolhe 3 VARIADOS para o cliente ter opção de verdade:
+// 1) o primeiro de MANHÃ; 2) o primeiro à TARDE do mesmo dia (ou do próximo dia que tiver);
+// 3) o primeiro do DIA SEGUINTE. Faltando algum, completa com o próximo livre.
+const horaBR = (d: Date) => (d.getUTCHours() + 21) % 24
+const diaBR = (d: Date) => new Date(d.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10)
+function variados(livres: Date[]): Date[] {
+  const escolhidos: Date[] = []
+  const manha = livres.find((d) => horaBR(d) < 12)
+  if (manha) escolhidos.push(manha)
+  const ref = manha ?? livres[0]
+  const tarde = ref && (livres.find((d) => horaBR(d) >= 12 && diaBR(d) === diaBR(ref)) ?? livres.find((d) => horaBR(d) >= 12 && d > ref))
+  if (tarde) escolhidos.push(tarde)
+  const base = escolhidos[0] ?? livres[0]
+  const seguinte = base && livres.find((d) => diaBR(d) > diaBR(base) && !escolhidos.includes(d))
+  if (seguinte) escolhidos.push(seguinte)
+  for (const d of livres) { if (escolhidos.length >= 3) break; if (!escolhidos.includes(d)) escolhidos.push(d) }
+  return escolhidos.slice(0, 3).sort((a, b) => a.getTime() - b.getTime())
+}
+
 // Quem recebe, com que horários. Não envia nada.
 export async function planoDaVolta(): Promise<ItemPlano[]> {
   const agora = new Date()
@@ -93,7 +112,7 @@ export async function planoDaVolta(): Promise<ItemPlano[]> {
 
   const plano: ItemPlano[] = []
   for (const p of alvo) {
-    const livres = horariosLivres(dias, desde, ocupados.get(p.userId) ?? [], 3, 1)
+    const livres = variados(horariosLivres(dias, desde, ocupados.get(p.userId) ?? [], 60, 1))
     if (livres.length < 3) continue
     for (const l of livres) marcar(p.userId, l) // reserva já no plano: o próximo cliente pega outros
     const ultima = ultimaDe.get(p.contact.id)
