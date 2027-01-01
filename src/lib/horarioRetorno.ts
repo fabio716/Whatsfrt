@@ -83,9 +83,36 @@ export async function planoDaVolta(): Promise<ItemPlano[]> {
       contact: { select: { id: true, name: true, whatsappId: true } },
     },
   })
+  // Horários COMBINADOS em conflito (mesma pessoa, 2+ clientes no mesmo horário — vieram de antes dos
+  // horários livres): em cada horário um cliente FICA (quem escolheu > URGENTE > quem combinou
+  // primeiro) e os outros entram na oferta para escolher de novo.
+  const marcados = await prisma.contactReminder.findMany({
+    where: {
+      doneAt: null, dueAt: { gte: agora }, contact: { deletedAt: null },
+      OR: [{ note: { startsWith: `${MARCA_RETORNO} Cliente pediu contato neste horário` } }, { note: { startsWith: `${MARCA_RETORNO} Cliente escolheu este horário` } }],
+    },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true, note: true, userId: true, dueAt: true, user: { select: { name: true, isActive: true } },
+      contact: { select: { id: true, name: true, whatsappId: true } },
+    },
+  })
+  const grupos = new Map<string, typeof marcados>()
+  for (const m of marcados) {
+    const chave = `${m.userId}|${Math.round(m.dueAt.getTime() / (15 * 60_000))}`
+    grupos.set(chave, [...(grupos.get(chave) ?? []), m])
+  }
+  const emConflito: typeof pendentes = []
+  for (const g of grupos.values()) {
+    if (g.length < 2) continue
+    const peso = (m: (typeof g)[number]) => (m.note.includes("Cliente escolheu este horário") ? 2 : /URGENTE/i.test(m.note) ? 1 : 0)
+    const ordenados = [...g].sort((a, b) => peso(b) - peso(a))
+    for (const m of ordenados.slice(1)) if (!m.note.includes("Cliente escolheu este horário")) emConflito.push(m)
+  }
+
   const ativas = await ofertasAtivas()
   const jaOfertados = new Set(ativas.map((o) => o.reminderId))
-  const alvo = pendentes.filter((p) => p.user.isActive && p.contact.whatsappId.endsWith("@s.whatsapp.net") && !jaOfertados.has(p.id))
+  const alvo = [...pendentes, ...emConflito].filter((p) => p.user.isActive && p.contact.whatsappId.endsWith("@s.whatsapp.net") && !jaOfertados.has(p.id))
   // URGENTE primeiro (pega os primeiros horários), depois por ordem de chegada.
   alvo.sort((a, b) => Number(/URGENTE/i.test(b.note)) - Number(/URGENTE/i.test(a.note)))
 
