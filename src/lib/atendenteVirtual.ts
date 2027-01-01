@@ -1108,7 +1108,9 @@ ${blocoOfertas(ofertasMax)}`
       await prisma.contactReminder.create({ data: { contactId, userId: donoRetorno, dueAt: quando!, note: nota } })
     } else {
       // Horário já combinado não é desfeito por uma resposta sem horário.
-      const jaCombinado = aberto.note.includes("pediu contato")
+      // Vale também o horário que o CLIENTE escolheu na oferta de horários (não pode ser desfeito
+      // nem perder a marca quando ele volta a conversar com o MAX).
+      const jaCombinado = aberto.note.includes("pediu contato") || aberto.note.includes("Cliente escolheu este horário")
       // Retorno de férias já na fila da volta: mantém o lugar (só atualiza o resumo).
       if (ferias && !combinado && aberto.dueAt >= ferias.volta && !/^\s*URGENTE/i.test(saida.resumo)) quando = aberto.dueAt
       // Mudou de dono (ex.: o assunto virou assistência): a pessoa nova recebe um horário que ainda
