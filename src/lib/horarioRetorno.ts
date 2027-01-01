@@ -112,7 +112,24 @@ export async function planoDaVolta(): Promise<ItemPlano[]> {
 
   const ativas = await ofertasAtivas()
   const jaOfertados = new Set(ativas.map((o) => o.reminderId))
-  const alvo = [...pendentes, ...emConflito].filter((p) => p.user.isActive && p.contact.whatsappId.endsWith("@s.whatsapp.net") && !jaOfertados.has(p.id))
+  // Quem JÁ recebeu a oferta nos últimos 30 dias nunca recebe de novo (a reserva de 48 h vence,
+  // mas a mensagem fica registrada): reenviar incomoda o cliente e arrisca o número.
+  const candidatos = [...pendentes, ...emConflito]
+  const jaRecebeu = new Set(
+    candidatos.length
+      ? (await prisma.message.findMany({
+          where: {
+            contactId: { in: candidatos.map((c) => c.contact.id) },
+            direction: MessageDirection.OUTBOUND,
+            body: { contains: "Voltamos das férias e queremos cuidar do seu atendimento" },
+            createdAt: { gte: new Date(agora.getTime() - 30 * 24 * 60 * 60 * 1000) },
+            NOT: { body: { startsWith: "Olá, equipe!" } }, // o teste interno não conta
+          },
+          select: { contactId: true },
+        })).map((m) => m.contactId)
+      : [],
+  )
+  const alvo = candidatos.filter((p) => p.user.isActive && p.contact.whatsappId.endsWith("@s.whatsapp.net") && !jaOfertados.has(p.id) && !jaRecebeu.has(p.contact.id))
   // URGENTE primeiro (pega os primeiros horários), depois por ordem de chegada.
   alvo.sort((a, b) => Number(/URGENTE/i.test(b.note)) - Number(/URGENTE/i.test(a.note)))
 
