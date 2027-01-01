@@ -1017,7 +1017,10 @@ ${blocoOfertas(ofertasMax)}`
     },
   })
   if (!envio.ok) return desistiu("o WhatsApp recusou o envio da resposta")
-  if (saida.encerrando && !saida.delicado) await pedirAvaliacaoWhats(contato, contactId).catch((e: unknown) => console.error("[avaliacao] pedido falhou:", e instanceof Error ? e.message : e))
+  // Avaliação só depois de um ATENDIMENTO de verdade: assunto definido (compra, assistência,
+  // financeiro) e pelo menos 2 mensagens de texto do cliente. Cumprimento ou cartão de festas não conta.
+  const textosDoCliente = mensagens.filter((m) => m.direction === MessageDirection.INBOUND && m.body.trim().length > 0).length
+  if (saida.encerrando && !saida.delicado && saida.setor !== "INDEFINIDO" && textosDoCliente >= 2) await pedirAvaliacaoWhats(contato, contactId).catch((e: unknown) => console.error("[avaliacao] pedido falhou:", e instanceof Error ? e.message : e))
 
   if ((await redis.incr(`av:cli:${contactId}`)) === 1) await redis.expire(`av:cli:${contactId}`, 12 * 60 * 60)
   if ((await redis.incr(chaveDia())) === 1) await redis.expire(chaveDia(), 26 * 60 * 60)
