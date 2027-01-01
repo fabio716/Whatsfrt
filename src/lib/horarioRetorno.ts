@@ -42,8 +42,27 @@ export interface ItemPlano {
 
 async function ofertasAtivas(): Promise<Oferta[]> {
   const lista: Oferta[] = []
+  const porContato = new Map<string, Oferta>()
   for (const k of (await redis.keys("av:oferta:*")).slice(0, 2000)) {
-    try { const o = JSON.parse((await redis.get(k)) ?? "null") as Oferta | null; if (o) lista.push(o) } catch { /* pula */ }
+    try { const o = JSON.parse((await redis.get(k)) ?? "null") as Oferta | null; if (o) porContato.set(k.slice("av:oferta:".length), o) } catch { /* pula */ }
+  }
+  if (!porContato.size) return lista
+  // Oferta cuja mensagem a Meta RECUSOU (ex.: problema de pagamento da conta) não conta:
+  // o cliente não recebeu, então libera a reserva e ele volta para o próximo envio.
+  const ultimas = await prisma.message.findMany({
+    where: {
+      contactId: { in: [...porContato.keys()] },
+      direction: MessageDirection.OUTBOUND,
+      body: { contains: "Voltamos das férias e queremos cuidar do seu atendimento" },
+    },
+    orderBy: { createdAt: "desc" },
+    select: { contactId: true, status: true },
+  })
+  const statusUltima = new Map<string, MessageStatus>()
+  for (const m of ultimas) if (!statusUltima.has(m.contactId)) statusUltima.set(m.contactId, m.status)
+  for (const [contactId, o] of porContato) {
+    if (statusUltima.get(contactId) === MessageStatus.FAILED) await redis.del(chaveOferta(contactId))
+    else lista.push(o)
   }
   return lista
 }
@@ -123,6 +142,7 @@ export async function planoDaVolta(): Promise<ItemPlano[]> {
             direction: MessageDirection.OUTBOUND,
             body: { contains: "Voltamos das férias e queremos cuidar do seu atendimento" },
             createdAt: { gte: new Date(agora.getTime() - 30 * 24 * 60 * 60 * 1000) },
+            status: { not: MessageStatus.FAILED }, // recusada pela Meta = o cliente não recebeu
             NOT: { body: { startsWith: "Olá, equipe!" } }, // o teste interno não conta
           },
           select: { contactId: true },
